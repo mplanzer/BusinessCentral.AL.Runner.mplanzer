@@ -1067,6 +1067,48 @@ codeunit 50101 "NCB Tests"
         Report(Row);
     end;
 
+    // Another variable of the same temporary table empties the Blob of the row.
+    [Test]
+    procedure Temp_OtherClears()
+    var
+        Row: Record "NCB Row" temporary;
+        Tmp: Record "NCB Row" temporary;
+        Shared: Record "NCB Row" temporary;
+    begin
+        Reset();
+        Row.Key1 := 1;
+        Row.Insert();
+        PrepTemp(Tmp);
+        Row.Content := Tmp.Content;
+        Shared.Copy(Row, true);
+        Shared.Get(1);
+        Clear(Shared.Content);
+        Shared.Modify();
+        Row.CalcFields(Content);
+        Report(Row);
+    end;
+
+    // Another variable of the same temporary table saves the row.
+    [Test]
+    procedure Temp_OtherSaves()
+    var
+        Row: Record "NCB Row" temporary;
+        Tmp: Record "NCB Row" temporary;
+        Shared: Record "NCB Row" temporary;
+    begin
+        Reset();
+        Row.Key1 := 1;
+        Row.Insert();
+        PrepTemp(Tmp);
+        Row.Content := Tmp.Content;
+        Shared.Copy(Row, true);
+        Shared.Get(1);
+        Shared.Info := 'x';
+        Shared.Modify();
+        Row.CalcFields(Content);
+        Report(Row);
+    end;
+
     [Test]
     procedure Temp_Calc()
     var

@@ -16,8 +16,9 @@
 use super::*;
 use crate::blob_transfer::{BlobMove, FieldKind};
 use al_builtins::assigned_blob::{AssignedBlob, AssignedCell, one_write_over_empty};
-use al_builtins::stream::{AssignedWrite, BlobBuf, BlobRef};
+use al_builtins::stream::{AssignedWrite, BlobBuf, BlobCell, BlobRef};
 use al_builtins::value::{ReadBy, VersionHow};
+use std::sync::Weak;
 
 /// The measured sources: what the buffer of the assigned Blob holds.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -122,6 +123,13 @@ fn read_by_get(r: &RecordState, commits: u64) -> bool {
         .is_some_and(|o| (o.read_in_write_tx, o.read_by, o.commits) == (true, ReadBy::Get, commits))
 }
 
+/// What [`assigned`] knows of a measured assignment.
+pub(crate) struct Assigned {
+    cell: AssignedCell,
+    /// See `AssignedBlob::row_buffer`.
+    row_buffer: Option<Weak<BlobCell>>,
+}
+
 /// The cell of `value` going into the Blob field at `pos` of `r`, a field of kind `kind`, by `how`; asked before the field is
 /// written, with `commits` the session's commit count. `None`: no cell measures it.
 pub(crate) fn assigned(
@@ -131,7 +139,7 @@ pub(crate) fn assigned(
     value: &Value,
     how: BlobMove,
     kind: impl FnOnce() -> FieldKind,
-) -> Option<AssignedCell> {
+) -> Option<Assigned> {
     let (Value::Blob(new), Value::Blob(old)) = (value, &r.fields[pos]) else {
         return None;
     };
@@ -146,7 +154,10 @@ pub(crate) fn assigned(
         // (corpus:"LT BACF Neighbors"/Control_OutStreamWrite_GetEmpty_ThenCalcFields).
         BlobMove::WriteBack if handed_back => {
             let opened = opened_unread_empty(&old.borrow()) && !r.temporary && read_by_get(r, commits);
-            return (opened && kind() == FieldKind::Plain).then_some(AssignedCell::Stream);
+            return (opened && kind() == FieldKind::Plain).then_some(Assigned {
+                cell: AssignedCell::Stream,
+                row_buffer: None,
+            });
         }
         BlobMove::Assign { from_own_record, .. } if !from_own_record => false,
         // The RecordRef read the row itself (`RecordRef.Get`): one `GetTable` filled holds no base.
@@ -176,7 +187,9 @@ pub(crate) fn assigned(
         (_, Source::TemporaryRow | Source::LoadedRow | Source::Written, Target::TemporaryEmpty) => over(false),
         _ => None,
     };
-    cell.filter(|_| kind() == FieldKind::Plain)
+    let cell = cell.filter(|_| kind() == FieldKind::Plain)?;
+    let row_buffer = r.temporary.then(|| std::sync::Arc::downgrade(old));
+    Some(Assigned { cell, row_buffer })
 }
 
 /// A record method other than `CalcFields` starts on `rec`: no cell runs one between the assignment and `CalcFields`, and none
@@ -226,21 +239,22 @@ impl Session {
     /// The write of field `pos` of `r` is done: the record holds the note of `cell`, the one [`assigned`] gave before it, and no
     /// earlier one. A builtin that hands the assigned buffer back (`HasValue`, `CreateInStream`, `CreateOutStream`) wrote no
     /// other value: what a stream then writes into it, the note sees in the buffer.
-    pub(crate) fn note_assigned_blob(&self, r: &mut RecordState, pos: usize, cell: Option<AssignedCell>) {
+    pub(crate) fn note_assigned_blob(&self, r: &mut RecordState, pos: usize, assigned: Option<Assigned>) {
         if let Value::Blob(b) = &r.fields[pos]
             && self.blob_field_kind(r.table as usize, pos) != FieldKind::Plain
         {
             b.borrow_mut().from_other_field_kind = true;
         }
-        if cell.is_none() {
+        let Some(assigned) = assigned else {
             let kept = |n: &AssignedBlob| matches!(&r.fields[pos], Value::Blob(b) if n.is_of(b));
             if r.assigned_blob.note.as_deref().is_some_and(|n| !kept(n)) {
                 r.assigned_blob.note = None;
             }
             return;
-        }
-        if let (Some(cell), Value::Blob(b)) = (cell, &r.fields[pos]) {
-            let note = AssignedBlob::new(b, cell, (self.commits, self.rollbacks));
+        };
+        if let Value::Blob(b) = &r.fields[pos] {
+            let mut note = AssignedBlob::new(b, assigned.cell, (self.commits, self.rollbacks));
+            note.row_buffer = assigned.row_buffer;
             r.assigned_blob.note = Some(Box::new(note));
         }
     }
@@ -261,13 +275,14 @@ impl Session {
                 n.is_of(buf) && n.holds_measured_value(buf) && n.moment == (self.commits, self.rollbacks)
             })?;
         // The row is the one the variable holds: another row under a changed key has another SystemId. A temporary row has
-        // none; there the note, which a write of a key field ends, says that the key is the same.
+        // none; there the note, which a write of a key field ends, says that the key is the same, and the row must still hold
+        // the buffer it shared with this variable: no cell has another variable of the same temporary table save the row.
         let held = crate::version_entry::system_id_of(t, &r.fields);
         let own_row_empty = || {
             stored.is_some_and(|row| {
                 (held.is_some() || r.temporary)
                     && held == crate::version_entry::system_id_of(t, row)
-                    && matches!(&row[pos], Value::Blob(b) if empty_row_blob(b))
+                    && matches!(&row[pos], Value::Blob(b) if empty_row_blob(b) && (!r.temporary || note.shares_row_buffer(b)))
             })
         };
         match note.cell {

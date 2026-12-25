@@ -28,6 +28,8 @@ pub struct AssignedBlob {
     pub cell: AssignedCell,
     /// The session's commit and rollback counts at the assignment.
     pub moment: (u64, u64),
+    /// The buffer the field held before, for a temporary record: its row shares it since the Insert (al-vm `temp_blob_share.rs`).
+    pub row_buffer: Option<Weak<BlobCell>>,
 }
 
 impl AssignedBlob {
@@ -37,12 +39,18 @@ impl AssignedBlob {
             edits: buffer.borrow().content_edits,
             cell,
             moment,
+            row_buffer: None,
         }
     }
 
     /// Whether `b` is the buffer the assignment stored.
     pub fn is_of(&self, b: &BlobRef) -> bool {
         std::ptr::eq(self.buffer.as_ptr(), std::sync::Arc::as_ptr(b))
+    }
+
+    /// Whether `row`, the Blob of the temporary row, is still the buffer it shared with the record at the assignment.
+    pub fn shares_row_buffer(&self, row: &BlobRef) -> bool {
+        (self.row_buffer.as_ref()).is_some_and(|b| std::ptr::eq(b.as_ptr(), std::sync::Arc::as_ptr(row)))
     }
 
     /// Whether `b`, the noted buffer, holds what the cell measures: the assigned value, that value after one `WriteText`, or

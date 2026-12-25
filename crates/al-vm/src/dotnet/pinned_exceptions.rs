@@ -122,7 +122,43 @@ pub(super) fn signal(
             );
         }
     }
+    if kind == MemberKind::Call && !is_static {
+        rsa_key_xml(clr_type, member, values, e)?;
+    }
     zip_archive(kind, clr_type, member, e)
+}
+
+/// FromXmlString of an RSA key that is broken (assumption dotnet-rsa-key-xml-errors, which names the measured keys and the corpus
+/// pull requests). .NET itself reads the key, so which fault it reports first is .NET's answer; this only knows the errors whose AL
+/// form is measured: two classes, the member as Microsoft's code spells it, a Text, and the whole message. An error with another message (an empty Modulus or a D without the primes
+/// gets one from the crypto library of the operating system) and any other class (DSA) stay refused.
+fn rsa_key_xml(clr_type: &str, member: &str, values: &[Value], e: &DotNetException) -> Result<(), Signal> {
+    const CLASSES: [&str; 2] = [
+        "System.Security.Cryptography.RSAWrapper",
+        "System.Security.Cryptography.RSACryptoServiceProvider",
+    ];
+    if member != "FromXmlString" || !matches!(values, [Value::Text(_)]) || !CLASSES.contains(&clr_type) {
+        return Ok(());
+    }
+    let code = match (e.clr_type.as_str(), e.message.as_str()) {
+        (
+            "System.Security.Cryptography.CryptographicException",
+            "The provided XML could not be read."
+            | "Input string does not contain a valid encoding of the 'RSA' 'Modulus' parameter."
+            | "Input string does not contain a valid encoding of the 'RSA' 'Exponent' parameter.",
+        ) => "DotNetInvoke:Cryptographic",
+        (
+            "System.FormatException",
+            "The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding \
+             characters, or an illegal character among the padding characters.",
+        ) => "DotNetInvoke:Format",
+        _ => return Ok(()),
+    };
+    al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::DotNetRsaKeyXmlErrors);
+    al_builtins::native::raise(
+        format!("A call to {clr_type}.FromXmlString failed with this message: {}", e.message),
+        code,
+    )
 }
 
 /// System.IO.Compression.ZipArchive in Create mode (corpus:"LT Y44 Zip Create Mode", corpus PR

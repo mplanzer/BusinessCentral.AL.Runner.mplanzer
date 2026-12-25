@@ -135,6 +135,7 @@ fn handle(h: u64, ty: &str) -> DotNetValue {
 const DOTNET: &str = "dotnet { assembly(\"netstandard\") {
     type(\"System.Convert\"; \"Convert\") { }
     type(\"System.Text.RegularExpressions.Regex\"; \"Regex\") { }
+    type(\"System.Security.Cryptography.RSA\"; \"RSA\") { }
     type(\"System.Security.Cryptography.X509Certificates.X509Certificate2\"; \"X509Certificate2\") { }
     type(\"System.Uri\"; \"Uri\") { }
     type(\"System.Timers.Timer\"; \"Timer\") { }
@@ -4596,6 +4597,118 @@ fn regex_parse_exception_of_the_regex_constructor_is_an_al_error_with_bc_text() 
     // Only the one- and three-argument constructors are measured; a two-argument one keeps main's refusal.
     let r = run(&host, "R: DotNet Regex;", "R := R.Regex('[invalid(', 1);", "");
     assert!(matches!(r.result, Err(Signal::Unsupported(_))), "{:?}", r.result);
+}
+
+/// A host whose `RSA.Create()` answers an object of `class`, and whose every call on that object throws.
+fn rsa_throwing(class: &'static str, exception: &'static str, message: &'static str) -> Fake {
+    Fake::new(move |r| match r {
+        Req::Invoke(DotNetTarget::Static(_), m, _) if m == "Create" => reply(handle(4, class)),
+        _ => Err(DotNetFailure::Exception(DotNetException {
+            clr_type: exception.into(),
+            message: message.into(),
+            bound: "method".into(),
+            ..Default::default()
+        })),
+    })
+}
+
+const RSA_WRAPPER: &str = "System.Security.Cryptography.RSAWrapper";
+const RSA_PROVIDER: &str = "System.Security.Cryptography.RSACryptoServiceProvider";
+const CRYPTOGRAPHIC: &str = "System.Security.Cryptography.CryptographicException";
+const KEY_NOT_READ: &str = "The provided XML could not be read.";
+
+// FromXmlString of a broken RSA key: BC's text and code on both classes, caught by asserterror, and a plain call fails with it
+// (assumption dotnet-rsa-key-xml-errors).
+#[test]
+fn a_broken_rsa_key_is_an_al_error_with_bc_text() {
+    let base64 = "The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding characters, or an illegal character among the padding characters.";
+    for class in [RSA_WRAPPER, RSA_PROVIDER] {
+        for (exception, message, code) in [
+            (CRYPTOGRAPHIC, KEY_NOT_READ, "Cryptographic"),
+            (
+                CRYPTOGRAPHIC,
+                "Input string does not contain a valid encoding of the 'RSA' 'Modulus' parameter.",
+                "Cryptographic",
+            ),
+            (
+                CRYPTOGRAPHIC,
+                "Input string does not contain a valid encoding of the 'RSA' 'Exponent' parameter.",
+                "Cryptographic",
+            ),
+            ("System.FormatException", base64, "Format"),
+        ] {
+            let host = rsa_throwing(class, exception, message);
+            hits();
+            let r = run(
+                &host,
+                "K: DotNet RSA;",
+                "K := K.Create(); asserterror K.FromXmlString('abc'); exit(GetLastErrorText() + '|' + GetLastErrorCode());",
+                ": Text",
+            );
+            assert_eq!(
+                text(r),
+                format!("A call to {class}.FromXmlString failed with this message: {message}|DotNetInvoke:{code}")
+            );
+            assert_eq!(
+                hits(),
+                vec![al_builtins::assumptions::Assumption::DotNetRsaKeyXmlErrors]
+            );
+            let r = run(&host, "K: DotNet RSA;", "K := K.Create(); K.FromXmlString('abc');", "");
+            assert!(matches!(r.result, Err(Signal::Error(_))), "{:?}", r.result);
+        }
+    }
+}
+
+// Every fact of the gate, one changed at a time, keeps main's refusal: the message, the exception class, the class of the
+// object, the letter case of the member, another member, the argument. The error object and the text for the exclude flag
+// of a served error are not measured either.
+#[test]
+fn an_unmeasured_error_of_an_rsa_key_keeps_the_refusal() {
+    for (class, exception, message, call) in [
+        (RSA_WRAPPER, CRYPTOGRAPHIC, "Value was invalid.", "FromXmlString('abc')"),
+        (
+            RSA_WRAPPER,
+            "System.IndexOutOfRangeException",
+            KEY_NOT_READ,
+            "FromXmlString('abc')",
+        ),
+        (
+            "System.Security.Cryptography.DSACryptoServiceProvider",
+            CRYPTOGRAPHIC,
+            KEY_NOT_READ,
+            "FromXmlString('abc')",
+        ),
+        (RSA_WRAPPER, CRYPTOGRAPHIC, KEY_NOT_READ, "fromxmlstring('abc')"),
+        (RSA_WRAPPER, CRYPTOGRAPHIC, KEY_NOT_READ, "ImportFromPem('abc')"),
+        (RSA_WRAPPER, CRYPTOGRAPHIC, KEY_NOT_READ, "FromXmlString(1)"),
+    ] {
+        let host = rsa_throwing(class, exception, message);
+        let r = run(
+            &host,
+            "K: DotNet RSA;",
+            &format!("K := K.Create(); asserterror K.{call}; exit('caught');"),
+            ": Text",
+        );
+        assert!(
+            unsupported(&r).contains("raised the .NET exception"),
+            "{class} {call}: {}",
+            unsupported(&r)
+        );
+    }
+    let host = rsa_throwing(RSA_WRAPPER, CRYPTOGRAPHIC, KEY_NOT_READ);
+    for read in ["GetLastErrorText(true)", "Format(IsNull(GetLastErrorObject()))"] {
+        let r = run(
+            &host,
+            "K: DotNet RSA;",
+            &format!("K := K.Create(); asserterror K.FromXmlString('abc'); exit({read});"),
+            ": Text",
+        );
+        assert!(
+            matches!(r.result, Err(Signal::Unsupported(_))),
+            "{read}: {:?}",
+            r.result
+        );
+    }
 }
 
 // Outside the measured calls nothing is shown as an AL error: ArgumentException of another constructor or of a method, a measured

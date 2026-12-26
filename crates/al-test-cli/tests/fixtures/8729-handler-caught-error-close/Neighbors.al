@@ -107,18 +107,17 @@ codeunit 97348 "CHN Document TestField"
 
     var
         Help: Codeunit "CEM Help";
-        Runner: Codeunit "CEM Runner";
-
+        
     [Test]
     [HandlerFunctions('Caught')]
     procedure Refused()
     var
         Row: Record "CEM Row";
+        Res: Action;
     begin
         Help.Setup('none', 'card', 0);
         Row.Get('R1');
-        Row.SetRange("Code", 'R1');
-        asserterror Page.RunModal(Page::"CEM Doc", Row);
+        asserterror Res := Page.RunModal(Page::"CEM Doc", Row);
     end;
 
     [ModalPageHandler]
@@ -138,18 +137,17 @@ codeunit 97349 "CHN Card Modal Try"
 
     var
         Help: Codeunit "CEM Help";
-        Runner: Codeunit "CEM Runner";
-
+        
     [Test]
     [HandlerFunctions('Caught')]
     procedure Refused()
     var
         Row: Record "CEM Row";
+        Res: Action;
     begin
         Help.Setup('none', 'card', 0);
         Row.Get('R1');
-        Row.SetRange("Code", 'R1');
-        asserterror Page.RunModal(Page::"CEM Card", Row);
+        asserterror Res := Page.RunModal(Page::"CEM Card", Row);
     end;
 
     [ModalPageHandler]
@@ -173,17 +171,17 @@ codeunit 97350 "CHN Document Line Try"
 
     var
         Help: Codeunit "CEM Help";
-        Runner: Codeunit "CEM Runner";
-
+        
     [Test]
     [HandlerFunctions('Caught')]
     procedure Refused()
     var
         Row: Record "CEM Row";
+        Res: Action;
     begin
         Help.Setup('none', 'card', 0);
         Row.Get('R1');
-        asserterror Page.RunModal(Page::"CEM Doc", Row);
+        asserterror Res := Page.RunModal(Page::"CEM Doc", Row);
     end;
 
     [ModalPageHandler]

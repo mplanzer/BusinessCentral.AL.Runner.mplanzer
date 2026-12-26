@@ -5,9 +5,8 @@
 //! the neighbor app. Delete this file when the pin is in the corpus.
 
 use al_builtins::assumptions::Assumption::{
-    ListNewLineExtraCode, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLandingRelation,
-    ListNewLineExtraCodeCodedLaterRelationCode, ListNewLineExtraCodeCodedLiteralProperties,
-    ListNewLineExtraCodeCodedPageProperties,
+    ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLandingRelation, ListNewLineExtraCodeCodedLaterRelationCode,
+    ListNewLineExtraCodeCodedLiteralProperties, ListNewLineExtraCodeCodedPageProperties,
 };
 use al_test_cli::report::Outcome;
 
@@ -34,11 +33,7 @@ fn issue_9602_probe_cells() {
     assert_eq!(o.len(), 5);
     for (name, r, marks) in &o {
         assert_eq!(*r, Outcome::Pass, "{name}");
-        for id in [
-            ListNewLineExtraCodeCodedPageProperties,
-            ListNewLineExtraCodeCoded,
-            ListNewLineExtraCode,
-        ] {
+        for id in [ListNewLineExtraCodeCodedPageProperties, ListNewLineExtraCodeCoded] {
             assert!(marks.contains(&id), "{name}: {marks:?}");
         }
     }

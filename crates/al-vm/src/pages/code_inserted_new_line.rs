@@ -1089,9 +1089,6 @@ impl Session {
             false => view.clone(),
         };
         st.borrow_mut().code_inserted_save = CodeInsertedSave::Asked(Box::new(asked));
-        if view.extra {
-            super::code_inserted_extra::extra_code_assume();
-        }
         if matches!(self.code_inserted_page(st)?, Some((Triggers::Coded, _))) {
             super::code_inserted_coded::coded_assume(st);
         }

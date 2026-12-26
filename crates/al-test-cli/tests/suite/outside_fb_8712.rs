@@ -1,14 +1,9 @@
-//! The corpus probe of al-runner issues 8712 and 8713 (corpus pull request 1521, open: tests/al-language/pages/currpage/
-//! ListNewLineExtraCode.al, measured on BC 29.1, 14 of 14 green in 3 runs), run here until a bump pins it: a List page without
-//! triggers whose new line the table field's OnValidate inserts, with extra code around `CurrPage.SaveRecord()` and
-//! `CurrPage.Update` in the control's OnValidate (`al-vm` pages/code_inserted_extra.rs). The probe is read from its copy in the
-//! neighbor app. Delete this file when the pin is in the corpus.
+//! Code just past the cells of corpus:"LT NE Tests" (al-runner issues 8712 and 8713): a List page without triggers whose new line
+//! the table field's OnValidate inserts, with extra code around `CurrPage.SaveRecord()` and `CurrPage.Update` in the control's
+//! OnValidate (`al-vm` pages/code_inserted_extra.rs). The corpus pins the cells; these neighbors keep their refusals.
 
-use al_builtins::assumptions::Assumption::{self, ListNewLineExtraCode};
+use al_builtins::assumptions::Assumption;
 use al_test_cli::report::Outcome;
-
-/// The corpus probe, whole, as the neighbor app holds it (its first line says so).
-const PROBE: &str = include_str!("../fixtures/8712-new-line-extra-code/Probe.al");
 
 /// The neighbors just past the cells, each with BC's answer (3 runs of 3 on BC 29.1).
 const NEIGHBORS: &str = include_str!("../fixtures/8712-new-line-extra-code/Neighbors.al");
@@ -73,36 +68,6 @@ fn run_outcomes(
             (n, o, marks)
         })
         .collect()
-}
-
-/// The measured cells pass, flagged by list-new-line-extra-code: the repro of 8712 (a modify through another record between
-/// the save and `Update(false)`) on an empty group and with a row before; the repro of 8713 (a field set before
-/// the save) on an empty group and with a row before; a field the table field sets; `Update(true)` after a field set; a field set
-/// after the save, which `Update(false)` drops; a write of another table after the save; the field the table field sets, the
-/// field set after the save and the write of another table also with a row before the line (review of #8720, point 3).
-#[test]
-fn issue_8712_probe_cells() {
-    let o = outcomes(PROBE, "LT NE Tests");
-    for name in [
-        "NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt",
-        "NewLine_SaveRecordThenModifyThroughAnotherRecord_RowBefore_ShowsAndSavesIt",
-        "NewLine_FieldSetBeforeSaveRecord_ShowsAndSavesIt",
-        "NewLine_FieldSetBeforeSaveRecord_RowBefore_ShowsAndSavesIt",
-        "NewLine_TableFieldSetsFieldBeforeSaveRecord_ShowsAndSavesIt",
-        "NewLine_FieldSetThenUpdateTrue_ShowsAndSavesIt",
-        "NewLine_FieldSetAfterSaveRecord_UpdateFalseReadsTheStoredRow",
-        "NewLine_SaveRecordThenWriteAnotherTable_ShowsAndSavesTheRow",
-        "NewLine_TableFieldSetsFieldBeforeSaveRecord_RowBefore_ShowsAndSavesIt",
-        "NewLine_FieldSetAfterSaveRecord_RowBefore_UpdateFalseReadsTheStoredRow",
-        "NewLine_SaveRecordThenWriteAnotherTable_RowBefore_ShowsAndSavesTheRow",
-        "NewLine_SaveRecordModifyThroughAnotherRecordThenUpdateTrue_SaveWritesRecOverIt",
-        "NewLine_SaveRecordThenModifyThroughAnotherRecord_OpenEdit_ShowsAndSavesIt",
-        "NewLine_ModifyThroughAnotherRecordBeforeSaveRecord_SaveWritesRecOverIt",
-    ] {
-        let (_, r, marks) = o.iter().find(|(n, _, _)| n == name).expect("the test");
-        assert_eq!(*r, Outcome::Pass, "{name}");
-        assert!(marks.contains(&ListNewLineExtraCode), "{name}: {marks:?}");
-    }
 }
 
 /// Code just past the cells is refused, also where BC's answer follows the same rule: the row and Rec both changed between the

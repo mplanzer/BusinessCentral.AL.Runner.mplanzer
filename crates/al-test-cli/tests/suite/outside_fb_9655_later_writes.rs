@@ -5,9 +5,7 @@
 //! (`al-vm` pages/code_inserted_extra.rs `typed_other_rows_modified`). The probe and the neighbors are read from the
 //! neighbor app. Delete this file when the pin is in the corpus.
 
-use al_builtins::assumptions::Assumption::{
-    ListNewLineExtraCode, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLaterOtherWrites,
-};
+use al_builtins::assumptions::Assumption::{ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLaterOtherWrites};
 use al_test_cli::report::Outcome;
 
 /// The probe, whole, as the neighbor app holds it.
@@ -30,7 +28,6 @@ fn issue_9655_later_other_writes_cells() {
     for (name, r, marks) in &o {
         assert_eq!(*r, Outcome::Pass, "{name}");
         assert!(marks.contains(&ListNewLineExtraCodeCoded), "{name}: {marks:?}");
-        assert!(marks.contains(&ListNewLineExtraCode), "{name}: {marks:?}");
         assert_eq!(
             marks.contains(&ListNewLineExtraCodeCodedLaterOtherWrites),
             !name.contains("ModifyAlls"),

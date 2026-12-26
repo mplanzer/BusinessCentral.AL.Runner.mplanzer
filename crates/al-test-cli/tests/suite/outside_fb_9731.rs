@@ -11,9 +11,8 @@
 //! The probes and the neighbors are read from the neighbor app. Delete this file when the pins are in the corpus.
 
 use al_builtins::assumptions::Assumption::{
-    self, ListNewLineExtraCode, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedJoinedVisible,
-    ListNewLineExtraCodeCodedPageProperties, ListNewLineExtraCodeCodedSortedView,
-    ListNewLineExtraCodeCodedSortedViewPageProperties,
+    self, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedJoinedVisible, ListNewLineExtraCodeCodedPageProperties,
+    ListNewLineExtraCodeCodedSortedView, ListNewLineExtraCodeCodedSortedViewPageProperties,
 };
 use al_test_cli::report::Outcome;
 
@@ -60,7 +59,7 @@ fn cells(src: &str, codeunit: &str, n: usize, also: &[Assumption], unjoined: &[&
             continue;
         }
         assert_eq!(*r, Outcome::Pass, "{name}");
-        for id in [ListNewLineExtraCodeCoded, ListNewLineExtraCode].iter().chain(also) {
+        for id in [ListNewLineExtraCodeCoded].iter().chain(also) {
             assert!(marks.contains(id), "{name}: {marks:?}");
         }
         assert_eq!(

@@ -5,9 +5,7 @@
 //! with a page background task; `al-vm` pages/code_inserted_coded.rs `CodedObjects::Extra`). The probe is read from its copy in
 //! the neighbor app. Delete this file when the pin is in the corpus.
 
-use al_builtins::assumptions::Assumption::{
-    ListNewLineExtraCode, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedPageProperties,
-};
+use al_builtins::assumptions::Assumption::{ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedPageProperties};
 use al_test_cli::report::Outcome;
 
 /// The corpus probe, whole, as the neighbor app holds it (its first line says so).
@@ -37,10 +35,7 @@ fn issue_8826_probe_cells() {
             true => assert!(matches!(r, Outcome::NotRun(_)), "{name}: {r:?}"),
             false => {
                 assert_eq!(*r, Outcome::Pass, "{name}");
-                assert!(
-                    marks.contains(&ListNewLineExtraCodeCoded) && marks.contains(&ListNewLineExtraCode),
-                    "{name}: {marks:?}"
-                );
+                assert!(marks.contains(&ListNewLineExtraCodeCoded), "{name}: {marks:?}");
             }
         }
     }

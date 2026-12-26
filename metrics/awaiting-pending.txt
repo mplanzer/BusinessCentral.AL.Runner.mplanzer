@@ -101,7 +101,6 @@ list-first-above-held-rows
 list-mode-switch-reads-row
 list-new-line-coded-factboxes
 list-new-line-coded-factboxes-repro
-list-new-line-extra-code
 list-new-line-extra-code-coded
 list-new-line-extra-code-coded-array-element-control
 list-new-line-extra-code-coded-cue-group-part
@@ -118,7 +117,6 @@ list-new-line-extra-code-coded-other-writes
 list-new-line-extra-code-coded-page-properties
 list-new-line-extra-code-coded-sorted-view
 list-new-line-extra-code-coded-sorted-view-page-properties
-list-new-line-extra-code-factbox
 list-new-line-writes-other-table
 list-next-onto-last-held-row-reads-on
 list-previous-on-top-held-row-close-code-reads-first

@@ -6,7 +6,7 @@
 //! the corpus.
 
 use al_builtins::assumptions::Assumption::{
-    ListNewLineExtraCode, ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLaterRelationCode,
+    ListNewLineExtraCodeCoded, ListNewLineExtraCodeCodedLaterRelationCode,
     ListNewLineExtraCodeCodedLaterRelationConditions,
 };
 use al_test_cli::report::Outcome;
@@ -28,11 +28,7 @@ fn issue_9606_probe_cells() {
     assert_eq!(o.len(), 6);
     for (name, r, marks) in &o {
         assert_eq!(*r, Outcome::Pass, "{name}");
-        for id in [
-            ListNewLineExtraCodeCodedLaterRelationCode,
-            ListNewLineExtraCodeCoded,
-            ListNewLineExtraCode,
-        ] {
+        for id in [ListNewLineExtraCodeCodedLaterRelationCode, ListNewLineExtraCodeCoded] {
             assert!(marks.contains(&id), "{name}: {marks:?}");
         }
     }

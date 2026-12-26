@@ -1,0 +1,17 @@
+{
+  "id": "580253ed-4828-5129-bbd9-da32faba1963",
+  "name": "Neighbors new line pins",
+  "publisher": "al-runner neighbors",
+  "version": "1.0.0.0",
+  "platform": "27.0.0.0",
+  "application": "27.0.0.0",
+  "runtime": "16.0",
+  "target": "Cloud",
+  "idRanges": [
+    {
+      "from": 70000,
+      "to": 70199
+    }
+  ],
+  "dependencies": []
+}

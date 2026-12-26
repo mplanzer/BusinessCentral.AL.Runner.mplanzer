@@ -59,7 +59,11 @@ pub(crate) enum Asked {
     AutoGet,
     /// A filter or the key compares a `-lookup` FlowField of a row (`Session::asked_by_rows`).
     RowRead,
-    /// Any other caller: a query, a page, a field(..) condition, a FlowField key.
+    /// The key of a record compares the FlowField (`Session::calc_key_value`).
+    Key,
+    /// A query reads the FlowField as a column or a filter (`Session::calc_query_value`).
+    Query,
+    /// Any other caller: a page, a report, a field(..) condition.
     Other,
 }
 
@@ -752,9 +756,14 @@ impl Session {
         self.calc_value_in(rec, pos, &mut Vec::new(), Asked::Other)
     }
 
+    /// [`Session::calc_value`] for a query.
+    pub(crate) fn calc_query_value(&mut self, rec: &Rec, pos: usize) -> Result<Value, Signal> {
+        self.calc_value_in(rec, pos, &mut Vec::new(), Asked::Query)
+    }
+
     /// The value of FlowField `pos` of the row `probe` of `rec`, whose key starts with it.
     pub(crate) fn calc_key_value(&mut self, rec: &Rec, probe: &Rec, pos: usize) -> Result<Value, Signal> {
-        let asked = self.asked_by_rows(rec, pos, Asked::Other);
+        let asked = self.asked_by_rows(rec, pos, Asked::Key);
         self.calc_value_in(probe, pos, &mut Vec::new(), asked)
     }
 
@@ -1175,9 +1184,9 @@ impl Session {
                     if !own[*q].flow_filter {
                         return unsupported("upperlimit() of a field that is not a flow filter");
                     }
-                    // The upper bound of the caller's filter; none set means none (`flowfield_readers`).
+                    // The upper bound of the caller's filter; none set means none (`flowfield_upper_limit`).
                     if let Some(e) = flow(*q) {
-                        let e = self.upper_limit(rec, (calc.table, c.field), *q, e, reader)?;
+                        let e = self.upper_limit(rec, calc.table, *q, e, stack)?;
                         parts.push((c.field, e, false));
                     }
                 }

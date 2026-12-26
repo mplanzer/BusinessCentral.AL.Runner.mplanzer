@@ -1941,7 +1941,7 @@ impl Session {
                 // (corpus:"QFF Query FlowField Tests", corpus:"QJF Join FF GroupBy Tests").
                 self.check_calc_field(item.table, field)?;
                 let probe = self.probe(item.table, row, &plan.flow[c.item]);
-                self.calc_value(&probe, field)?
+                self.calc_query_value(&probe, field)?
             };
             if c.reverse_sign {
                 // corpus:"QJ Query Reverse Sign Tests"/ReverseSignOnPlainColumn_NegatesTheValue, corpus:"QJ Query Reverse Sign Tests"/PlainColumnWithoutReverseSign_KeepsTheOriginalSign, corpus:"QJ Query Reverse Sign Tests"/ReverseSignOnSumColumn_SameSignRows_NegatesTheTotal.
@@ -2015,7 +2015,7 @@ impl Session {
                 {
                     continue;
                 }
-                out.push(self.calc_value(&probe, field)?);
+                out.push(self.calc_query_value(&probe, field)?);
             }
         }
         Ok(out)

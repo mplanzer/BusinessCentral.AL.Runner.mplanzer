@@ -34,19 +34,26 @@ pub fn is_close_action(members: &[String]) -> bool {
     members.iter().eq(CLOSE_ACTION_MEMBERS.iter())
 }
 
-/// Whether a value with the members `from` is the CloseAction Print or Preview and `target`, the declared members of an
+/// Whether the option `ordinal` of the list `members` is Print or Preview itself, not a member of [`crate::value::ACTION_MEMBERS`] in a
+/// variable that held one of the two.
+pub fn is_close_action_value(ordinal: i32, members: &[String]) -> bool {
+    is_close_action(members) && usize::try_from(ordinal).is_ok_and(|o| o >= crate::value::ACTION_MEMBERS.len())
+}
+
+/// Whether the option `ordinal` with the members `from` is the CloseAction Print or Preview and `target`, the declared members of an
 /// `Action`, lacks both.
-pub fn holds_close_action(from: &[String], target: &[String]) -> bool {
-    is_close_action(from) && target.iter().eq(crate::value::ACTION_MEMBERS.iter())
+pub fn holds_close_action(ordinal: i32, from: &[String], target: &[String]) -> bool {
+    is_close_action_value(ordinal, from) && target.iter().eq(crate::value::ACTION_MEMBERS.iter())
 }
 
 /// The members an option value with the members `from` has after an assignment to a slot that declares `target`: the slot's.
 /// The Print or Preview a request page closed with keeps its name in an `Action` (assumption `request-page-preview-print`).
 pub fn members_after_assign(
+    ordinal: i32,
     from: std::sync::Arc<[String]>,
     target: &std::sync::Arc<[String]>,
 ) -> std::sync::Arc<[String]> {
-    if holds_close_action(&from, target) {
+    if holds_close_action(ordinal, &from, target) {
         from
     } else {
         target.clone()

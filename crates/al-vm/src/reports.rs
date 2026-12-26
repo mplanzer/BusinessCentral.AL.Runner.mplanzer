@@ -198,6 +198,9 @@ impl Session {
                     )),
                 }
             }
+            ids::REPORT_LANGUAGE_1 | ids::REPORT_FORMATREGION_1 if self.preview_action().is_some() => {
+                self.refuse_culture_after_action()
+            }
             ids::REPORT_LANGUAGE_1 => match args.first() {
                 Some(Value::Integer(0)) => Err(crate::transactions::al_error_code(
                     "Invalid language ID supplied: 0.",
@@ -461,6 +464,7 @@ impl Session {
             // It is false in every trigger of a report run by `SaveAs`, as Xml and as Pdf (corpus:"W3 ObjId Probe":
             // 626-673 QV_Preview_SaveAsXml_Column, QV_Preview_SaveAsPdf; AL Runner issue 5666).
             ids::REPORT_PREVIEW_1 => match self.report.report_preview_pinned.last() {
+                _ if self.preview_action().is_some() => Ok(Value::Boolean(self.preview_action() == Some(true))),
                 // OnInitReport answers false whatever started the report: Run, Execute, SaveAs and RunRequestPage
                 // (W3ReportObjectIdPreviewLanguage.al:651, :673, :690, :711, :730, :749 `init preview=No`).
                 Some(
@@ -472,7 +476,6 @@ impl Session {
                 // (W3ReportObjectIdPreviewLanguage.al:676-690 QV_Preview_Execute `pre preview=Yes;get preview=Yes;column preview=Yes;
                 // post preview=Yes`).
                 Some(crate::state::ReportStart::Execute) => Ok(Value::Boolean(true)),
-                Some(&crate::state::ReportStart::RequestAction { preview }) => Ok(Value::Boolean(preview)),
                 // The request page triggers of a `RunRequestPage` answer false (W3ReportObjectIdPreviewLanguage.al:696-714
                 // QV_Preview_RunRequestPage `rp open preview=No;rp close OK preview=No`).
                 Some(crate::state::ReportStart::RequestOnly) => Ok(Value::Boolean(false)),
@@ -1384,6 +1387,7 @@ impl Session {
             page_triggers: self.pages.trigger_kinds.len(),
             typed_world: transaction_world::typed_world(schema, enters, self.tx.tx_world + 1),
             request_page: Default::default(),
+            preview_action: None,
         });
         // A Print runs as the static Execute it stands for.
         let start = match entry {

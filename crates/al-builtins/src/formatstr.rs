@@ -183,7 +183,7 @@ fn format_with_places(
     if matches!(v, Value::DateFormula(_)) {
         crate::format::date_formula_length(length).map_err(fail)?;
     }
-    if matches!(v, Value::Option(_, m) if crate::sysenum::is_close_action(m)) {
+    if matches!(v, Value::Option(o, m) if crate::sysenum::is_close_action_value(*o, m)) {
         return Err(format!(
             "Format of the CloseAction Preview or Print with '{template}' (not pinned)"
         ));

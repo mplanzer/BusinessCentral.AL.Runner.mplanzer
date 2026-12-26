@@ -1187,6 +1187,8 @@ pub(crate) struct RunningReport {
     pub(crate) typed_world: Option<(i32, usize)>,
     /// Who has control while this run's request page is open.
     pub(crate) request_page: RequestPagePhase,
+    /// The Preview (true) or Print (false) action closed this run's request page (`reports/preview_print.rs`).
+    pub(crate) preview_action: Option<bool>,
 }
 
 /// [`RunningReport::request_page`].
@@ -1227,8 +1229,6 @@ pub(crate) enum ReportStart {
     FirstUse,
     /// The request page of a `RunRequestPage`, while it is open.
     RequestOnly,
-    /// `Run` or `RunModal`, once the Preview (`preview`) or Print action closed the request page (`reports/preview_print.rs`).
-    RequestAction { preview: bool },
 }
 
 /// The database reads of the open transaction (`OpenTx::reads`), noted by `Session::note_open_read`,

@@ -36,13 +36,29 @@ impl Session {
                 schema.name()
             ));
         }
+        // The language or region a trigger set before the page closed.
+        if self.report.curr_report_language.is_some() || self.report.format_region.is_some() {
+            return self.refuse_culture_after_action().map(|_| false);
+        }
         run.columns = Some(std::cell::Cell::new(false));
-        *self
-            .report
-            .report_preview_pinned
-            .last_mut()
-            .expect("a report is running") = crate::state::ReportStart::RequestAction { preview };
+        let running = self.report.report_running.last_mut();
+        running.expect("a report is running").preview_action = Some(preview);
         self.report_after_page(run, schema)
+    }
+
+    /// The action that closed the request page of the run whose own code is running, Preview (true) or Print (false): not in
+    /// another way to start a report below that run, nor in its OnInitReport.
+    pub(super) fn preview_action(&self) -> Option<bool> {
+        let own = self.report.report_preview_pinned.last() == Some(&crate::state::ReportStart::Run);
+        self.report.report_running.last().filter(|_| own)?.preview_action
+    }
+
+    /// `CurrReport.Language` and `CurrReport.FormatRegion` in a run after the Preview or Print action, read or set there or set
+    /// before it.
+    pub(super) fn refuse_culture_after_action(&self) -> Result<Value, Signal> {
+        unsupported(
+            "CurrReport.Language or CurrReport.FormatRegion in a run after the Preview or Print action of its request page (not pinned)",
+        )
     }
 
     /// After the data items: a render without a row of a top-level item that has a column, or holds an item that has one, raises
@@ -54,13 +70,11 @@ impl Session {
             return Ok(());
         }
         let items = run.all_items();
-        let unmeasured = |&r: &ItemRef| {
-            run.item(r).print_only_if_detail || columns_of(run, r).any(|(_, object, _)| object != run.object)
-        };
-        if schema.report().layout == ir::ReportLayout::Rdlc || items.is_empty() || items.iter().any(unmeasured) {
+        let unmeasured = |&r: &ItemRef| columns_of(run, r).any(|(_, object, _)| object != run.object);
+        if schema.report().default_layout_kind != "word" || items.is_empty() || items.iter().any(unmeasured) {
             return unsupported(format!(
-                "a run of report \"{}\" without a row that counts after the Preview or Print action, with an RDLC \
-                 layout, no data item, PrintOnlyIfDetail or a column of an extension (not pinned)",
+                "a run of report \"{}\" without a row that counts after the Preview or Print action, with a \
+                 layout that is not Word, no data item or a column of an extension (not pinned)",
                 schema.name()
             ));
         }
@@ -70,8 +84,7 @@ impl Session {
     /// Evaluates the columns of the current row of item `r`; the values go nowhere.
     pub(super) fn evaluate_columns(&mut self, run: &Run, r: ItemRef) -> Result<(), Signal> {
         if let Some(rendered) = &run.columns {
-            let item = run.item(r);
-            let counts = item.parent.is_none() && !item.print_only_if_detail && carries_column(run, r);
+            let counts = run.item(r).parent.is_none() && carries_column(run, r);
             rendered.set(rendered.get() || counts);
         }
         for (inst, object, column) in columns_of(run, r) {
@@ -126,6 +139,9 @@ fn unmeasured_columns(run: &Run) -> Option<String> {
     let items = run.all_items();
     let nested = items.iter().any(|&r| !run.children(r).is_empty());
     for &r in &items {
+        if run.item(r).print_only_if_detail {
+            return Some("with a data item that has PrintOnlyIfDetail".to_string());
+        }
         for (_, object, c) in columns_of(run, r) {
             let name = &c.name;
             if let Some(why) = c.unsupported.as_ref() {

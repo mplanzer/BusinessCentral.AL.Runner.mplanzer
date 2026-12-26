@@ -76,7 +76,12 @@ impl Session {
         args: &[Value],
         written: Option<WrittenArg>,
     ) -> Result<Vec<Value>, Signal> {
-        if let (RtType::Enum(_), Some(Value::Text(s) | Value::Code(s))) = (&t.fields[pos].ty, args.first()) {
+        // Under 1031 the German text (`fieldref_option_text`).
+        let german =
+            written == Some(WrittenArg::FieldRefText) && al_builtins::format::FormatCtx::language(self) == 1031;
+        if let (RtType::Enum(_), Some(Value::Text(s) | Value::Code(s))) = (&t.fields[pos].ty, args.first())
+            && !german
+        {
             let s = s.as_str();
             if let Some((_, members)) = self.members_of_field(t, pos)? {
                 let is_name = members.iter().any(|(_, name, _)| name.eq_ignore_ascii_case(s));
@@ -152,7 +157,8 @@ impl Session {
             });
         }
         if let (RtType::Option(_) | RtType::Enum(_), Value::Text(s) | Value::Code(s)) = (ty, v) {
-            if let Some(r) = self.fieldref_option_text(t, pos, s.as_str(), validate)? {
+            let text = written == Some(WrittenArg::FieldRefText) && matches!(v, Value::Text(_));
+            if let Some(r) = self.fieldref_option_text(t, pos, s.as_str(), validate, text)? {
                 return Ok(Some(r));
             }
             if self.text_names_member(t, pos, s.as_str())?.unwrap_or(true) {

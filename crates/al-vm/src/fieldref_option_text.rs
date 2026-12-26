@@ -1,8 +1,8 @@
-//! A text given to `FieldRef.Validate` of an Option or Enum field, or to `FieldRef.Value :=` of an Enum field: a text that
-//! names a member (its name or caption, in any case, also the blank caption) raises the Evaluate error of an Option, and the
-//! text `-1` into an Option field through Validate is that ordinal, both under language 1033, the language the tests set
-//! nothing else in (corpus:"LT OT Validate Tests"/ValidateText_OptionField). The cells [`pinned`] leaves out rest on assumption
-//! `fieldref-option-text`. Every other text and language keeps main's path.
+//! A text given to `FieldRef.Validate` or `FieldRef.Value :=` of an Option or Enum field, in the cells corpus PR 2879 measured
+//! (OptionEnumTextConversion.al, the `EveryText` tests). A text never names a member there: the member's name or caption, a
+//! word, blanks and a member name behind a blank all raise the Evaluate error of an Option, in English and in German
+//! (GlobalLanguage 1031, Validate only). `-1` is that ordinal. The cells [`pinned`]
+//! names are clean, the others rest on assumption `fieldref-option-text`. Every other text and language keeps main's path.
 //!
 //! Entry point: `fieldref_option_text`.
 
@@ -14,48 +14,74 @@ use al_data::TableDef;
 
 impl Session {
     /// What the text `s` gives in the field at `pos` (`validate`: `FieldRef.Validate`, else `FieldRef.Value :=`); `None` for
-    /// a shape the probe does not measure. `FieldRef.Value :=` of a text into an Option field keeps its pinned path
-    /// (`fieldref_value_into`).
+    /// a shape the probe does not measure. A text that is no number keeps its pinned path in `FieldRef.Value :=` of an Option
+    /// field (`fieldref_value_into`). `text`: the argument is written as a Text, as in the probe; a Variant, a Code and
+    /// `Record.Validate` of a Variant keep the cells main serves (English: a member's name or caption, `-1` through Validate
+    /// into an Option field).
     pub(crate) fn fieldref_option_text(
         &self,
         t: &TableDef,
         pos: usize,
         s: &str,
         validate: bool,
+        text: bool,
     ) -> Result<Option<Result<Value, Signal>>, Signal> {
         let ty = &t.fields[pos].ty;
         let option = matches!(ty, RtType::Option(_));
-        // The tests run under language 1033 only (they call no GlobalLanguage): in any other language main's path stays.
-        let measured_language = al_builtins::format::FormatCtx::language(self) == 1033;
-        if !(measured_language && (matches!(ty, RtType::Enum(_)) || (option && validate))) {
-            return Ok(None);
-        }
-        // `-1` through Validate is the ordinal -1 (corpus:"LT OT Validate Tests"/ValidateText_OptionField `negative`), measured there on
-        // a field with captions and a blank first member.
-        if let RtType::Option(m) = ty
-            && s == "-1"
-        {
-            if !self.captioned_with_blank_member(t, pos) {
+        let german = match al_builtins::format::FormatCtx::language(self) {
+            1033 => false,
+            // Measured through Validate on an Enum field and on an Option field with captions and a blank first member.
+            1031 if text && validate && (!option || self.captioned_with_blank_member(t, pos)) => true,
+            _ => return Ok(None),
+        };
+        if s == "-1" && (text || (option && validate)) {
+            // corpus:"LT OT Validate Tests"/ValidateText_OptionField `negative`: a field with captions and a blank first member.
+            if german || !validate || !self.captioned_with_blank_member(t, pos) {
                 assume(Assumption::FieldrefOptionText);
             }
-            return Ok(Some(Ok(Value::Option(-1, m.clone()))));
+            return Ok(match ty {
+                RtType::Option(m) => Some(Ok(Value::Option(-1, m.clone()))),
+                RtType::Enum(id) => Some(Ok(Value::Enum(*id, -1))),
+                _ => None,
+            });
         }
-        // The measured texts are letters and blanks: member names, captions, `Nonsense`, ` `; a text of other characters keeps
-        // main's path.
-        if s.is_empty() || !s.bytes().all(|b| b.is_ascii_alphabetic() || b == b' ') {
+        let letters = !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphabetic() || b == b' ');
+        if !letters || (option && !validate) {
             return Ok(None);
         }
-        if self.text_names_member(t, pos, s)? != Some(true) {
+        let member = self.text_names_member(t, pos, s)? == Some(true);
+        // German: any single word (`Nonsense`).
+        let other = text && ((german && !s.contains(' ')) || self.measured_non_member(t, pos, s)?);
+        if !member && !other {
             return Ok(None);
         }
-        if !self.pinned(t, pos, s)? {
+        if german || !member || !self.pinned(t, pos, s)? {
             assume(Assumption::FieldrefOptionText);
         }
         let from28 = al_builtins::assumptions::inherited_in(
             self.engine.target.as_ref(),
             al_version::member_text_into_option_evaluate_error(self.engine.target.as_ref()),
         );
+        if german {
+            return Ok(Some(al_builtins::fieldref_variant_cells::german_option_text_error(
+                s, from28,
+            )));
+        }
         Ok(al_builtins::fieldref_variant_cells::text_evaluate_error(s, ty, from28).map(Err))
+    }
+
+    /// Whether `s`, which names no member, is one of the measured texts with a blank: one or two blanks, and a member name
+    /// behind one blank (` Open`).
+    fn measured_non_member(&self, t: &TableDef, pos: usize, s: &str) -> Result<bool, Signal> {
+        if matches!(s, " " | "  ") {
+            return Ok(true);
+        }
+        let Some(name) = s.strip_prefix(' ').filter(|n| *n == n.trim()) else {
+            return Ok(false);
+        };
+        Ok(self
+            .members_of_field(t, pos)?
+            .is_some_and(|(_, members)| members.iter().any(|(_, n, _)| n == name)))
     }
 
     /// Whether the corpus pins the error of `s`, a text that names a member: on an Option field with captions and a blank first

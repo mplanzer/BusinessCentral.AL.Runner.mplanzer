@@ -165,7 +165,7 @@ pub fn format_with_field_places(
     let out = format_with_places(v, length, template, places, ctx)?;
     // An Option or an Enum formatted with a `<Number>` code got its text from `option_number`: flagged only when the whole
     // string is served, so a refused string (another code, a length that is not pinned) carries no assumption.
-    if template.contains("<Number") && !option_number_pinned(v, template, ctx) {
+    if template.contains("<Number") && !option_number_pinned(v, length, template, ctx) {
         crate::assumptions::assume(crate::assumptions::Assumption::OptionEnumNumberFormat);
     }
     Ok(out)
@@ -1345,7 +1345,9 @@ fn option_number(v: &Value, code: &str) -> Option<Result<String, String>> {
     let out = match code.strip_prefix("Number") {
         Some("") => ordinal,
         Some(w) => match w.strip_prefix(',').and_then(|w| w.trim().parse::<usize>().ok()) {
-            Some(w) if w > 0 => format!("{:<w$}", ordinal.chars().take(w).collect::<String>()),
+            // `<Number,0>` is `<Number>` (corpus PR 2879, Number_EveryString_Option).
+            Some(0) => ordinal,
+            Some(w) => format!("{:<w$}", ordinal.chars().take(w).collect::<String>()),
             _ => return None,
         },
         None => return None,
@@ -1353,11 +1355,12 @@ fn option_number(v: &Value, code: &str) -> Option<Result<String, String>> {
     Some(Ok(out))
 }
 
-/// Whether the corpus pins the text `option_number` gave: `<Number>` or `<Number,N>` as the whole string on the ordinal of a
+/// Whether the corpus pins the text `option_number` gave: `<Number>` or `<Number,N>` as the whole string without a length, and
+/// `<Number>` in a positive length, on the ordinal of a
 /// member of an app's Option or Enum (the tests cited there). An ordinal that names no member (a negative one, 99, any ordinal
 /// of an Option without known members), a platform option (`sysenum::is_platform`, Action), and text or a second code beside
 /// it rest on assumption `option-enum-number-format`. Every value that is no Option or Enum has its own pins.
-fn option_number_pinned(v: &Value, template: &str, ctx: &dyn FormatCtx) -> bool {
+fn option_number_pinned(v: &Value, length: i32, template: &str, ctx: &dyn FormatCtx) -> bool {
     let member = match v {
         Value::Option(n, members) => {
             usize::try_from(*n).is_ok_and(|n| n < members.len())
@@ -1374,21 +1377,32 @@ fn option_number_pinned(v: &Value, template: &str, ctx: &dyn FormatCtx) -> bool 
         .is_some_and(|w| {
             w.is_empty()
                 || w.strip_prefix(',')
-                    .is_some_and(|w| w.bytes().all(|b| b.is_ascii_digit()))
+                    .is_some_and(|w| w.bytes().all(|b| b.is_ascii_digit()) && w != "0")
         });
-    member && whole
+    member && whole && (length == 0 || (length > 0 && template == "<Number>"))
 }
 
-/// `Format(v, length, '<Number>')` of an Option or an Enum in a positive length: the ordinal padded on the right with blanks to
-/// the length and cut to it when it is longer, like `<Number,N>` (corpus:"LT OT Format Tests"/Number_OptionField,
-/// corpus:"LT OT Format Tests"/Number_EnumVariable, corpus:"LT OT Format Tests"/Number_EnumExtensionValue: lengths 5 and 1; `2` in 5 is
-/// `2    `, 82822 in 1 is `8`). `None` for another string, value or
-/// length (a negative length keeps its refusal).
+/// `Format(v, length, template)` of an Option or an Enum: the text the string gives without a length, padded on the right with
+/// blanks to the length and cut to it when it is longer; a negative length only cuts. Pinned for `<Number>` in the lengths 5
+/// and 1 (corpus:"LT OT Format Tests"/Number_OptionField, corpus:"LT OT Format Tests"/Number_EnumVariable,
+/// corpus:"LT OT Format Tests"/Number_EnumExtensionValue). Corpus PR 2879 (the `Number_EveryString` tests) measured `<Number>` in
+/// the lengths -5 and -1 too, and `<Number,N>` and one `<Number>` behind other text in a positive length. `None` for another
+/// string, value or length.
 fn option_number_in_length(v: &Value, length: i32, template: &str) -> Option<String> {
-    if template != "<Number>" || length <= 0 {
+    let (before, code) = template.split_once('<')?;
+    let code = code.strip_suffix('>').filter(|c| !c.contains(['<', '>']))?;
+    let measured = match length {
+        0 => false,
+        1.. => before.is_empty() || code == "Number",
+        _ => template == "<Number>",
+    };
+    if !measured {
         return None;
     }
-    option_number(v, &format!("Number,{length}"))?.ok()
+    let text = format!("{before}{}", option_number(v, code)?.ok()?);
+    let width = usize::try_from(length.unsigned_abs()).ok()?;
+    let cut: String = text.chars().take(width).collect();
+    Some(if length > 0 { format!("{cut:<width$}") } else { cut })
 }
 
 fn invalid_time_code(code: &str) -> bool {
@@ -1585,14 +1599,33 @@ mod tests {
         let action = platform(&crate::value::ACTION_MEMBERS);
         let field_class = platform(&["Normal", "FlowField", "FlowFilter"]);
         take_hits();
-        assert!(
-            call(
-                "System.Format#2",
-                vec![option.clone(), Value::Integer(-5), t("<Number>")]
-            )
-            .is_err()
-        );
-        assert!(!take_hits().contains(&Assumption::OptionEnumNumberFormat));
+        // A string and a length no cell measures are refused.
+        for (length, template) in [
+            (-5, "<Number,5>"),
+            (5, "<Number>x"),
+            (5, "<Number><Number>"),
+            (-5, "x<Number>"),
+        ] {
+            let args = vec![option.clone(), Value::Integer(length), t(template)];
+            assert!(call("System.Format#2", args).is_err(), "{length} {template}");
+            assert!(!take_hits().contains(&Assumption::OptionEnumNumberFormat));
+        }
+        for (length, template, text, marked) in [
+            (5, "<Number>", "2    ", false),
+            (-5, "<Number>", "2", true),
+            (3, "<Number,5>", "2  ", true),
+            (7, "<Number,5>", "2      ", true),
+            (3, "x<Number>", "x2 ", true),
+            (0, "<Number,0>", "2", true),
+        ] {
+            let args = vec![option.clone(), Value::Integer(length), t(template)];
+            assert!(
+                matches!(call("System.Format#2", args), Ok(Value::Text(s)) if s.as_str() == text),
+                "{length} {template}"
+            );
+            let hit = take_hits().contains(&Assumption::OptionEnumNumberFormat);
+            assert_eq!(hit, marked, "{length} {template}");
+        }
         for (v, template, marked) in [
             (&option, "<Number>", false),
             (&option, "<Number,5>", false),

@@ -1,0 +1,15 @@
+# corpus PR 2879 measured these cells
+NBR Text Served::Number_ZeroWidth	ASSUMED option-enum-number-format
+NBR Text Served::Number_NegativeLength	ASSUMED option-enum-number-format
+NBR Text Served::Number_WidthCut	ASSUMED option-enum-number-format
+NBR Text Served::Number_WidthPadded	ASSUMED option-enum-number-format
+NBR Text Served::Number_BehindText	ASSUMED option-enum-number-format
+NBR Text Served::Variant_Danish_Format1	ASSUMED translated-option-fieldref-value-text,variant-of-option-field-caption
+NBR Text Served::Variant_German_Text	ASSUMED translated-option-fieldref-value-text,variant-of-option-field-caption
+NBR Text Served::Validate_TwoBlanks	ASSUMED fieldref-option-text
+NBR Text Served::Validate_BlankBeforeName	ASSUMED fieldref-option-text
+NBR Text Served::Validate_EnumNegative	ASSUMED fieldref-option-text
+NBR Text Served::Assign_OptionNegative	ASSUMED fieldref-option-text
+NBR Text Served::Validate_German_Name	ASSUMED fieldref-option-text
+NBR Text Served::Validate_German_EnumCaption	ASSUMED fieldref-option-text
+NBR Text Served::Validate_German_Word	ASSUMED fieldref-option-text

@@ -95,6 +95,19 @@ pub fn text_evaluate_error(s: &str, t: &RtType, from28: bool) -> Option<Signal> 
     })
 }
 
+/// [`text_evaluate_error`] of an Option or Enum field under GlobalLanguage 1031 (corpus PR 2879, OptionEnumTextConversion.al
+/// ValidateText_EveryText_Language1031).
+pub fn german_option_text_error(s: &str, from28: bool) -> Result<Value, Signal> {
+    Err(if from28 {
+        error(
+            format!("Der Wert „{s}“ kann nicht in Typ Option ausgewertet werden."),
+            "Evaluate:Format",
+        )
+    } else {
+        error("Typ NavOption ist unbekannt.".into(), "NotSupportedType")
+    })
+}
+
 /// The error of a value of the .NET type `nav` (`NavInteger`, ...) whose text is `text`, put into a Date, Time or DateTime
 /// `t`: from BC 28 (`from28`) the Evaluate error of the text, code Evaluate:Conversion; before, `Unable to convert from
 /// Microsoft.Dynamics.Nav.Runtime.<nav> to System.DateTime.`, code Conversion, for all three types

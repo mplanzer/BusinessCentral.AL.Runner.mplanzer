@@ -35,3 +35,6 @@ NBR Option Open::DateTime_Rejected_Month00_WithTime	ASSUMED evaluate-date-variab
 # refused as on main, without the entry of the rejected dates
 NBR Option Refused::Date_Rejected_TextRead	REFUSED GetLastErrorText of an error whose text is not pinned
 NBR Option Refused::DateTime_Statement_Pm1300	REFUSED the error of the statement Evaluate of `01/04/25 13:00 PM` into a DateTime (not measured)
+# served by the rule of a length (corpus PR 2879, Number_EveryString)
+NBR Option Refused::Number_NegativeLength	ASSUMED option-enum-number-format,ran-after-refused-step
+NBR Option Refused::Number_WidthInLength	ASSUMED option-enum-number-format,ran-after-refused-step

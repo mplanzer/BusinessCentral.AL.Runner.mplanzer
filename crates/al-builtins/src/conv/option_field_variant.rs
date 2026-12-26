@@ -12,7 +12,7 @@
 //!   field read the caption: [`read_text`]. So does a Text or Code target given `FieldRef.Value` itself; a Variant
 //!   variable into a Text or Code raises TypeConversion ([`conversion_error`]).
 //! - `Format` of the Variant (`System.Format#1`, `System.Format#2`, `System.FormatVariant#1`) reads the captions in the
-//!   forms the probe measured, under the language it measured: [`format`]. Where that gives another result than the member
+//!   forms the probe measured (under 1033, 1030 and 1031 the same ones): [`format`]. Where that gives another result than the member
 //!   names give, the run marks the assumption. Every other form and language gives the result of
 //!   those names.
 //! - A builtin that has the Variant as its receiver (the `Variant.Is*` methods) reads the Option with the member names:
@@ -349,7 +349,8 @@ fn formatted(ctx: &dyn Ctx, c: &CaptionedOption, args: &[Value], string: bool) -
     let form = match &c.source {
         OptionSource::Field(place) => {
             let english = ctx.language() == 1033;
-            if english {
+            // Corpus PR 2879, VariantOfOptionField_Places_Language1030 and _Language1031: every form shows the caption there too.
+            if matches!(ctx.language(), 1030 | 1031 | 1033) {
                 measured_form(args, string).then_some(())?;
             } else {
                 Translated::of(args, string, fieldref)?;

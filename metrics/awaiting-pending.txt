@@ -143,7 +143,6 @@ namespaced-enum-receiver
 new-line-empty-refresh-without-get-record
 new-line-found-row-list-refresh
 new-line-saverecord-found-row
-no-row-part-view-or-non-key-link
 open-new-temp-navigate-page-edits-inserted-row
 option-caption-filter
 option-enum-number-format

@@ -276,7 +276,7 @@ impl Session {
     /// The page's xRec holds a row no assumption gave: a read of it flags nothing under [`UNDER`].
     pub(super) fn xrec_measured(&self, st: &St) {
         if let Some(x) = self.page_xrec_record(st) {
-            x.borrow_mut().buffer_assumption.take_if(|m| m.under == UNDER);
+            x.borrow_mut().buffer_assumption.take_if(|m| matches!(m.under, UNDER | Assumption::EmptyPartLandingRuns));
         }
     }
 

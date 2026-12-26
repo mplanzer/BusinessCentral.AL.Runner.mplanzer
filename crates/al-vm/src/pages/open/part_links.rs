@@ -211,6 +211,15 @@ impl Session {
         if !const_link || !self.has_source(st) {
             return Ok(None);
         }
+        self.link_value_not_in_relation(st)
+    }
+
+    /// The error of the table relation of the first link value of part `st` whose related table lacks it, whatever the kind of
+    /// the link; the line is left as it was.
+    pub(in crate::pages) fn link_value_not_in_relation(
+        &mut self,
+        st: &St,
+    ) -> Result<Option<Box<al_builtins::native::AlError>>, Signal> {
         let rec = self.page_rec(st);
         let before = rec.borrow().fields.clone();
         self.stamp_from_filters(st, false)?;
@@ -240,6 +249,22 @@ impl Session {
         };
         st.borrow_mut().lower_key = lower;
         Ok(())
+    }
+
+    /// Whether a table extension or an event subscriber runs code when field `f` of `table` is validated.
+    fn validate_code_beside_trigger(&mut self, table: &al_data::TableDef, f: &ir::Field) -> Result<bool, Signal> {
+        Ok(!f.ext_before_validate.is_empty()
+            || !f.ext_after_validate.is_empty()
+            || self.listened(table, "onbeforevalidateevent", Some(&f.name))?
+            || self.listened(table, "onaftervalidateevent", Some(&f.name))?)
+    }
+
+    /// Whether any code runs when the field at `pos` of `table` is validated.
+    pub(in crate::pages) fn validate_code_on(&mut self, table: &al_data::TableDef, pos: usize) -> Result<bool, Signal> {
+        let engine = self.engine();
+        let schema = (engine.program.objects[table.object as usize].table.as_ref()).expect("table");
+        let f = &schema.fields[pos];
+        Ok(f.on_validate.is_some() || self.validate_code_beside_trigger(table, f)?)
     }
 
     /// The values `stamp_from_filters` puts on a fresh buffer of page `st`, in field order, and whether the page sets
@@ -343,10 +368,7 @@ impl Session {
                 .expect("table");
             for (pos, _) in &stamped {
                 let f = &schema.fields[*pos];
-                let extra = !f.ext_before_validate.is_empty()
-                    || !f.ext_after_validate.is_empty()
-                    || self.listened(&table, "onbeforevalidateevent", Some(&f.name))?
-                    || self.listened(&table, "onaftervalidateevent", Some(&f.name))?;
+                let extra = self.validate_code_beside_trigger(&table, f)?;
                 beyond_pin |= extra;
                 seen |= f.on_validate.is_some() || f.relation || extra;
             }

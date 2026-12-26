@@ -1059,6 +1059,11 @@ pub struct PageState {
     /// (pages/parts/QjPartPropagation.al:1346 QL_PartLastNew_NoLines `x=3 x.ln=30000`, the row the part stood on
     /// for the host row before).
     pub empty_part_xrec: Option<crate::pages::part_held_row::HeldXRec>,
+    /// The row a part that shows no row, not even a blank line, stood on last; blank when it never stood on one
+    /// (`empty_part_landing.rs`).
+    pub no_row_held: Option<crate::pages::part_held_row::HeldXRec>,
+    /// This part read its rows last while its top-level Card or Document host stood on a stored row (`empty_part_landing.rs`).
+    pub read_on_host_row: bool,
     /// The row a part on its blank line hands to the landing its host's move runs now (`part_held_row.rs`).
     pub held_row: Option<crate::pages::part_held_row::HeldRow>,
     /// The part stands on the blank line its Last() ran on a view without rows: a part without DelayedInsert and AutoSplitKey
@@ -1627,7 +1632,7 @@ impl PageState {
     }
 
     /// The page is a Page variable's `Run` after `SetTableView` and `SetRecord`, caught by `TestPage.Trap`, not modal: the
-    /// trapped route of the probes whose cards open so (`no_row_part_served.rs`, `part_kept_view.rs`).
+    /// trapped route of the probes whose cards open so (`part_kept_view.rs`).
     pub(crate) fn trapped_run_after_view_and_record(&self) -> bool {
         self.caught_by_trap
             && !self.modal

@@ -250,6 +250,8 @@ closed_check! {
     split_starts_low: !*split_starts_low,
     walk_synced_parts: !*walk_synced_parts,
     empty_part_xrec: empty_part_xrec.is_none(),
+    no_row_held: no_row_held.is_none(),
+    read_on_host_row: !*read_on_host_row,
     held_row: held_row.is_none(),
     blank_after_empty_last: !*blank_after_empty_last,
     gone_blank_no_new_line: !*gone_blank_no_new_line,

@@ -26,7 +26,7 @@ impl Session {
     /// (corpus:"LT OT Filter Tests"/FilterRecord_OptionBlankFirstMember) and without one, where it may be words of letters
     /// (corpus:"LT OT Filter Tests"/FilterRecord_OptionNoOptionCaptionAndEnum), and through FieldRef.SetFilter without a placeholder
     /// argument on such a field with an OptionCaption (corpus:"LT OT Filter Tests"/FilterFieldRef_OptionAndEnum). FieldRef.SetFilter on
-    /// the other fields rests on assumption `option-caption-filter`.
+    /// the other fields, and a caption beside the word, rest on assumption `option-caption-filter`.
     pub(super) fn option_non_member_error(
         &self,
         call: &NonMemberCall,
@@ -78,7 +78,15 @@ impl Session {
         if !form_measured || !word_measured || super::non_member_filter::starts_a_member(word, members, &shown) {
             return None;
         }
-        if !call.record && (no_caption || !blank) {
+        // A caption beside the word, on a field without a blank member: only corpus PR 2879 has it (`Medium Cap|Nonsense`), spelled
+        // as declared. Before `|` in another case it is refused, as the caption was before; after `..` it was never read as one.
+        let named = |x: &str| members.iter().any(|m| m.trim().eq_ignore_ascii_case(x.trim()));
+        let beside_caption = Form::of(call.text, word, &named).is_none();
+        let as_declared = Form::of(call.text, word, &|x| shown.iter().any(|m| m == x)).is_some();
+        if beside_caption && form == Form::AfterMember && !as_declared {
+            return None;
+        }
+        if (!call.record && (no_caption || !blank)) || (beside_caption && as_declared) {
             assume(Assumption::OptionCaptionFilter);
         }
         self.not_an_option_error(t, pos, call.text, word, &shown)

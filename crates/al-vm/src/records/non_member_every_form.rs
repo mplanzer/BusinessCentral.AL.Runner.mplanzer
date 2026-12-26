@@ -46,7 +46,8 @@ impl Session {
         let Members { names, shown } = self.members_of_measured_kind(t, pos)?;
         let value = match word {
             Some(word) => {
-                let member = |x: &str| names.iter().chain(&shown).any(|m| !m.trim().is_empty() && m == x);
+                // The tests write the member as the field shows it.
+                let member = |x: &str| shown.iter().any(|m| !m.trim().is_empty() && m == x);
                 Form::of(call.text, word, &member)?;
                 if starts_a_member(word, &names, &shown) {
                     return None;

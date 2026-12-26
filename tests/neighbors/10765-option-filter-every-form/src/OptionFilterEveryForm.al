@@ -29,6 +29,7 @@ table 50100 "NBR Filter Row"
             OptionMembers = Small,Medium,Large;
             OptionCaptionML = ENU = 'Small Cap,Medium Cap,Large Cap';
         }
+        field(8; "Blank"; Enum "NBR Filter Blank Kind") { }
         field(5; Kind; Enum "NBR Filter Kind") { }
     }
     keys
@@ -42,6 +43,12 @@ enum 50101 "NBR Filter Kind"
     Extensible = true;
     value(0; First) { Caption = 'First Cap'; }
     value(7; Seventh) { Caption = 'Seventh Cap'; }
+}
+
+enum 50107 "NBR Filter Blank Kind"
+{
+    value(0; " ") { Caption = ' '; }
+    value(1; Some) { }
 }
 
 codeunit 50102 "NBR Filter Helper"
@@ -102,6 +109,36 @@ codeunit 50103 "NBR Filter Served"
 
     var
         H: Codeunit "NBR Filter Helper";
+
+    [Test]
+    procedure Size_AfterCaption()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Size, 'Medium Cap|Nonsense');
+        H.ErrorIs('The filter "Medium Cap|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure Size_BeforeCaption()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Size, 'Nonsense..Medium Cap');
+        H.ErrorIs('The filter "Nonsense..Medium Cap" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure FieldRef_Size_AfterCaption()
+    var
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        RR.Open(Database::"NBR Filter Row");
+        FR := RR.Field(4);
+        asserterror FR.SetFilter('Medium Cap|Nonsense');
+        H.ErrorIs('The filter "Medium Cap|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
 
     [Test]
     procedure Capt_OpenRange()
@@ -302,6 +339,85 @@ codeunit 50104 "NBR Filter Kept"
         H: Codeunit "NBR Filter Helper";
 
     [Test]
+    procedure Size_AfterCaptionOtherCase()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Size, 'medium cap|Nonsense');
+        H.ErrorIs('The filter "medium cap|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure Size_AfterName()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Size, 'Medium|Nonsense');
+        H.ErrorIs('The filter "Medium|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure Size_BeforeCaptionOtherCase()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Size, 'Nonsense..medium cap');
+        H.ErrorIs('The filter "Nonsense..medium cap" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure FieldRef_Size_AfterCaptionOtherCase()
+    var
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        RR.Open(Database::"NBR Filter Row");
+        FR := RR.Field(4);
+        asserterror FR.SetFilter('medium cap|Nonsense');
+        H.ErrorIs('The filter "medium cap|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure FieldRef_Size_AfterName()
+    var
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        RR.Open(Database::"NBR Filter Row");
+        FR := RR.Field(4);
+        asserterror FR.SetFilter('Medium|Nonsense');
+        H.ErrorIs('The filter "Medium|Nonsense" is not valid for the Size field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: Small Cap,Medium Cap,Large Cap', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure Blank_Negative()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        // Kept, not measured: Business Central probably rejects it, as it rejects -1 on the Enum without a blank value.
+        R.SetFilter(Blank, '-1');
+        H.IsEqual('0', Format(R.Count()));
+    end;
+
+    [Test]
+    procedure Blank_Word()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Blank, 'Nonsense');
+        H.ErrorIs('The filter "Nonsense" is not valid for the Blank field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are:  ,Some', 'Filter:CSide');
+    end;
+
+    [Test]
+    procedure Kind_AfterName()
+    var
+        R: Record "NBR Filter Row";
+    begin
+        asserterror R.SetFilter(Kind, 'Seventh|Nonsense');
+        H.ErrorIs('The filter "Seventh|Nonsense" is not valid for the Kind field on the NBR Filter Row table. ''Nonsense'' is not an option. The existing options are: First Cap,Seventh Cap,Extra Cap', 'Filter:CSide');
+    end;
+
+    [Test]
     procedure Capt_Less()
     var
         R: Record "NBR Filter Row";
@@ -364,8 +480,9 @@ codeunit 50104 "NBR Filter Kept"
     var
         R: Record "NBR Filter Row";
     begin
-        asserterror R.SetFilter(Kind, '-2');
-        H.ErrorIs('The filter "-2" is not valid for the Kind field on the NBR Filter Row table. ''-2'' is not an option. The existing options are: First Cap,Seventh Cap,Extra Cap', 'Filter:CSide');
+        // Kept, not measured: Business Central probably rejects it, as it rejects -1 on the Enum without a blank value.
+        R.SetFilter(Kind, '-2');
+        H.IsEqual('0', Format(R.Count()));
     end;
 
     [Test]

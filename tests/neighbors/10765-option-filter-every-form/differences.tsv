@@ -18,3 +18,6 @@ NBR Filter Served::Kind_QuotedBlank	ASSUMED option-caption-filter
 NBR Filter Served::Kind_BeforeCaption	ASSUMED option-caption-filter
 NBR Filter Served::FieldRef_Kind_AfterCaption	ASSUMED option-caption-filter
 NBR Filter Served::FieldRef_Bare_Negative	ASSUMED option-caption-filter
+NBR Filter Served::Size_AfterCaption	ASSUMED option-caption-filter
+NBR Filter Served::Size_BeforeCaption	ASSUMED option-caption-filter
+NBR Filter Served::FieldRef_Size_AfterCaption	ASSUMED option-caption-filter

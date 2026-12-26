@@ -68,6 +68,7 @@ al-testkit     dev only: compile AL from a string and run a routine     al-testf
 - `filter_at_sign.rs`: `@` alone and `<>@` alone answer as BC reads the rows. Entry: `AtSignRows`.
 - `filter_date.rs`: Date and DateFormula filter texts that are words. Entry: `date_filter_value`.
 - `filter_collation.rs`: Filters on unmeasured letters. Entry: `collation_refusal`.
+- `filter_ranges.rs`: The ranges a list filter (`4|2|3`) is after BC's join. Entries: `join`, `list_text`.
 - `format.rs`: `Format(Value [, Length] [, FormatNumber])`. Entry: `FormatCtx`.
 - `format/length.rs`: What a length does in `Format`.
 - `format_json.rs`: `Format` of a JsonObject, JsonArray, JsonValue or JsonToken. Entry: `format_json`.
@@ -311,6 +312,7 @@ al-testkit     dev only: compile AL from a string and run a routine     al-testf
 - `report_save/`: Answer of a rendering save as one table of cells.
 - `sessionops.rs`: Builtins that act on session state. Entry: `Sequence`.
 - `raise_to.rs`: `Session::raise_to`, an event raised to some…
+- `range_bounds.rs`: GetRangeMin and GetRangeMax, their errors. Entry: `Session::range_bound`.
 - `storage_checkpoint.rs`: Isolated storage and number sequences at a test…
 - `storage_checkpoint/` (2 files): what Function rollback leaves. Files: `runner_rollback.rs`, `hub_rollback.rs`
 - `sequence_start.rs`: Number sequences as a test codeunit's tests…

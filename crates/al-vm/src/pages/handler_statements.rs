@@ -17,16 +17,21 @@ use al_builtins::builtin_id::{BuiltinId, ids};
 use al_builtins::native::AlError;
 use al_ir::Stmt;
 
+/// What the session had caught and written when a page handler started (`Session::handler_start`).
+#[derive(Clone, Copy)]
+pub(super) struct HandlerStart {
+    pub(super) caught: CaughtCounts,
+    /// The write mark and the count of commits (`Session::store_moment`).
+    store: ((i64, u64), u64),
+}
+
 /// The handler that runs now (`PageClients::handler_run`).
 pub(crate) struct HandlerRun {
-    /// The write mark and the count of commits when it started (`Session::store_moment`).
-    store: ((i64, u64), u64),
+    start: HandlerStart,
     /// The frame of the handler itself.
     frame: usize,
     /// It runs inside another handler.
     nested: bool,
-    /// What was caught in the session when it started.
-    caught: CaughtCounts,
     /// The builtin called last.
     last_call: Option<BuiltinId>,
     /// No write call and no lock ran in the open transaction before it.
@@ -55,10 +60,9 @@ impl Session {
     /// Runs `handler` watched. A handler inside it is watched for itself; the call that ran it marks the outer one.
     pub(super) fn watch_handler<V>(&mut self, handler: impl FnOnce(&mut Self) -> V) -> V {
         let run = HandlerRun {
-            store: self.store_moment(),
+            start: self.handler_start(),
             frame: self.call_stack.len(),
             nested: self.pages.handler_run.is_some(),
-            caught: self.caught_counts(),
             last_call: None,
             idle_transaction: self.tx.phase != crate::transactions::TxPhase::Write && !self.tx.open.locks.any(),
             other_call: false,
@@ -84,12 +88,15 @@ impl Session {
         self.pages
             .handler_run
             .as_ref()
-            .is_some_and(|run| run.idle_transaction && !run.other_call && run.store == self.store_moment())
+            .is_some_and(|run| run.idle_transaction && !run.other_call && run.start.store == self.store_moment())
     }
 
     /// What caught the errors AL code caught since the running handler started.
     pub(super) fn caught_since_handler_started(&self) -> Option<CaughtSince> {
-        self.pages.handler_run.as_ref().map(|run| self.caught_since(run.caught))
+        self.pages
+            .handler_run
+            .as_ref()
+            .map(|run| self.caught_since(run.start.caught))
     }
 
     /// The code running now is the handler's own last statement: no procedure it calls, and nothing of it follows.
@@ -111,14 +118,11 @@ impl Session {
     /// a TryFunction (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtWithTryFunction_HandlerError), `Codeunit.Run`
     /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByCodeunitRun_HandlerError) and `JsonObject.ReadFrom` of a Text
     /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByJsonReadFrom_HandlerError) with their result used. Every
-    /// error but ReadFrom's is an `Error` with a text, and only codeunit code runs: a trigger that catches is not measured.
+    /// error but ReadFrom's is an `Error` with a text. Not measured: a catch by a trigger, by a handler or an event subscriber
+    /// that runs inside the handler, or after a write or a commit of the handler.
     pub(crate) fn handler_catch(&self, e: &AlError, by: Option<TrappedBy>) -> Option<HandlerCatch> {
         let run = self.pages.handler_run.as_ref().filter(|r| !r.nested)?;
-        let codeunits_only = self.frames.get(run.frame..).is_some_and(|frames| {
-            let objects = &self.engine.program.objects;
-            !frames.is_empty() && frames.iter().all(|o| objects[*o].kind == al_ir::ObjKind::Codeunit)
-        });
-        if !codeunits_only {
+        if run.start.store != self.store_moment() || !self.only_the_handlers_code_since(run.frame) {
             return None;
         }
         match by {
@@ -129,6 +133,40 @@ impl Session {
             None if run.last_call == Some(ids::JSONOBJECT_READFROM_2) => Some(HandlerCatch::ResultUsed),
             _ => None,
         }
+    }
+
+    /// Every frame from the handler's own (`handler`) on is codeunit code that AL code called: no trigger of another object, no
+    /// other handler, no event subscriber.
+    fn only_the_handlers_code_since(&self, handler: usize) -> bool {
+        let objects = &self.engine.program.objects;
+        let (Some(frames), Some(calls)) = (self.frames.get(handler..), self.call_stack.get(handler..)) else {
+            return false;
+        };
+        let called_by_al = |routine: &al_ir::Routine| {
+            let subscribes = |a: &al_ir::Attribute| a.name.eq_ignore_ascii_case("EventSubscriber");
+            !crate::ui::is_handler_routine(routine) && !routine.attributes.iter().any(subscribes)
+        };
+        !frames.is_empty()
+            && frames.len() == calls.len()
+            && frames.iter().all(|o| objects[*o].kind == al_ir::ObjKind::Codeunit)
+            && frames
+                .iter()
+                .zip(calls)
+                .skip(1)
+                .all(|(o, call)| called_by_al(&objects[*o].routines[call.routine]))
+    }
+
+    /// Now, as the start of a page handler.
+    pub(super) fn handler_start(&self) -> HandlerStart {
+        HandlerStart {
+            caught: self.caught_counts(),
+            store: self.store_moment(),
+        }
+    }
+
+    /// AL code caught an error since `start`, and something was written or committed since then: no cell has both.
+    pub(super) fn caught_and_wrote_since(&self, start: HandlerStart) -> bool {
+        self.caught_since(start.caught) != CaughtSince::Nothing && start.store != self.store_moment()
     }
 
     /// The write mark and the count of commits: equal at two points when nothing was written or committed between them.

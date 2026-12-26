@@ -2836,7 +2836,7 @@ impl Session {
         let (hobject, hroutine, hinst) = handler;
         let st = st.clone();
         st.borrow_mut().close.handler_started();
-        let caught_before = self.caught_counts();
+        let start = self.handler_start();
         self.ui_state.page_handler_depth += 1;
         let handled =
             self.watch_handler(|s| s.in_page_handler(|s| s.call(hobject, hroutine, hinst, vec![page_value(&st)])));
@@ -2845,7 +2845,7 @@ impl Session {
             let mut raised = e;
             if matches!(raised, Signal::Error(_)) && st.borrow().open {
                 // The close the platform refused may raise its own error in place of the handler's (`modal_close_outside_lookup`).
-                if let Some(close_error) = self.close_page_after_handler_error(&st, &raised, modal, caught_before)? {
+                if let Some(close_error) = self.close_page_after_handler_error(&st, &raised, modal, start)? {
                     raised = Signal::Error(Box::new(close_error));
                 }
             }

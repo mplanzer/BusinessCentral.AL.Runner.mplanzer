@@ -1473,3 +1473,464 @@ codeunit 50135 "NB DocLineRefusesOk_AfterAsse"
     end;
 }
 
+codeunit 50136 "NB ModalCaught_InConfirmHandl"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH,ConfirmH')]
+    procedure ModalCaught_InConfirmHandler()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    begin
+        if Confirm('NB confirm') then;
+        Error('CEM handler error');
+    end;
+
+    [ConfirmHandler]
+    procedure ConfirmH(Question: Text; var Reply: Boolean)
+    begin
+        asserterror Error('NB caught');
+        Reply := true;
+    end;
+}
+
+codeunit 50137 "NB ModalCaught_InSubscriber"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure ModalCaught_InSubscriber()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    var
+        Failing: Codeunit "NB Publisher";
+    begin
+        Failing.OnNeighbor();
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50138 "NB ModalCaught_AfterAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure ModalCaught_AfterAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    var
+        Log: Record "NB Note";
+    begin
+        Log.Insert();
+        asserterror Error('NB caught');
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50139 "NB ModalCaught_AfterAWriteIns"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure ModalCaught_AfterAWriteInside()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    var
+        Log: Record "NB Note";
+    begin
+        asserterror begin
+            Log.Insert();
+            Error('NB caught');
+        end;
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50140 "NB ModalCaught_ThenAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure ModalCaught_ThenAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    var
+        Log: Record "NB Note";
+    begin
+        asserterror Error('NB caught');
+        Log.Insert();
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50141 "NB DocCaught_InConfirmHandler"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH,ConfirmH')]
+    procedure DocCaught_InConfirmHandler()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        if Confirm('NB confirm') then;
+        Error('CEM handler error');
+    end;
+
+    [ConfirmHandler]
+    procedure ConfirmH(Question: Text; var Reply: Boolean)
+    begin
+        asserterror Error('NB caught');
+        Reply := true;
+    end;
+}
+
+codeunit 50142 "NB DocCaught_InSubscriber"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocCaught_InSubscriber()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Failing: Codeunit "NB Publisher";
+    begin
+        Failing.OnNeighbor();
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50143 "NB DocCaught_AfterAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocCaught_AfterAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Log: Record "NB Note";
+    begin
+        Log.Insert();
+        asserterror Error('NB caught');
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50144 "NB DocCaught_AfterAWriteInsid"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocCaught_AfterAWriteInside()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Log: Record "NB Note";
+    begin
+        asserterror begin
+            Log.Insert();
+            Error('NB caught');
+        end;
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50145 "NB DocCaught_ThenAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocCaught_ThenAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | CEM handler error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Log: Record "NB Note";
+    begin
+        asserterror Error('NB caught');
+        Log.Insert();
+        Error('CEM handler error');
+    end;
+}
+
+table 50190 "NB Note"
+{
+    DataClassification = SystemMetadata;
+
+    fields
+    {
+        field(1; "No."; Integer) { }
+    }
+
+    keys
+    {
+        key(PK; "No.") { Clustered = true; }
+    }
+}
+
+codeunit 50191 "NB Publisher"
+{
+    [IntegrationEvent(false, false)]
+    procedure OnNeighbor()
+    begin
+    end;
+}
+
+codeunit 50192 "NB Subscriber"
+{
+    [EventSubscriber(ObjectType::Codeunit, Codeunit::"NB Publisher", OnNeighbor, '', false, false)]
+    local procedure CatchAnError()
+    begin
+        asserterror Error('NB caught');
+    end;
+}

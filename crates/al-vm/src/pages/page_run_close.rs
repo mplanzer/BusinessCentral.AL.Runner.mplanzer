@@ -48,6 +48,7 @@
 //! `page_run_close_page_error`, `page_run_query_close_error`, `page_run_save_error_at_action`
 //! (by `close_with`), `page_run_test_close_confirm` (by `page_close`).
 
+use super::handler_statements::HandlerStart;
 use super::pinned_shape::{self, TestCall};
 use super::*;
 use crate::caught_errors::{CaughtCounts, CaughtSince};
@@ -910,7 +911,7 @@ impl Session {
     }
 
     /// A handler of page `st` raised `e` and left the page open. A modal page closes as `close_modal_after_handler_error`
-    /// says (`caught_before`: its argument). In a pinned cell of a page run by `Page.Run` the platform closes the page as after
+    /// says (`start`: its argument). In a pinned cell of a page run by `Page.Run` the platform closes the page as after
     /// a return, and the caller raises the handler's error (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerError_NoError `CEM handler error` `log` `Q-card OK;
     /// C-card;`). Every other page is left as it was. Once the close of a pinned cell runs, an end outside the cells (another
     /// error, a refused close, a write) is refused: the close triggers already ran.
@@ -919,10 +920,10 @@ impl Session {
         st: &St,
         e: &Signal,
         modal: bool,
-        caught_before: CaughtCounts,
+        start: HandlerStart,
     ) -> Result<Option<AlError>, Signal> {
         if modal {
-            return self.close_modal_after_handler_error(st, e, caught_before);
+            return self.close_modal_after_handler_error(st, e, start);
         }
         let end = match e {
             Signal::Error(e) if error_with_text(e) => HandlerEnd::Error,

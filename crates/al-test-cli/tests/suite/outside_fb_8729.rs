@@ -123,7 +123,7 @@ fn issue_10306_unmeasured_catches_are_refused() {
         ("CHN Document TestField", elsewhere),
         (
             "CHN Card Modal Try",
-            "after an error caught otherwise than with asserterror in the handler (not pinned)",
+            "after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)",
         ),
         (
             "CHN Document Line Try",

@@ -12,8 +12,18 @@ NB Caught_TestField::Caught_TestField	REFUSED the close of a page run with a han
 NB Caught_ArrayReadFrom::Caught_ArrayReadFrom	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
 NB Caught_InANestedHandler::Caught_InANestedHandler	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
 NB ModalCaught_AssertError::ModalCaught_AssertError	PINNED corpus:"CEM Caught RunModal Tests"/CardStaticRunModal_HandlerCaughtWithAssertError_HandlerError
-NB ModalCaught_TryFunction::ModalCaught_TryFunction	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler (not pinned)
+NB ModalCaught_TryFunction::ModalCaught_TryFunction	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
 NB DocCaught_TryFunction::DocCaught_TryFunction	PINNED corpus:"CEM Caught RunModal Tests"/DocumentStaticRunModal_HandlerCaughtWithTryFunction_HandlerError
 NB DocCaught_ArrayReadFrom::DocCaught_ArrayReadFrom	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
 NB DocLineRefusesOk_AfterTryF::DocLineRefusesOk_AfterTryFunction	REFUSED OK of a Document run modally whose ListPart line the table refused to save, inside the handler (not pinned)
 NB DocLineRefusesOk_AfterAsse::DocLineRefusesOk_AfterAssertError	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_NoError
+NB ModalCaught_InConfirmHandl::ModalCaught_InConfirmHandler	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
+NB ModalCaught_InSubscriber::ModalCaught_InSubscriber	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
+NB ModalCaught_AfterAWrite::ModalCaught_AfterAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
+NB ModalCaught_AfterAWriteIns::ModalCaught_AfterAWriteInside	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
+NB ModalCaught_ThenAWrite::ModalCaught_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
+NB DocCaught_InConfirmHandler::DocCaught_InConfirmHandler	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
+NB DocCaught_InSubscriber::DocCaught_InSubscriber	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
+NB DocCaught_AfterAWrite::DocCaught_AfterAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
+NB DocCaught_AfterAWriteInsid::DocCaught_AfterAWriteInside	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
+NB DocCaught_ThenAWrite::DocCaught_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)

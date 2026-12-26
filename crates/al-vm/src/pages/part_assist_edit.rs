@@ -75,7 +75,9 @@ impl Session {
                 return Ok(None);
             };
             let before = Value::Code(before.clone());
-            if !matches!(&before, Value::Code(c) if c.is_empty()) && !Self::same_values(slice::from_ref(&before), slice::from_ref(&key)) {
+            if !matches!(&before, Value::Code(c) if c.is_empty())
+                && !Self::same_values(slice::from_ref(&before), slice::from_ref(&key))
+            {
                 return Ok(None);
             }
             (key, before)

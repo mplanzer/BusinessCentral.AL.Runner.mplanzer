@@ -263,9 +263,7 @@ impl Session {
         let goto_record = self.host_move_running == Some(HostMove::moved(PageMethod::GoToRecord));
         let card_shape = (self.part_open_running || (goto_record && host_view)) && self.top_card_or_document(host);
         let list_cell = self.list_host_cell(st, host)?;
-        if !card_shape
-            && let Err(miss) = list_cell
-        {
+        if !card_shape && let Err(miss) = list_cell {
             return Ok(Shape::Miss(miss));
         }
         if !(self.has_source(st) && self.has_repeater(st) && self.part_linked(st)) {

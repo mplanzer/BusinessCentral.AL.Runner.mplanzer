@@ -1,1 +1,107 @@
+# The tests of corpus codeunit "PG ELR Tests" (corpus branch 11746-empty-part-landing-runs); a test of codeunit N keeps the result of main.
+# The corpus tests come from corpus pull request 2915.
 # key	entry
+PG ELR Tests A::CardRO_OpenEdit_ErrorInOnAfterGetCurrRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::CardRO_OpenEdit_ErrorInOnNewRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::CardRO_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::CardRO_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_ErrorInOnAfterGetCurrRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::Card_OpenEdit_ErrorInOnNewRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::Card_OpenEdit_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_HostActionReadsPartRec_KeepsOnNewRecordValue	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::Card_OpenEdit_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenEdit_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_ErrorInOnAfterGetCurrRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_ErrorInOnNewRecord_ErrorCode	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_ErrorInOnNewRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_HostActionReadsPartRec_KeepsOnNewRecordValue	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::Card_OpenView_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Card_OpenView_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ConstCard_OpenEdit_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ConstCard_OpenView_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ConstList_OpenEdit_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ConstList_OpenView_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocCard_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocCard_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocConst_OpenEdit_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocConst_OpenView_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenEdit_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenEdit_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenEdit_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::DocList_OpenEdit_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenEdit_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenView_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenView_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenView_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::DocList_OpenView_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::DocList_OpenView_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Ext_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Ext_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactCard_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactCard_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactList_OpenEdit_ErrorInOnAfterGetCurrRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactList_OpenEdit_ErrorInOnNewRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactList_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FactList_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::FilterList_OpenEdit_HostWithoutRowBetween_PartReadsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::HostNoIns_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::HostNoIns_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::HostRO_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::HostRO_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListCtlRO_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListCtlRO_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListOff_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListOff_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListRO_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::ListRO_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenEdit_ErrorInOnAfterGetCurrRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::List_OpenEdit_ErrorInOnNewRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::List_OpenEdit_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenEdit_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenEdit_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::List_OpenEdit_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenEdit_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_ErrorInOnAfterGetCurrRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_GoToKeyPastRow_PartReadsPassedRow	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_HostFilterKeepsRow_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_HostStaysOnRow_PartReadsNothing	ASSUMED empty-part-landing-runs,first-last-stay-parts
+PG ELR Tests A::List_OpenView_HostUpdate_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::List_OpenView_PartAction_PartLandsAgain	ASSUMED empty-part-landing-runs
+PG ELR Tests A::RelCard_OpenEdit_ErrorInOnAfterGetCurrRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::RelCard_OpenEdit_ErrorInOnNewRecord_OpenSucceeds	REFUSED an error raised by OnValidate of the link field, OnNewRecord or OnAfterGetCurrRecord of an editable part
+PG ELR Tests A::RelCard_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::RelCard_OpenView_ErrorInOnAfterGetCurrRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::RelCard_OpenView_ErrorInOnNewRecord_OpenFails	ASSUMED empty-part-landing-runs
+PG ELR Tests A::RelCard_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::SameCard_OpenEdit_NoRow_HostMovesKeepLinkValue_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::SameCard_OpenView_NoRow_HostMovesKeepLinkValue_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::SameList_OpenEdit_NoRow_HostMovesKeepLinkValue_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::SameList_OpenView_NoRow_HostMovesKeepLinkValue_PartReadsNothing	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Write_OpenEdit_HostActionReadsPartRec_KeepsOnNewRecordValue	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Write_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Write_OpenView_HostActionReadsPartRec_KeepsOnNewRecordValue	ASSUMED empty-part-landing-runs
+PG ELR Tests A::Write_OpenView_HostNavigation_PartTriggerRuns	ASSUMED empty-part-landing-runs
+PG ELR Tests N::HostNew_NewAfterOpen	ASSUMED empty-part-landing-runs
+PG ELR Tests R::ConstCard_OpenEdit_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::ConstCard_OpenView_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::ConstList_OpenEdit_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::ConstList_OpenView_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::ConstRow_OpenEdit_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move
+PG ELR Tests R::ConstRow_OpenView_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move
+PG ELR Tests R::DocConst_OpenEdit_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::DocConst_OpenView_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::FilterList_OpenEdit_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::FilterList_OpenView_HostMoves_PartReadsNothing	ASSUMED const-linked-part-keeps-rows-at-host-move
+PG ELR Tests R::RelList_OpenEdit_HostNavigation_PartTriggerRuns	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs
+PG ELR Tests R::RelList_OpenView_HostNavigation_PartTriggerRuns	ASSUMED const-linked-part-keeps-rows-at-host-move,empty-part-landing-runs

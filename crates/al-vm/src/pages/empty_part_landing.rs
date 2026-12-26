@@ -36,8 +36,8 @@
 use super::part_held_row::HeldXRec;
 use super::*;
 use al_builtins::assumptions::{Assumption, assume};
-use al_builtins::value::BufferAssumption;
 use al_builtins::page_op::PageMethod;
+use al_builtins::value::BufferAssumption;
 
 /// The runs of the blank line of the part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -16,7 +16,7 @@
 //! `Ctx::set_last_error`. Read by the close of the pinned Document after a handler error. A failing
 //! page background task's error caught right at its call keeps the last error (`pages/background.rs`
 //! `bg_catch_keeps_last_error`). Entry points: `catch_error`, `set_last_error_of_builtin`,
-//! `caught_errors`, `subscriber_write_kept`.
+//! `caught_errors`, `caught_since` (what caught them), `subscriber_write_kept`.
 
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::native::{AlError, ExceptionKind, Signal};
@@ -75,6 +75,36 @@ pub(crate) fn subscriber_write_kept(v: &Value, had: &Value) -> bool {
     written
 }
 
+/// How many errors AL code caught so far, by what caught them. Read as a difference only (`Session::caught_since`).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CaughtCounts {
+    all: u64,
+    /// Those a page handler caught in a measured way (`Session::handler_catch`).
+    by_handler: u64,
+    /// Those of `by_handler` caught with `asserterror`.
+    by_handler_assert: u64,
+}
+
+/// What caught the errors since a point (`Session::caught_since`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CaughtSince {
+    Nothing,
+    /// Only the running page handler, with `asserterror`.
+    HandlerAssertError,
+    /// Only the running page handler, in the measured ways ([`HandlerCatch`]).
+    Handler,
+    /// Anything else caught one too: a trigger, a handler inside the handler, a way or an error no cell measured.
+    Other,
+}
+
+/// A measured way a page handler catches an error (`Session::handler_catch`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HandlerCatch {
+    AssertError,
+    /// A TryFunction, `Codeunit.Run` or `JsonObject.ReadFrom` with its result used.
+    ResultUsed,
+}
+
 /// What trapped an error of AL code ([`Session::catch_error`]): every trap names it, for the rule of the number sequences
 /// (`Session::runner_log_trapped`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,10 +133,10 @@ impl Session {
         self.refuse_live_failed_rename()?;
         if self.bg_catch_keeps_last_error() {
             self.clear_trigger_origin();
-            self.caught_errors += 1;
+            self.caught_errors.all += 1;
             return Ok(());
         }
-        self.note_caught(e);
+        self.note_caught(e, Some(by));
         Ok(())
     }
 
@@ -129,11 +159,15 @@ impl Session {
         Ok(())
     }
 
-    fn note_caught(&mut self, e: AlError) {
+    /// `by`: `None` for a builtin with its result used.
+    fn note_caught(&mut self, e: AlError, by: Option<TrappedBy>) {
+        let handler = self.handler_catch(&e, by);
+        self.caught_errors.all += 1;
+        self.caught_errors.by_handler += u64::from(handler.is_some());
+        self.caught_errors.by_handler_assert += u64::from(handler == Some(HandlerCatch::AssertError));
         self.clear_trigger_origin();
         self.error_finals = None;
         self.last_error = e;
-        self.caught_errors += 1;
     }
 
     /// `Ctx::set_last_error`: ClearLastError writes the cleared error (native/error_fns.rs `clear_last_error`); every other
@@ -142,12 +176,28 @@ impl Session {
         if e.exception == ExceptionKind::Cleared {
             self.last_error = e;
         } else {
-            self.note_caught(e);
+            self.note_caught(e, None);
         }
     }
 
     /// How many errors AL code caught in this session so far.
     pub(crate) fn caught_errors(&self) -> u64 {
+        self.caught_errors.all
+    }
+
+    /// The counts now, for [`Self::caught_since`].
+    pub(crate) fn caught_counts(&self) -> CaughtCounts {
         self.caught_errors
+    }
+
+    /// What caught the errors AL code caught since `before`.
+    pub(crate) fn caught_since(&self, before: CaughtCounts) -> CaughtSince {
+        let now = self.caught_errors;
+        match now.all - before.all {
+            0 => CaughtSince::Nothing,
+            n if n == now.by_handler_assert - before.by_handler_assert => CaughtSince::HandlerAssertError,
+            n if n == now.by_handler - before.by_handler => CaughtSince::Handler,
+            _ => CaughtSince::Other,
+        }
     }
 }

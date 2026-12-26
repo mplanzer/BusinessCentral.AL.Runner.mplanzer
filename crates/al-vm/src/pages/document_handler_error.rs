@@ -8,7 +8,7 @@
 //! corpus:"CEM Document Tests"): the close after its handler raised an error, an
 //! OnClosePage error at a close by an action or the platform, and a ListPart line the table refused
 //! at the platform's close or at OK in the handler. A handler that caught an error first closes the page as one that caught
-//! none (assumption `page-handler-caught-error-close`). Entry points: `document_close_pinned`,
+//! none (`Session::handler_catch`). Entry points: `document_close_pinned`,
 //! `close_document_after_handler_error` (by `close_modal_after_handler_error`),
 //! `document_close_page_error`, `document_part_save_error` (by `close_with`).
 
@@ -18,6 +18,7 @@ use super::page_run_close::error_with_text;
 use super::pinned_shape::{TestCall, TreeCall};
 use super::relation_lookup_close::closing_error;
 use super::*;
+use crate::caught_errors::{CaughtCounts, CaughtSince};
 use crate::state::UnpinnedLock;
 use crate::transactions::{TxModel, TxPhase};
 use al_builtins::native::AlError;
@@ -268,24 +269,16 @@ impl Session {
     /// Every case above runs a handler of `CemDocModal` (corpus:"CEM Document Tests"/CemDocModal), which catches no error. A handler that caught one first
     /// closes the page in the same way: every test of corpus:"CEM Document Tests" gives its answer again with a handler that first
     /// catches an error (corpus PR 1531, CemDocumentCaughtTests.al), and so do six ways of catching before a handler error
-    /// (corpus PR 1524, CemHandlerCaughtErrors.al:398-:433). Such a close runs through the assumption
-    /// `page-handler-caught-error-close`. The flag does not tell who caught the error: any error the session caught since
-    /// the handler started counts (the count of caught_errors.rs moved from `caught_before`), the handler's, a page
-    /// trigger's or the code they call; only the handler's catches are measured.
+    /// (corpus PR 1524, CemHandlerCaughtErrors.al:398-:433). An error that a trigger, a handler inside the handler or another
+    /// way caught since the handler started (`caught_before`) is not measured: refused.
     pub(super) fn close_document_after_handler_error(
         &mut self,
         st: &St,
         e: &Signal,
-        caught_before: u64,
+        caught_before: CaughtCounts,
     ) -> Result<(), Signal> {
         let Signal::Error(err) = e else {
             return Ok(());
-        };
-        let caught = self.caught_errors() != caught_before;
-        let note_caught = || {
-            if caught {
-                al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::PageHandlerCaughtErrorClose);
-            }
         };
         if st.borrow().close.error() {
             self.mark_closed(st);
@@ -294,7 +287,7 @@ impl Session {
             }
             let mut wrapped = (**err).clone();
             wrapped.code = "TestWrapped:MissingUIHandler".into();
-            note_caught();
+            self.refuse_caught_outside_handler(caught_before)?;
             return Err(Signal::Error(Box::new(wrapped)));
         }
         let calls = st.borrow().tree_calls.clone();
@@ -309,7 +302,7 @@ impl Session {
         );
         if typed_failed && err.code == "TestValidation" {
             self.mark_closed(st);
-            note_caught();
+            self.refuse_caught_outside_handler(caught_before)?;
             return Ok(());
         }
         // The handler's own error is pinned only for a handler that made no call (mode 7); a value typed before it keeps
@@ -321,13 +314,10 @@ impl Session {
         }
         let a = self.unattended_action(st);
         match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => {
-                note_caught();
-                Ok(())
-            }
+            Ok(_) if !st.borrow().open => self.refuse_caught_outside_handler(caught_before),
             Err(Signal::Error(q)) if q.code == "MissingUIHandler" || q.code == "TestWrapped" => {
                 self.mark_closed(st);
-                note_caught();
+                self.refuse_caught_outside_handler(caught_before)?;
                 Err(Signal::Error(q))
             }
             Ok(_) | Err(Signal::Error(_)) => unsupported(
@@ -405,16 +395,20 @@ impl Session {
     /// A handler that caught an error before it handled the page closes it the same way
     /// (corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_NoError,
     /// corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_QueryCloseError,
-    /// corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_ClosePageError, with `asserterror`);
-    /// the count does not tell how it caught it, so the close runs through `page-handler-caught-error-close`.
+    /// corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_ClosePageError),
+    /// measured with `asserterror` only.
     fn line_refused_at_ok_pinned(&self, st: &St, e: &AlError) -> Result<bool, Signal> {
         let run = {
             let s = st.borrow();
             s.static_run_record_only && !s.lookup_page_from_table
         };
-        let Some(caught) = self.handler_did_only_page_calls() else {
+        let caught_as_measured = matches!(
+            self.caught_since_handler_started(),
+            Some(CaughtSince::Nothing | CaughtSince::HandlerAssertError)
+        );
+        if !self.handler_did_only_page_calls() || !caught_as_measured {
             return Ok(false);
-        };
+        }
         // The innermost `asserterror` runs in the frame that called the handler, a test method's.
         let asserted = self.tx.assert_frames.last().copied().unwrap_or(0);
         let own_statement = asserted + 1 == self.call_stack.len()
@@ -477,9 +471,6 @@ impl Session {
         };
         let rec = self.page_rec(&part);
         let decimal = matches!(rec.borrow().fields[field], Value::Decimal(_));
-        if decimal && caught {
-            al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::PageHandlerCaughtErrorClose);
-        }
         Ok(decimal)
     }
 

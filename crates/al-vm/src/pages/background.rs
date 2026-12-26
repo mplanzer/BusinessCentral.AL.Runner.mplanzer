@@ -16,6 +16,7 @@
 
 use super::pinned_shape::TestCall;
 use super::*;
+use crate::caught_errors::CaughtCounts;
 use al_builtins::describe::Describe;
 use al_builtins::page_op::{PageMethod, PageOp};
 use al_builtins::value::Value as V;
@@ -44,7 +45,7 @@ struct ChildParked {
     last_error: AlError,
     error_scopes: crate::errorcollect::Scopes,
     /// The test session's count of caught errors (`caught_errors.rs`): what the worker catches is not counted there.
-    caught_errors: u64,
+    caught_errors: CaughtCounts,
     /// The test session's group 1 filters, kept aside while the worker runs (`Group1Filters::enter_worker`).
     group1: crate::group1_sessions::Filters,
     language: crate::session_language::ParkedLanguage,
@@ -243,8 +244,8 @@ impl Session {
         self.error_scopes = parked.error_scopes;
         // A handler's close compares the count from before the handler ran (`caught_errors.rs`); where the worker caught an
         // error, it takes the cell of a handler that caught none, where the shared count took another path.
-        if std::mem::replace(&mut self.caught_errors, parked.caught_errors) > 0 && self.ui_state.page_handler_depth > 0
-        {
+        let caught = std::mem::replace(&mut self.caught_errors, parked.caught_errors);
+        if caught != CaughtCounts::default() && self.ui_state.page_handler_depth > 0 {
             al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::BgTaskWorkerLastError);
         }
         let worker_error = std::mem::replace(&mut self.last_error, parked.last_error);

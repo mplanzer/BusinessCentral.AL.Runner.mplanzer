@@ -1,5 +1,6 @@
-//! What a page handler's run did besides the calls on its TestPage, for a close measured only for a handler (and the table
-//! triggers it fires) that does nothing else (`document_handler_error.rs` `line_refused_at_ok_pinned`).
+//! What a page handler's run did besides the calls on its TestPage, for a close measured only for a handler (and the
+//! triggers it fires) that does nothing else (`document_handler_error.rs` `line_refused_at_ok_pinned`, `page_run_close.rs`
+//! `page_run_save_error_at_action`), and how it caught an error before the close (`handler_catch`, by `caught_errors.rs`).
 //!
 //! The watch gates on what runs, not on source text: every builtin call that AL code makes while the handler runs passes
 //! `exec/run.rs` `builtin_prologue` or, for those the VM runs itself (`BindSubscription`, `ApplicationArea`), `run_special`, and one the cells do not make (a dialog, a record method, IsolatedStorage, a lock, a
@@ -7,18 +8,27 @@
 //! not: what they do beside builtin calls touches only variables, and the cells make both (`Cfg.Mode()`, `Cfg.Add`). Two facts no call shows are read from the bodies: that nothing follows the handler's running
 //! statement (`last_statement_of`), and that the test method names the record it gave `Page.RunModal` nowhere after the run
 //! (`record_unread_after_run`). Entry points: `Session::watch_handler`, `Session::note_handler_call`,
-//! `Session::handler_did_only_page_calls`.
+//! `Session::handler_did_only_page_calls`, `Session::handler_in_its_last_statement`, `Session::handler_catch`.
+use super::page_run_close::error_with_text;
 use super::*;
 use crate::capture::root_local;
+use crate::caught_errors::{CaughtCounts, CaughtSince, HandlerCatch, TrappedBy};
 use al_builtins::builtin_id::{BuiltinId, ids};
+use al_builtins::native::AlError;
 use al_ir::Stmt;
 
 /// The handler that runs now (`PageClients::handler_run`).
 pub(crate) struct HandlerRun {
     /// The write mark and the count of commits when it started (`Session::store_moment`).
     store: ((i64, u64), u64),
-    /// Errors caught in the session when it started.
-    caught: u64,
+    /// The frame of the handler itself.
+    frame: usize,
+    /// It runs inside another handler.
+    nested: bool,
+    /// What was caught in the session when it started.
+    caught: CaughtCounts,
+    /// The builtin called last.
+    last_call: Option<BuiltinId>,
     /// No write call and no lock ran in the open transaction before it.
     idle_transaction: bool,
     /// A call ran that `measured_call` does not name.
@@ -46,7 +56,10 @@ impl Session {
     pub(super) fn watch_handler<V>(&mut self, handler: impl FnOnce(&mut Self) -> V) -> V {
         let run = HandlerRun {
             store: self.store_moment(),
-            caught: self.caught_errors(),
+            frame: self.call_stack.len(),
+            nested: self.pages.handler_run.is_some(),
+            caught: self.caught_counts(),
+            last_call: None,
             idle_transaction: self.tx.phase != crate::transactions::TxPhase::Write && !self.tx.open.locks.any(),
             other_call: false,
         };
@@ -61,15 +74,61 @@ impl Session {
     pub(crate) fn note_handler_call(&mut self, id: Option<BuiltinId>) {
         if let Some(run) = &mut self.pages.handler_run {
             run.other_call |= !id.is_some_and(measured_call);
+            run.last_call = id;
         }
     }
 
     /// The running handler and the code it ran made only the cells' calls, wrote and committed nothing, and started in a
-    /// transaction without a write call or a lock. `Some(true)`: it caught an error on the way.
-    pub(super) fn handler_did_only_page_calls(&self) -> Option<bool> {
-        let run = self.pages.handler_run.as_ref()?;
-        (run.idle_transaction && !run.other_call && run.store == self.store_moment())
-            .then(|| run.caught != self.caught_errors())
+    /// transaction without a write call or a lock. Errors caught on the way are `caught_since`'s.
+    pub(super) fn handler_did_only_page_calls(&self) -> bool {
+        self.pages
+            .handler_run
+            .as_ref()
+            .is_some_and(|run| run.idle_transaction && !run.other_call && run.store == self.store_moment())
+    }
+
+    /// What caught the errors AL code caught since the running handler started.
+    pub(super) fn caught_since_handler_started(&self) -> Option<CaughtSince> {
+        self.pages.handler_run.as_ref().map(|run| self.caught_since(run.caught))
+    }
+
+    /// The code running now is the handler's own last statement: no procedure it calls, and nothing of it follows.
+    pub(super) fn handler_in_its_last_statement(&self) -> bool {
+        let Some(run) = self.pages.handler_run.as_ref().filter(|r| !r.nested) else {
+            return false;
+        };
+        let (Some(call), true) = (self.call_stack.last(), run.frame + 1 == self.call_stack.len()) else {
+            return false;
+        };
+        let routine = &self.engine.program.objects[self.frames[run.frame]].routines[call.routine];
+        last_statement_of(routine.body.stmts(), call.pos)
+    }
+
+    /// How the running page handler caught `e`, when a cell measured that way before the page closes; `None` for every
+    /// other catch. `by`: what trapped it, `None` for a builtin with its result used. The ways, each measured before a handler
+    /// error or a return: `asserterror` (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtWithAssertError_HandlerError),
+    /// also in a procedure of the handler (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtInAProcedure_HandlerError);
+    /// a TryFunction (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtWithTryFunction_HandlerError), `Codeunit.Run`
+    /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByCodeunitRun_HandlerError) and `JsonObject.ReadFrom` of a Text
+    /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByJsonReadFrom_HandlerError) with their result used. Every
+    /// error but ReadFrom's is an `Error` with a text, and only codeunit code runs: a trigger that catches is not measured.
+    pub(crate) fn handler_catch(&self, e: &AlError, by: Option<TrappedBy>) -> Option<HandlerCatch> {
+        let run = self.pages.handler_run.as_ref().filter(|r| !r.nested)?;
+        let codeunits_only = self.frames.get(run.frame..).is_some_and(|frames| {
+            let objects = &self.engine.program.objects;
+            !frames.is_empty() && frames.iter().all(|o| objects[*o].kind == al_ir::ObjKind::Codeunit)
+        });
+        if !codeunits_only {
+            return None;
+        }
+        match by {
+            Some(TrappedBy::AssertError) if error_with_text(e) => Some(HandlerCatch::AssertError),
+            Some(TrappedBy::TryFunction | TrappedBy::GuardedRun) if error_with_text(e) => {
+                Some(HandlerCatch::ResultUsed)
+            }
+            None if run.last_call == Some(ids::JSONOBJECT_READFROM_2) => Some(HandlerCatch::ResultUsed),
+            _ => None,
+        }
     }
 
     /// The write mark and the count of commits: equal at two points when nothing was written or committed between them.

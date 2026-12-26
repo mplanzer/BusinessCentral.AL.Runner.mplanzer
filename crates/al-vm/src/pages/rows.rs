@@ -2836,7 +2836,7 @@ impl Session {
         let (hobject, hroutine, hinst) = handler;
         let st = st.clone();
         st.borrow_mut().close.handler_started();
-        let caught_before = self.caught_errors();
+        let caught_before = self.caught_counts();
         self.ui_state.page_handler_depth += 1;
         let handled =
             self.watch_handler(|s| s.in_page_handler(|s| s.call(hobject, hroutine, hinst, vec![page_value(&st)])));

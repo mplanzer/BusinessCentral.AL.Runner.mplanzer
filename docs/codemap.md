@@ -208,7 +208,7 @@ al-testkit     dev only: compile AL from a string and run a routine     al-testf
 - `setup_ask_left.rs`: Whether an ask of the database event setup left anything. Entry: `BeforeAsk::left_nothing`.
 - `callstack.rs`: AL call stacks: an error's and the live one. Entry: `add_frame`.
 - `caption_in_force.rs`: The caption every reader gets under GlobalLanguage 1031.
-- `caught_errors.rs`: Count of errors AL code caught: asserterror. Entry: `catch_error`.
+- `caught_errors.rs`: Count of errors AL code caught, and what caught them. Entry: `catch_error`, `caught_since`.
 - `clear_shared_codeunit.rs`: Clear/ClearAll of a shared codeunit variable.
 - `clear_shared_codeunit/` (5 files): by what the variable holds. Files: `uncalled_tree.rs`, `self_tree.rs`, `temp_rows.rs`, `tableno_temp_store.rs`, `walk.rs`
 - `crm.rs`: `TableType = CRM` table through the `@@test@@`… Entry: `connection_check`.

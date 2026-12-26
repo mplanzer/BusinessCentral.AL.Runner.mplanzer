@@ -86,7 +86,7 @@ impl Session {
                 // A Confirm no handler took, in a relation lookup (corpus:"CEM Lookup Tests") or a pinned Page.Run page closed in its
                 // handler (`page_run_test_close_confirm`).
                 let confirm = (e.code == "MissingUIHandler" && self.relation_closed_in_handler(st))
-                    || self.page_run_test_close_confirm(page_run, st, &e);
+                    || self.page_run_test_close_confirm(page_run, st, &e)?;
                 if e.code != "Dialog" && e.code != crate::control_add_in::NOT_CREATED && !confirm {
                     return Err(Signal::Error(Box::new(al_builtins::native::unpinned_error())));
                 }
@@ -331,7 +331,9 @@ impl Session {
         match save {
             Err(Signal::Error(e)) if swallow_save_errors && self.closes_despite_failed_save(st, action, &e) => {}
             Err(Signal::Error(e)) if swallow_save_errors => {
-                self.refuse_page_run_save_error_at_action(page_run, st, &e)?;
+                if self.page_run_save_error_at_action(page_run, st, &e)? {
+                    return Ok(Value::Null);
+                }
                 al_builtins::native::refuse_unpinned_text(&e, "The error list of a page row")?;
                 let key_ctl = self.key_control(st);
                 self.after_failed_builtin_save(st, &e)?;

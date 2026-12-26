@@ -6,6 +6,7 @@
 //! `close_modal_after_handler_error`, `refuse_unpinned_modal_veto` (both by `answer_page`).
 
 use super::*;
+use crate::caught_errors::{CaughtCounts, CaughtSince};
 
 impl Session {
     /// A modal page whose close was refused by OnQueryClosePage: the corpus pins the page's own trigger answering false,
@@ -37,13 +38,13 @@ impl Session {
     /// for a refusal by a page with open parts, and for a close allowed in lookup mode (corpus:"LT WB Modal Close Tests"); a page without
     /// parts, or one where no close trigger is declared, closes as before without asking (a part the page refilled after its
     /// CurrPage.Update reads the row it stands on first, `read_refilled_parts_after_handler_error`); another allowed close, or one with an
-    /// unsaved row, is refused. `caught_before`: the session's count of caught errors before the handler ran (caught_errors.rs).
+    /// unsaved row, is refused. `caught_before`: the session's counts of caught errors before the handler ran (caught_errors.rs).
     /// `Some(error)`: RunModal raises that error in place of the handler's (`modal_close_outside_lookup.rs`).
     pub(super) fn close_modal_after_handler_error(
         &mut self,
         st: &St,
         e: &Signal,
-        caught_before: u64,
+        caught_before: CaughtCounts,
     ) -> Result<Option<AlError>, Signal> {
         if self.relation_closed_in_handler(st) {
             return self.close_relation_lookup_after_handler_error(st).map(|()| None);
@@ -142,10 +143,17 @@ impl Session {
     /// The handler of the pinned Card or List raised an error and left the page open: the platform asks the close with
     /// LookupCancel, OnQueryClosePage and OnClosePage run, and RunModal raises the handler's error
     /// (corpus:"CEM Modal Handler Tests"/CardStaticRunModal_HandlerError_NoError `Q-card LookupCancel; C-card; ` `Dialog`, and the same for the List). A handler that
-    /// caught an error first closes the page the same way (CemHandlerCaughtErrors.al:370 and :391 through the assumption
-    /// `page-handler-caught-error-close`, flagged when the count of caught errors moved). A close that fails or is refused,
+    /// caught an error with `asserterror` first closes the page the same way
+    /// (corpus:"CEM Caught RunModal Tests"/CardStaticRunModal_HandlerCaughtWithAssertError_HandlerError,
+    /// corpus:"CEM Caught RunModal Tests"/ListStaticRunModal_HandlerCaughtWithAssertError_HandlerError); after an error caught in
+    /// any other way or place it is refused, no cell measures it. A close that fails or is refused,
     /// and an error that is not an AL Error, keep main's path (`Ok(())`).
-    fn close_plain_modal_after_handler_error(&mut self, st: &St, e: &Signal, caught_before: u64) -> Result<(), Signal> {
+    fn close_plain_modal_after_handler_error(
+        &mut self,
+        st: &St,
+        e: &Signal,
+        caught_before: CaughtCounts,
+    ) -> Result<(), Signal> {
         let Signal::Error(err) = e else { return Ok(()) };
         // Only the AL Error is measured; any other error keeps main's path (no close asked).
         if err.code != "Dialog" {
@@ -153,12 +161,12 @@ impl Session {
         }
         let a = self.unattended_action(st);
         match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => {
-                if self.caught_errors() != caught_before {
-                    al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::PageHandlerCaughtErrorClose);
-                }
-                Ok(())
-            }
+            Ok(_) if !st.borrow().open => match self.caught_since(caught_before) {
+                CaughtSince::Nothing | CaughtSince::HandlerAssertError => Ok(()),
+                CaughtSince::Handler | CaughtSince::Other => unsupported(
+                    "a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler (not pinned)",
+                ),
+            },
             // A close that fails or is refused is not measured: main's path (return as before, no refusal).
             Ok(_) | Err(Signal::Error(_)) => Ok(()),
             Err(other) => Err(other),

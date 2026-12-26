@@ -315,8 +315,8 @@ fn a_handler_outside_the_pinned_modes_keeps_mains_refusal() {
     }
 }
 
-/// A handler that caught an error before it handled the page closes it as one that caught none (al-runner issue 8729;
-/// assumption `page-handler-caught-error-close`): before its own error, whatever way it caught one (corpus PR 1524,
+/// A handler that caught an error before it handled the page closes it as one that caught none (al-runner
+/// issue 8729): before its own error, whatever way it caught one (corpus PR 1524,
 /// CemHandlerCaughtErrors.al:398-:433: asserterror, a TryFunction, ClearLastError after the catch, `Codeunit.Run` and
 /// `JsonObject.ReadFrom` with their result used, a procedure that catches); before a failed SetValue (mode 45, as mode 8) and
 /// OK whose OnQueryClosePage message nobody handled (47, as 46; corpus PR 1531, CemDocumentCaughtTests.al, every test of

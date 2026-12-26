@@ -793,7 +793,7 @@ fn other_handler_calls_and_a_run_without_the_record_keep_mains_outcome() {
         "returned log=H; Q OK; C;  others=0 name=one",
     );
     // A TryFunction's caught error before the handler's own error closes as a handler that caught nothing (corpus PR 1524,
-    // CemHandlerCaughtErrors.al:157; assumption `page-handler-caught-error-close`, al-runner issue 8729).
+    // CemHandlerCaughtErrors.al:157; al-runner issue 8729).
     main_gives(
         PINNED,
         "CardH",
@@ -1083,13 +1083,21 @@ fn a_handler_error_then_an_unpinned_close_on_a_pinned_page_is_refused() {
     refused_with(&card("c-write-only", 2), HANDLER_ERROR_CLOSE_REFUSED);
 }
 
-// The save of the typed value fails at OK in the handler of the pinned card: BC logs neither close trigger and `Page.Run`
-// returns (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditOk_PageModifyRecordError CardStaticRun_HandlerEditOk_PageModifyRecordError `returned` `M-card EDIT;`). main
-// runs both close triggers after it; the cell is refused until that close is built.
+// The save of the typed value fails at OK in the handler of the pinned card: `Page.Run` returns with neither close trigger
+// run (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditOk_PageModifyRecordError). It is measured for the calls of the cell only;
+// here OnModifyRecord reaches a StrPos (`RV Cfg`.Has), and the table's own OnModify error (mode 60) is in no cell: refused.
 #[test]
-fn a_save_error_at_ok_in_the_handler_of_the_pinned_card_is_refused() {
+fn a_save_error_at_ok_outside_the_pinned_cell_is_refused() {
     refused_with(
         &card("m-error", 7),
+        "an error raised while the page saved its edited row at OK in a PageHandler of Page.Run",
+    );
+    let table_refuses = Shape {
+        modes: "60: begin P.Name.SetValue('FAILMOD'); P.OK().Invoke(); end;",
+        ..PINNED
+    };
+    refused_with(
+        &outcome(table_refuses, "CardH", "card", "none", 60),
         "an error raised while the page saved its edited row at OK in a PageHandler of Page.Run",
     );
 }

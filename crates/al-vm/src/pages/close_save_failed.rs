@@ -129,6 +129,8 @@ impl Session {
         // A trigger's DB:RecordNotFound is the save's own error (draft.rs) only where a cell measures the failed save.
         let measured = route == Route::TestClose && self.top_level(st) && self.measured_state(st).is_some();
         st.borrow_mut().close.saving = measured;
+        // `page_run_save_error_at_action` asks which page trigger this save failed in: not one an earlier save left.
+        self.pages.failed_trigger = None;
         let r = self.save_row(st);
         st.borrow_mut().close.saving = false;
         if let Err(Signal::Error(e)) = &r {

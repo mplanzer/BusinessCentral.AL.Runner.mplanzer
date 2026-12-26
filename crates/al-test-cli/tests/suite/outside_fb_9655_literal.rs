@@ -66,9 +66,7 @@ fn passes_with_literal_mark(source: &str, codeunit: &str, n: usize, literal: boo
     assert_eq!(o.len(), n, "{codeunit}");
     for (name, r, marks) in &o {
         assert_eq!(*r, Outcome::Pass, "{name}");
-        for id in [ListNewLineExtraCodeCoded] {
-            assert!(marks.contains(&id), "{name}: {marks:?}");
-        }
+        assert!(marks.contains(&ListNewLineExtraCodeCoded), "{name}: {marks:?}");
         assert_eq!(
             marks.contains(&ListNewLineExtraCodeCodedLiteralProperties),
             literal,

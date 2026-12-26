@@ -4,7 +4,7 @@
 //! on a List page without triggers (`al-vm` pages/code_inserted_extra.rs, `only_other_tables_written`). The probe is read from
 //! its copy in the neighbor app. Delete this file when the pin is in the corpus.
 
-use al_builtins::assumptions::Assumption::ListNewLineWritesOtherTable;
+use al_builtins::assumptions::Assumption::{ListNewLineValidationCommit, ListNewLineWritesOtherTable};
 use al_test_cli::report::Outcome;
 
 /// The corpus probe, whole, as the neighbor app holds it (its first line says so).
@@ -60,7 +60,7 @@ fn issue_8735_probe_cells() {
 /// Modify of another table and a Commit before the insert, then an Insert of another table and the rewrite (the Commit empties
 /// the write log), and one or two Inserts into a temporary record before the rewrite (row versions no noted write accounts
 /// for). A Commit after New() leaves the row-version rule alone to decide, as on main: the line inserted then committed, or
-/// committed then inserted, and rewritten once runs as main ran it; a temporary Insert of the table field runs as on main too.
+/// committed then inserted, and rewritten once runs as main ran it, under list-new-line-validation-commit; a temporary Insert of the table field runs as on main too.
 #[test]
 fn issue_8735_neighbors_are_refused() {
     // Each test alone: the test pins each neighbor's own result, not what an earlier refused one leaves (ADR-083).
@@ -80,7 +80,7 @@ fn issue_8735_neighbors_are_refused() {
         .filter(
             |(name, r, marks)| match (run.contains(&name.as_str()), run_as_main.contains(&name.as_str())) {
                 (true, _) => !(*r == Outcome::Pass && marks.contains(&ListNewLineWritesOtherTable)),
-                (_, true) => !(*r == Outcome::Pass && marks.is_empty()),
+                (_, true) => !(*r == Outcome::Pass && *marks == [ListNewLineValidationCommit]),
                 _ => !matches!(r, Outcome::NotRun(_)),
             },
         )

@@ -1609,12 +1609,7 @@ impl Session {
                     let i = int_arg(std::slice::from_ref(v), 0)?;
                     let count = self.key_count(&bt) as i64;
                     if i < 1 || i > count || self.current_key_disabled(&bt, &rec, (i - 1) as usize) {
-                        return Err(self.current_key_index_error(
-                            &bt,
-                            &self.table_caption(t.object as usize),
-                            i,
-                            count,
-                        ));
+                        return Err(self.current_key_index_error(&bt, t.object as usize, i, count));
                     }
                     let mut r = rec.borrow_mut();
                     if (i as usize) <= base {

@@ -1627,7 +1627,7 @@ impl Session {
     fn assign_system_id(&mut self, t: &TableDef, rec: &Rec, keep: bool) {
         // A temporary record has no SystemId: it stays the null Guid
         // (corpus:"Probe System Field Stamps"/TemporaryRecord_HasNoStampsAndNoSystemId, TemporaryRecord_HasNoStampsAndNoSystemId).
-        if rec.borrow().temporary {
+        if rec.borrow().temporary || self.crm_rows_without_system_id(rec) {
             return;
         }
         if let Some(i) = t.fields.iter().position(|f| f.id == 2_000_000_000) {

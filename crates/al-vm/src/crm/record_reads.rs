@@ -144,6 +144,16 @@ impl Session {
         }
     }
 
+    /// Whether `rec` is of a CRM table whose rows BC gives no SystemId: a row has the one the buffer had at Insert, the null Guid when
+    /// nothing set it (the SystemId tests), and a GetBySystemId of the null Guid finds the first such row (the GetBySystemIdNull tests).
+    pub(crate) fn crm_rows_without_system_id(&self, rec: &Rec) -> bool {
+        let crm = is_stored_crm(rec);
+        if crm {
+            assume(Assumption::CrmOpenAndRecordReads);
+        }
+        crm
+    }
+
     /// The rows of a record that `ChangeCompany` moved: on BC they are the connection's in every company (the ChangeCompanyOther tests),
     /// which the store here does not give.
     pub(super) fn crm_company_check(&self, rec: &Rec) -> Result<(), Signal> {

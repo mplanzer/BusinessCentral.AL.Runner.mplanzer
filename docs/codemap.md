@@ -212,6 +212,7 @@ al-testkit     dev only: compile AL from a string and run a routine     al-testf
 - `clear_shared_codeunit.rs`: Clear/ClearAll of a shared codeunit variable.
 - `clear_shared_codeunit/` (5 files): by what the variable holds. Files: `uncalled_tree.rs`, `self_tree.rs`, `temp_rows.rs`, `tableno_temp_store.rs`, `walk.rs`
 - `crm.rs`: `TableType = CRM` table through the `@@test@@`… Entry: `connection_check`.
+- `crm/record_reads.rs`: RecordRef.Open of a CRM table, its record reads and its SystemId. Entry: `crm_open_check`, `crm_record_read_check`.
 - `companies.rs`: Company a record works in, ChangeCompany. Entry: `find_company`.
 - `dataset.rs`: Dataset XML `Report.SaveAs` writes: header. Entry: `dataset_name`.
 - `dispatch.rs`: Event dispatch: publishers run their subscribers. Entry: `publish`.

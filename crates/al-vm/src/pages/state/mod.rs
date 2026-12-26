@@ -1185,6 +1185,8 @@ pub struct PageState {
     /// The store's write mark (`Session::write_mark`) when `New()` had started its line (OnNewRecord ran): a later write to the
     /// store before the line is inserted moves it (`code_inserted_extra.rs`, `code_inserted_new_line.rs`). Cleared with `after_new`.
     pub new_line_writes: Option<(i64, u64)>,
+    /// `Session::commits` when `New()` had started its line. Cleared with `new_line_writes`.
+    pub new_line_commits: Option<u64>,
     /// The end of the noted Record writes when `New()` started its line; the rewrite gate of a code-inserted line uses the
     /// exact writes between this and the save. Cleared with `new_line_writes`.
     pub new_line_record_writes: Option<crate::state::WriteLogMark>,
@@ -1744,6 +1746,7 @@ impl PageState {
     /// The cursor leaves the line `New()` started: `after_new` is taken and its write marks are cleared with it.
     pub(crate) fn take_after_new(&mut self) -> Option<Vec<Value>> {
         self.new_line_writes = None;
+        self.new_line_commits = None;
         self.new_line_record_writes = None;
         self.after_new.take()
     }

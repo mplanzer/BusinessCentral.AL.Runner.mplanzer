@@ -568,6 +568,7 @@ impl Session {
             s.saved_by_update = false;
             s.after_new = anchor;
             s.new_line_writes = None;
+            s.new_line_commits = None;
             s.new_line_record_writes = None;
         }
         let table = rec.borrow().table as usize;
@@ -616,6 +617,7 @@ impl Session {
         self.page_event(st, "onnewrecordevent", None, Some(true))?;
         st.borrow_mut().draft_start = Some(rec.borrow().fields.to_vec());
         st.borrow_mut().new_line_writes = Some(self.write_mark());
+        st.borrow_mut().new_line_commits = Some(self.commits);
         st.borrow_mut().new_line_record_writes = Some(self.tx.write_log_mark());
         // A card opened with OpenNew whose OnNewRecord inserts the new row itself still holds it as a new row: the next write to
         // a field outside the key inserts it again (corpus:"LT CF Page Leads"/TryCloseNewCard, corpus:"LT CF Page Leads"/Card_OnNewRecordInserts_OpenNewSetClose, corpus:"LT CF Page Leads"/List_FlowFilterColumn_PageAndExtension

@@ -294,6 +294,7 @@ closed_check! {
     add_in_reread: !*add_in_reread,
     after_new: after_new.is_none(),
     new_line_writes: new_line_writes.is_none(),
+    new_line_commits: new_line_commits.is_none(),
     new_line_record_writes: new_line_record_writes.is_none(),
     saved_by_update: !*saved_by_update,
     after_new_by_update: !*after_new_by_update,

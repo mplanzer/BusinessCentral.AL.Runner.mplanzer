@@ -793,6 +793,7 @@ impl Session {
             // The effect gate: nothing changed since the Update (`extra_code_unchanged`).
             CodeInsertedSave::Asked(view) if view.extra => {
                 if self.extra_code_unchanged(st, &view)? {
+                    self.extra_code_boundary(st)?;
                     return Ok(());
                 }
                 "the validation changed the page's record, the table or the store after CurrPage.Update moved the page from its \
@@ -807,6 +808,7 @@ impl Session {
                     && matches!(self.code_inserted_page(st)?, Some((Triggers::FactboxExtra, _)))
                     && self.extra_code_save_kept(st, &view)? =>
             {
+                self.extra_code_boundary(st)?;
                 return Ok(());
             }
             CodeInsertedSave::Asked(_) => {

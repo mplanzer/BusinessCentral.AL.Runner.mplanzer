@@ -56,21 +56,21 @@ NX Tests::Host_P20_T0_S0_RVRO	PINNED corpus:"LT NK Tests"/NewLine_FieldSetBefore
 NX Tests::Plain_P21_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetBeforeSaveRecord_ShowsAndSavesIt
 NX Tests::Plain_P21_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetBeforeSaveRecord_ShowsAndSavesIt
 NX Tests::Host_P21_T0_S0_RVRO	PINNED corpus:"LT NK Tests"/NewLine_FieldSetBeforeSaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
-NX Tests::Plain_P22_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Plain_P22_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Host_P22_T0_S0_RVRO	PINNED corpus:"LT NK Tests"/NewLine_SaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
-NX Tests::Plain_P23_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Plain_P23_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Host_P23_T0_S0_RVRO	PINNED corpus:"LT NK Tests"/NewLine_SaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
+NX Tests::Plain_P22_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P22_T0_S1_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Host_P22_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P23_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P23_T0_S1_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Host_P23_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
 NX Tests::Plain_P25_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetAfterSaveRecord_UpdateFalseReadsTheStoredRow
 NX Tests::Plain_P25_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetAfterSaveRecord_UpdateFalseReadsTheStoredRow
 NX Tests::Host_P25_T0_S0_RVRO	PINNED corpus:"LT NK More Tests"/NewLine_FieldOfRecSetAfterSaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
-NX Tests::Plain_P26_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetAfterSaveRecord_UpdateFalseReadsTheStoredRow
-NX Tests::Plain_P26_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_FieldSetAfterSaveRecord_UpdateFalseReadsTheStoredRow
-NX Tests::Host_P26_T0_S0_RVRO	PINNED corpus:"LT NK More Tests"/NewLine_FieldOfRecSetAfterSaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
-NX Tests::Plain_P27_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Plain_P27_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenModifyThroughAnotherRecord_ShowsAndSavesIt
-NX Tests::Host_P27_T0_S0_RVRO	PINNED corpus:"LT NK Tests"/NewLine_SaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers
+NX Tests::Plain_P26_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P26_T0_S1_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Host_P26_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P27_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Plain_P27_T0_S1_RVRO	ASSUMED list-new-line-validation-commit
+NX Tests::Host_P27_T0_S0_RVRO	ASSUMED list-new-line-validation-commit
 NX Tests::Plain_P28_T0_S0_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenWriteAnotherTable_ShowsAndSavesTheRow
 NX Tests::Plain_P28_T0_S1_RVRO	PINNED corpus:"LT NE Tests"/NewLine_SaveRecordThenWriteAnotherTable_ShowsAndSavesTheRow
 NX Tests::Host_P28_T0_S0_RVRO	PINNED corpus:"LT NK More Tests"/NewLine_AnotherTableWrittenAfterSaveRecordOnPageWithTriggersAndFactBox_LogsTheTriggers

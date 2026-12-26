@@ -55,6 +55,7 @@
 use super::code_inserted_new_line::{Leave, Opened, UNMEASURED_CODE, View};
 use super::state::{CodeInsertedSave, SavedView};
 use super::*;
+use crate::hostvalues::same_value;
 use al_builtins::assumptions::{Assumption, assume};
 
 /// A row of a table: the table's index and the row's primary key.
@@ -79,6 +80,7 @@ impl Session {
         rewritten: bool,
         factbox: bool,
     ) -> Result<(), Signal> {
+        self.extra_code_boundary(st)?;
         let line = st.borrow().new_line_writes;
         let only_the_insert = line.is_some_and(|(mark, deletes)| self.write_mark() == (mark + 1, deletes));
         if factbox {
@@ -148,6 +150,22 @@ impl Session {
             }
         }
         st.borrow_mut().code_inserted_extra = true;
+        Ok(())
+    }
+
+    /// A Commit since `New()` started the line, or a FlowField Rec holds a calculated value of, is not in the pinned tests: the
+    /// answer is the one of the same code without it, under its own assumption.
+    pub(super) fn extra_code_boundary(&mut self, st: &St) -> Result<(), Signal> {
+        let committed = st.borrow().new_line_commits.is_some_and(|c| c != self.commits);
+        let rec = self.page_rec(st);
+        let fresh = self.initial_fields(rec.borrow().table as usize);
+        let table = self.table(&rec)?;
+        let calculated = (table.fields.iter())
+            .zip(rec.borrow().fields.iter().zip(fresh.iter()))
+            .any(|(f, (x, y))| !f.stored && !same_value(x, y));
+        if committed || calculated {
+            assume(Assumption::ListNewLineValidationCommit);
+        }
         Ok(())
     }
 

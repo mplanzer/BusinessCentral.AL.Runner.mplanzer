@@ -154,18 +154,16 @@ fn a_date_filter_over_an_integer_field_refuses_an_unmeasured_form() {
     );
 }
 
-// corpus:"FFM CountExist Tests"/FlowFieldCount_WhereUpperLimit_UnsetAndSet `ulenum.set`: no error for the last two members. The
-// members an enum extension adds count: `Closed|Held` of an Enum that goes on is not the pinned list.
+// corpus:"FFM CountExist Tests"/FlowFieldCount_WhereUpperLimit_UnsetAndSet `ulenum.set`: no error for the last two members. Neighbors
+// join by ordinal wherever they stand in the Enum (assumption `upper-limit-list-joined`), so a member an extension adds
+// changes nothing.
 #[test]
-fn the_upper_limit_of_the_last_two_enum_members_is_the_last_one() {
+fn the_upper_limit_of_two_neighboring_enum_members_is_the_second_one() {
     let set =
         "H.SetFilter(StateF, '%1|%2', H.StateF::Closed, H.StateF::Held); H.CalcFields(States); exit(Format(H.States));";
     assert_eq!(text(run(set)), "3");
     let extended = r#"enumextension 69973 "FR More" extends "FR State" { value(3; Gone) { } }"#;
-    match run_with(extended, set) {
-        Err(Signal::Error(e)) => assert_eq!(e.code, "DB:NotIntervalFilter"),
-        other => panic!("{other:?}"),
-    }
+    assert_eq!(text(run_with(extended, set)), "3");
     let last =
         "H.SetFilter(StateF, '%1|%2', H.StateF::Held, H.StateF::Gone); H.CalcFields(States); exit(Format(H.States));";
     assert_eq!(text(run_with(extended, last)), "3");

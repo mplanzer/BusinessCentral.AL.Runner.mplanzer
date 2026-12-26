@@ -17,17 +17,24 @@ use al_builtins::builtin_id::{BuiltinId, ids};
 use al_builtins::native::AlError;
 use al_ir::Stmt;
 
-/// What the session had caught and written when a page handler started (`Session::handler_start`).
+/// What a close after a page handler that ended needs to know of it (`Session::watch_handler`).
 #[derive(Clone, Copy)]
-pub(super) struct HandlerStart {
+pub(super) struct HandlerTrace {
+    /// The counts of caught errors when it started.
     pub(super) caught: CaughtCounts,
-    /// The write mark and the count of commits (`Session::store_moment`).
-    store: ((i64, u64), u64),
+    /// It caught an error, and something was written or committed besides the one row a call on its page saves: no cell has
+    /// both.
+    pub(super) caught_and_wrote: bool,
 }
 
 /// The handler that runs now (`PageClients::handler_run`).
 pub(crate) struct HandlerRun {
-    start: HandlerStart,
+    /// The write mark and the count of commits when it started (`Session::store_moment`).
+    store: ((i64, u64), u64),
+    /// The counts of caught errors when it started.
+    caught: CaughtCounts,
+    /// How many calls on TestPages wrote exactly one row (`Session::page_call_of_handler`).
+    page_saves: i64,
     /// The frame of the handler itself.
     frame: usize,
     /// It runs inside another handler.
@@ -58,9 +65,11 @@ fn measured_call(id: BuiltinId) -> bool {
 
 impl Session {
     /// Runs `handler` watched. A handler inside it is watched for itself; the call that ran it marks the outer one.
-    pub(super) fn watch_handler<V>(&mut self, handler: impl FnOnce(&mut Self) -> V) -> V {
+    pub(super) fn watch_handler<V>(&mut self, handler: impl FnOnce(&mut Self) -> V) -> (V, HandlerTrace) {
         let run = HandlerRun {
-            start: self.handler_start(),
+            store: self.store_moment(),
+            caught: self.caught_counts(),
+            page_saves: 0,
             frame: self.call_stack.len(),
             nested: self.pages.handler_run.is_some(),
             last_call: None,
@@ -69,7 +78,28 @@ impl Session {
         };
         let outer = self.pages.handler_run.replace(run);
         let out = handler(self);
-        self.pages.handler_run = outer;
+        let run = std::mem::replace(&mut self.pages.handler_run, outer).expect("the watch set above");
+        let ((writes, deletes), commits) = run.store;
+        let only_saves = self.store_moment() == ((writes + run.page_saves, deletes), commits);
+        let trace = HandlerTrace {
+            caught: run.caught,
+            caught_and_wrote: !only_saves && self.caught_since(run.caught) != CaughtSince::Nothing,
+        };
+        (out, trace)
+    }
+
+    /// Runs `call`, a method of a TestPage or of a control on it. When it wrote one row and nothing else, that is the page's
+    /// save, no write of the running handler (corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtEditOk_QueryCloseError).
+    pub(super) fn page_call_of_handler<V>(&mut self, call: impl FnOnce(&mut Self) -> V) -> V {
+        let Some(saves) = self.pages.handler_run.as_ref().map(|r| r.page_saves) else {
+            return call(self);
+        };
+        let ((writes, deletes), commits) = self.store_moment();
+        let out = call(self);
+        let one_row = self.store_moment() == ((writes + 1, deletes), commits);
+        if let Some(run) = &mut self.pages.handler_run {
+            run.page_saves = saves + i64::from(one_row);
+        }
         out
     }
 
@@ -88,15 +118,12 @@ impl Session {
         self.pages
             .handler_run
             .as_ref()
-            .is_some_and(|run| run.idle_transaction && !run.other_call && run.start.store == self.store_moment())
+            .is_some_and(|run| run.idle_transaction && !run.other_call && run.store == self.store_moment())
     }
 
     /// What caught the errors AL code caught since the running handler started.
     pub(super) fn caught_since_handler_started(&self) -> Option<CaughtSince> {
-        self.pages
-            .handler_run
-            .as_ref()
-            .map(|run| self.caught_since(run.start.caught))
+        self.pages.handler_run.as_ref().map(|run| self.caught_since(run.caught))
     }
 
     /// The code running now is the handler's own last statement: no procedure it calls, and nothing of it follows.
@@ -122,7 +149,7 @@ impl Session {
     /// that runs inside the handler, or after a write or a commit of the handler.
     pub(crate) fn handler_catch(&self, e: &AlError, by: Option<TrappedBy>) -> Option<HandlerCatch> {
         let run = self.pages.handler_run.as_ref().filter(|r| !r.nested)?;
-        if run.start.store != self.store_moment() || !self.only_the_handlers_code_since(run.frame) {
+        if run.store != self.store_moment() || !self.only_the_handlers_code_since(run.frame) {
             return None;
         }
         match by {
@@ -154,19 +181,6 @@ impl Session {
                 .zip(calls)
                 .skip(1)
                 .all(|(o, call)| called_by_al(&objects[*o].routines[call.routine]))
-    }
-
-    /// Now, as the start of a page handler.
-    pub(super) fn handler_start(&self) -> HandlerStart {
-        HandlerStart {
-            caught: self.caught_counts(),
-            store: self.store_moment(),
-        }
-    }
-
-    /// AL code caught an error since `start`, and something was written or committed since then: no cell has both.
-    pub(super) fn caught_and_wrote_since(&self, start: HandlerStart) -> bool {
-        self.caught_since(start.caught) != CaughtSince::Nothing && start.store != self.store_moment()
     }
 
     /// The write mark and the count of commits: equal at two points when nothing was written or committed between them.

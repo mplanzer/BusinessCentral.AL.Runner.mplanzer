@@ -5,7 +5,7 @@
 //! (moved out of `rows.rs`). Owns the close the platform still asks after the handler's error. Entry points:
 //! `close_modal_after_handler_error`, `refuse_unpinned_modal_veto` (both by `answer_page`).
 
-use super::handler_statements::HandlerStart;
+use super::handler_statements::HandlerTrace;
 use super::*;
 use crate::caught_errors::CaughtSince;
 
@@ -39,22 +39,22 @@ impl Session {
     /// for a refusal by a page with open parts, and for a close allowed in lookup mode (corpus:"LT WB Modal Close Tests"); a page without
     /// parts, or one where no close trigger is declared, closes as before without asking (a part the page refilled after its
     /// CurrPage.Update reads the row it stands on first, `read_refilled_parts_after_handler_error`); another allowed close, or one with an
-    /// unsaved row, is refused. `start`: the session when the handler started.
+    /// unsaved row, is refused. `trace`: what the handler caught and wrote.
     /// `Some(error)`: RunModal raises that error in place of the handler's (`modal_close_outside_lookup.rs`).
     pub(super) fn close_modal_after_handler_error(
         &mut self,
         st: &St,
         e: &Signal,
-        start: HandlerStart,
+        trace: HandlerTrace,
     ) -> Result<Option<AlError>, Signal> {
         if self.relation_closed_in_handler(st) {
             return self.close_relation_lookup_after_handler_error(st).map(|()| None);
         }
         if self.document_close_pinned(st)? {
-            return self.close_document_after_handler_error(st, e, start).map(|()| None);
+            return self.close_document_after_handler_error(st, e, trace).map(|()| None);
         }
         if self.plain_modal_close_pinned(st)? {
-            return self.close_plain_modal_after_handler_error(st, e, start).map(|()| None);
+            return self.close_plain_modal_after_handler_error(st, e, trace).map(|()| None);
         }
         let parts: Vec<St> = st
             .borrow()
@@ -149,7 +149,7 @@ impl Session {
         &mut self,
         st: &St,
         e: &Signal,
-        start: HandlerStart,
+        trace: HandlerTrace,
     ) -> Result<(), Signal> {
         let Signal::Error(err) = e else { return Ok(()) };
         // Only the AL Error is measured; any other error keeps main's path (no close asked).
@@ -157,10 +157,9 @@ impl Session {
             return Ok(());
         }
         let a = self.unattended_action(st);
-        let wrote = self.caught_and_wrote_since(start);
         match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => match self.caught_since(start.caught) {
-                CaughtSince::Nothing | CaughtSince::HandlerAssertError if !wrote => Ok(()),
+            Ok(_) if !st.borrow().open => match self.caught_since(trace.caught) {
+                CaughtSince::Nothing | CaughtSince::HandlerAssertError if !trace.caught_and_wrote => Ok(()),
                 _ => unsupported(
                     "a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)",
                 ),

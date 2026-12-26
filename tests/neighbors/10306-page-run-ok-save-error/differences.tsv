@@ -27,3 +27,7 @@ NB DocCaught_InSubscriber::DocCaught_InSubscriber	REFUSED the close of a page ru
 NB DocCaught_AfterAWrite::DocCaught_AfterAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
 NB DocCaught_AfterAWriteInsid::DocCaught_AfterAWriteInside	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
 NB DocCaught_ThenAWrite::DocCaught_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
+NB DocRefusedValue_ThenAWrite::DocRefusedValue_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
+NB DocOkMessage_ThenAWrite::DocOkMessage_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
+NB DocRefusedValue_AfterACatc::DocRefusedValue_AfterACatch	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtTableRefusesOk_NoError
+NB DocOkMessage_AfterACatch::DocOkMessage_AfterACatch	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtEditOk_QueryCloseError

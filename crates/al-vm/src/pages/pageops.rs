@@ -39,7 +39,12 @@ impl Session {
             let st = st_of(st).clone();
             self.flush_data_caption(&st)?;
         }
-        let r = self.outside_used_tries(|s| s.page_op_outer(method, recv, args));
+        // A Page variable's run is AL code's own call, not one on the open page.
+        let on_page = recv.is_some() && method.recv() != PageRecv::Page;
+        let r = self.outside_used_tries(|s| match on_page {
+            true => s.page_call_of_handler(|s| s.page_op_outer(method, recv, args)),
+            false => s.page_op_outer(method, recv, args),
+        });
         self.save_abort_swallowed(method, r)
     }
 

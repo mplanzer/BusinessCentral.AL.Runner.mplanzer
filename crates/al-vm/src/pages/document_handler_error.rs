@@ -12,7 +12,7 @@
 //! `close_document_after_handler_error` (by `close_modal_after_handler_error`),
 //! `document_close_page_error`, `document_part_save_error` (by `close_with`).
 
-use super::handler_statements::{HandlerStart, last_statement_of, record_unread_after_run};
+use super::handler_statements::{HandlerTrace, last_statement_of, record_unread_after_run};
 use super::held_page_part::own_part;
 use super::page_run_close::error_with_text;
 use super::pinned_shape::{TestCall, TreeCall};
@@ -270,12 +270,12 @@ impl Session {
     /// closes the page in the same way: every test of corpus:"CEM Document Tests" gives its answer again with a handler that first
     /// catches an error (corpus PR 1531, CemDocumentCaughtTests.al), and so do six ways of catching before a handler error
     /// (corpus PR 1524, CemHandlerCaughtErrors.al:398-:433). An error that a trigger, a handler inside the handler or another
-    /// way caught since the handler started (`start`) is not measured: refused.
+    /// way caught since the handler started (`trace`) is not measured: refused.
     pub(super) fn close_document_after_handler_error(
         &mut self,
         st: &St,
         e: &Signal,
-        start: HandlerStart,
+        trace: HandlerTrace,
     ) -> Result<(), Signal> {
         let Signal::Error(err) = e else {
             return Ok(());
@@ -287,7 +287,7 @@ impl Session {
             }
             let mut wrapped = (**err).clone();
             wrapped.code = "TestWrapped:MissingUIHandler".into();
-            self.refuse_caught_outside_handler(start.caught)?;
+            self.refuse_caught_unmeasured(trace)?;
             return Err(Signal::Error(Box::new(wrapped)));
         }
         let calls = st.borrow().tree_calls.clone();
@@ -302,7 +302,7 @@ impl Session {
         );
         if typed_failed && err.code == "TestValidation" {
             self.mark_closed(st);
-            self.refuse_caught_outside_handler(start.caught)?;
+            self.refuse_caught_unmeasured(trace)?;
             return Ok(());
         }
         // The handler's own error is pinned only for a handler that made no call (mode 7); a value typed before it keeps
@@ -312,19 +312,12 @@ impl Session {
                 "a page left open by a ModalPageHandler that raised an error, with an unsaved row or a hidden part (not pinned)",
             );
         }
-        let wrote = self.caught_and_wrote_since(start);
-        let caught_as_measured = |s: &Self| match wrote {
-            false => s.refuse_caught_outside_handler(start.caught),
-            true => unsupported(
-                "a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)",
-            ),
-        };
         let a = self.unattended_action(st);
         match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => caught_as_measured(self),
+            Ok(_) if !st.borrow().open => self.refuse_caught_unmeasured(trace),
             Err(Signal::Error(q)) if q.code == "MissingUIHandler" || q.code == "TestWrapped" => {
                 self.mark_closed(st);
-                caught_as_measured(self)?;
+                self.refuse_caught_unmeasured(trace)?;
                 Err(Signal::Error(q))
             }
             Ok(_) | Err(Signal::Error(_)) => unsupported(

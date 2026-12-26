@@ -1903,6 +1903,255 @@ codeunit 50145 "NB DocCaught_ThenAWrite"
     end;
 }
 
+codeunit 50146 "NB DocRefusedValue_ThenAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocRefusedValue_ThenAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestValidation | Validation error for Field: Name,  Message = ''CEM table modify refused (Select Refresh to discard errors)'' | M-doc FAILMOD; T-mod R1 FAILMOD;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Note: Record "NB Note";
+    begin
+        asserterror Error('NB caught');
+        Note.Insert();
+        P.Name.SetValue('FAILMOD');
+    end;
+}
+
+codeunit 50147 "NB DocRefusedValue_AfterACatc"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocRefusedValue_AfterACatch()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestValidation | Validation error for Field: Name,  Message = ''CEM table modify refused (Select Refresh to discard errors)'' | M-doc FAILMOD; T-mod R1 FAILMOD;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        asserterror Error('NB caught');
+        P.Name.SetValue('FAILMOD');
+    end;
+}
+
+codeunit 50148 "NB DocOkMessage_ThenAWrite"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocOkMessage_ThenAWrite()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('query', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestWrapped:MissingUIHandler | Unhandled UI: Message CEM query close error | M-doc EDIT; T-mod R1 EDIT; Q-doc LookupOK;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Note: Record "NB Note";
+    begin
+        asserterror Error('NB caught');
+        Note.Insert();
+        P.Name.SetValue('EDIT');
+        P.OK().Invoke();
+    end;
+}
+
+codeunit 50149 "NB DocOkMessage_WriteBetweenC"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocOkMessage_WriteBetweenCalls()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('query', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestWrapped:MissingUIHandler | Unhandled UI: Message CEM query close error | M-doc EDIT; T-mod R1 EDIT; Q-doc LookupOK;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Note: Record "NB Note";
+    begin
+        asserterror Error('NB caught');
+        P.Name.SetValue('EDIT');
+        Note.Insert();
+        P.OK().Invoke();
+    end;
+}
+
+codeunit 50150 "NB DocOkMessage_AfterACatch"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocOkMessage_AfterACatch()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('query', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestWrapped:MissingUIHandler | Unhandled UI: Message CEM query close error | M-doc EDIT; T-mod R1 EDIT; Q-doc LookupOK;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        asserterror Error('NB caught');
+        P.Name.SetValue('EDIT');
+        P.OK().Invoke();
+    end;
+}
+
+codeunit 50151 "NB DocOkMessage_WriteWithoutA"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure DocOkMessage_WriteWithoutACatch()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('query', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestWrapped:MissingUIHandler | Unhandled UI: Message CEM query close error | M-doc EDIT; T-mod R1 EDIT; Q-doc LookupOK;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    var
+        Note: Record "NB Note";
+    begin
+        Note.Insert();
+        P.Name.SetValue('EDIT');
+        P.OK().Invoke();
+    end;
+}
+
 table 50190 "NB Note"
 {
     DataClassification = SystemMetadata;

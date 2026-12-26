@@ -163,7 +163,7 @@ impl Session {
         self.al_record_call.map_or(0, |c| c.auto_calc) + filters + key == 1
     }
 
-    /// Whether the query `def` has one data item and reads one FlowField, as a column without a method.
+    /// Whether the query `def` has one data item and reads one FlowField, as a column; no column has a method.
     pub(crate) fn one_flow_field_query(&self, def: &ir::Query) -> bool {
         let [item] = def.items.as_slice() else { return false };
         let fields = &self.engine.program.objects[item.table]
@@ -175,7 +175,8 @@ impl Session {
             .columns
             .iter()
             .filter(|c| c.field.is_some_and(|f| fields[f].calc.is_some()));
-        matches!((flow.next(), flow.next()), (Some(c), None) if !c.filter_element && c.method.is_none())
+        let totals = def.columns.iter().any(|c| c.method.is_some());
+        !totals && matches!((flow.next(), flow.next()), (Some(c), None) if !c.filter_element)
     }
 
     /// Whether AL called `Record.CalcFields` on a database record for the FlowField itself, outside a page background task.

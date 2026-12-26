@@ -93,6 +93,19 @@ query 50101 "NU Pairs"
     }
 }
 
+query 50102 "NU Totals"
+{
+    elements
+    {
+        dataitem(Head; "NU Head")
+        {
+            filter(IntFilter; "Int") { }
+            column(Cnt; "Cnt Int") { }
+            column(Rows) { Method = Count; }
+        }
+    }
+}
+
 page 50100 "NU Heads"
 {
     PageType = List;
@@ -693,6 +706,19 @@ codeunit 50100 "NU Tests"
         Results := Heads.RunPageBackgroundTask(Codeunit::"NU Task", Parameters);
         Message := Results.Get('Error');
         Check(Message, 'The filter expression "A*|B3" applied to the field Letters in the NU Head table results in more than one range.');
+    end;
+
+    [Test]
+    procedure Query_BesideATotal_Gap()
+    var
+        Totals: Query "NU Totals";
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Totals.SetFilter(IntFilter, '4|2');
+        Totals.Open();
+        asserterror Totals.Read();
+        Check(Failure(), '[4|2]');
     end;
 
     [Test]

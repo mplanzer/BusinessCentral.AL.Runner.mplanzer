@@ -152,8 +152,8 @@ impl Session {
     /// On a table with a Removed key BC raises the array bounds error for an `i` outside, and the overflow error for the
     /// smallest Integer (assumption removed-key-current-key-index). Else KeyNotFound
     /// (corpus:"Probe RecordRef Key Index"/CurrentKeyIndex_OutsideTheKeys_RaisesKeyNotFound), which names a disabled key by
-    /// its Key table `No.` (assumption disabled-key-current-key-index), and the table by its caption (assumption crm-open-and-record-reads,
-    /// whose probe measures an ordinary table too; the pin's table has no caption of its own).
+    /// its Key table `No.` (assumption disabled-key-current-key-index), and the table by its caption
+    /// (corpus:"LT RfT Meta"/Keys_Active_And_CurrentKeyIndex).
     pub(crate) fn current_key_index_error(&self, bt: &TableDef, table: usize, i: i64, count: i64) -> Signal {
         let inside = i >= 1 && i <= count;
         let (message, code) = if !inside && !self.removed_keys(bt).is_empty() {
@@ -178,9 +178,6 @@ impl Session {
                 i
             };
             let caption = self.table_caption(table);
-            if caption != self.engine.program.objects[table].name {
-                assume(Assumption::CrmOpenAndRecordReads);
-            }
             (
                 format!("The {caption} table does not have an active key at index {no}."),
                 "DB:KeyNotFound",

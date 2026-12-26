@@ -21,7 +21,7 @@ NCO Open Tests::Open_SecondKey_Order	ASSUMED crm-open-and-record-reads (corpus P
 NCO Open Tests::Open_SetView_Order	ASSUMED crm-open-and-record-reads (corpus PR 2912)
 NCO Open Tests::Open_SystemIdField	ASSUMED crm-open-and-record-reads (corpus PR 2912)
 NCO Open Tests::Open_TwoRefs_SameRows	ASSUMED crm-open-and-record-reads (corpus PR 2912)
-NCO Open Tests::Plain_CurrentKeyIndex_ErrorNamesTheCaption	ASSUMED crm-open-and-record-reads (corpus PR 2912)
+NCO Open Tests::Plain_CurrentKeyIndex_ErrorNamesTheCaption	PINNED corpus:"LT RfT Meta"/Keys_Active_And_CurrentKeyIndex
 NCO Open Tests::SetAutoCalcFields_Loop	ASSUMED crm-open-and-record-reads (corpus PR 2912)
 NCO Open Tests::SetAutoCalcFields_NoConnection_Loop	ASSUMED crm-open-and-record-reads,recordref-gettable-crm-connection (corpus PR 2912)
 NCO Open Tests::SetLoadFields_Assigned_KeepsAmount	ASSUMED crm-open-and-record-reads,recordref-gettable-crm-connection (corpus PR 2912)

@@ -15,9 +15,9 @@ NFF Changed::SignedLookup_KeyLoopWithCalcFields	ASSUMED flowfield-key-place-of-r
 NFF Changed::UpperLimitOfFilter_Range	PINNED corpus:"FFM SumAvg Tests"/FlowFieldSum_WhereUpperLimit_UnsetAndSet
 NFF Changed::UpperLimitOfFilter_NotSet	PINNED corpus:"FFM SumAvg Tests"/FlowFieldSum_WhereUpperLimit_UnsetAndSet
 NFF Changed::UpperLimit_DecimalFromValue	PINNED corpus:"FFM SumAvg Tests"/FlowFieldSum_WhereUpperLimit_UnsetAndSet
-NFF Changed::UpperLimit_LastTwoEnumMembers	PINNED corpus:"FFM CountExist Tests"/FlowFieldCount_WhereUpperLimit_UnsetAndSet
+NFF Changed::UpperLimit_LastTwoEnumMembers	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NFF Changed::DateRangeOverIntegerField	ASSUMED date-flow-filter-over-integer (corpus pull request 2852 FlowFieldSum_DateFilterOverInteger_Range_MatchesTheNumbersBetween)
-NFF Changed::UpperLimit_LastTwoMembersOfAnExtendedEnum	PINNED corpus:"FFM CountExist Tests"/FlowFieldCount_WhereUpperLimit_UnsetAndSet
+NFF Changed::UpperLimit_LastTwoMembersOfAnExtendedEnum	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NFF Changed::DateRangeOverIntegerField_RowBeyondSeven	ASSUMED date-flow-filter-over-integer (corpus pull request 2852 FlowFieldSum_DateFilterOverInteger_Range_MatchesTheNumbersBetween)
 NFF Changed::DateOverIntegerField_OneValue	ASSUMED date-flow-filter-over-integer (corpus pull request 2852 FlowFieldSum_DateFilterOverInteger_OneDate_MatchesItsNumber)
 NFF Changed::DateRangeOverIntegerField_StartsEarly	ASSUMED date-flow-filter-over-integer (corpus pull request 2852 FlowFieldSum_DateFilterOverInteger_Range_MatchesTheNumbersBetween)

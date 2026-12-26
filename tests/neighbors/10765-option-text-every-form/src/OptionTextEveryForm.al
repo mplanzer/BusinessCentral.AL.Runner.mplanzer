@@ -32,6 +32,9 @@ enum 50101 "NBR Text Kind"
 {
     value(0; First) { Caption = 'First Cap'; }
     value(7; Seventh) { Caption = 'Seventh Cap'; }
+    value(8; Step) { Caption = 'Stufe 1'; }
+    value(9; Size) { Caption = 'Größe'; }
+    value(10; Pre) { Caption = 'Pre-Order'; }
 }
 
 codeunit 50102 "NBR Text Helper"
@@ -273,6 +276,107 @@ codeunit 50104 "NBR Text Kept"
 
     var
         H: Codeunit "NBR Text Helper";
+
+    [Test]
+    procedure Validate_German_CaptionDigit()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        GlobalLanguage(1031);
+        asserterror FR.Validate('Stufe 1');
+        GlobalLanguage(1033);
+        H.ErrorIs('The value "Stufe 1" can''t be evaluated into type Option.', 'Evaluate:Format');
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
+
+    [Test]
+    procedure Validate_German_CaptionUmlaut()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        GlobalLanguage(1031);
+        asserterror FR.Validate('Größe');
+        GlobalLanguage(1033);
+        H.ErrorIs('The value "Größe" can''t be evaluated into type Option.', 'Evaluate:Format');
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
+
+    [Test]
+    procedure Validate_German_CaptionHyphen()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        GlobalLanguage(1031);
+        asserterror FR.Validate('Pre-Order');
+        GlobalLanguage(1033);
+        H.ErrorIs('The value "Pre-Order" can''t be evaluated into type Option.', 'Evaluate:Format');
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
+
+    [Test]
+    procedure Validate_German_CaptionDigit_AnyError()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        GlobalLanguage(1031);
+        asserterror FR.Validate('Stufe 1');
+        GlobalLanguage(1033);
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
+
+    [Test]
+    procedure Validate_German_CodeCaption()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+        C: Code[20];
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        C := 'STUFE 1';
+        GlobalLanguage(1031);
+        asserterror FR.Validate(C);
+        GlobalLanguage(1033);
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
+
+    [Test]
+    procedure Validate_German_TwoWords()
+    var
+        R: Record "NBR Text Row";
+        RR: RecordRef;
+        FR: FieldRef;
+    begin
+        R.Init();
+        RR.GetTable(R);
+        FR := RR.Field(5);
+        GlobalLanguage(1031);
+        asserterror FR.Validate('No Sense');
+        GlobalLanguage(1033);
+        H.IsEqual('0', Format(FR.Value, 0, 2));
+    end;
 
     [Test]
     procedure Number_TextBehindInLength()

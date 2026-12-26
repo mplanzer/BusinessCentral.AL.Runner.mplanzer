@@ -1377,7 +1377,7 @@ fn option_number_pinned(v: &Value, length: i32, template: &str, ctx: &dyn Format
         .is_some_and(|w| {
             w.is_empty()
                 || w.strip_prefix(',')
-                    .is_some_and(|w| w.bytes().all(|b| b.is_ascii_digit()) && w != "0")
+                    .is_some_and(|w| w.bytes().all(|b| b.is_ascii_digit()) && w.bytes().any(|b| b != b'0'))
         });
     member && whole && (length == 0 || (length > 0 && template == "<Number>"))
 }
@@ -1617,6 +1617,7 @@ mod tests {
             (7, "<Number,5>", "2      ", true),
             (3, "x<Number>", "x2 ", true),
             (0, "<Number,0>", "2", true),
+            (0, "<Number,00>", "2", true),
         ] {
             let args = vec![option.clone(), Value::Integer(length), t(template)];
             assert!(

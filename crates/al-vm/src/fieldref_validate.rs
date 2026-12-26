@@ -76,9 +76,11 @@ impl Session {
         args: &[Value],
         written: Option<WrittenArg>,
     ) -> Result<Vec<Value>, Signal> {
-        // Under 1031 the German text (`fieldref_option_text`).
-        let german =
-            written == Some(WrittenArg::FieldRefText) && al_builtins::format::FormatCtx::language(self) == 1031;
+        // Under 1031 `fieldref_option_text` gives the German text for a Text of letters and blanks; every other caption keeps the
+        // answer below.
+        let german = written == Some(WrittenArg::FieldRefText)
+            && al_builtins::format::FormatCtx::language(self) == 1031
+            && matches!(args.first(), Some(Value::Text(s)) if crate::fieldref_option_text::letters_and_blanks(s.as_str()));
         if let (RtType::Enum(_), Some(Value::Text(s) | Value::Code(s))) = (&t.fields[pos].ty, args.first())
             && !german
         {

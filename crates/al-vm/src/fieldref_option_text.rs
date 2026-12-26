@@ -12,6 +12,11 @@ use al_builtins::native::Signal;
 use al_builtins::value::{RtType, Value};
 use al_data::TableDef;
 
+/// The characters of the measured texts that are no number.
+pub(crate) fn letters_and_blanks(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphabetic() || b == b' ')
+}
+
 impl Session {
     /// What the text `s` gives in the field at `pos` (`validate`: `FieldRef.Validate`, else `FieldRef.Value :=`); `None` for
     /// a shape the probe does not measure. A text that is no number keeps its pinned path in `FieldRef.Value :=` of an Option
@@ -45,8 +50,7 @@ impl Session {
                 _ => None,
             });
         }
-        let letters = !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphabetic() || b == b' ');
-        if !letters || (option && !validate) {
+        if !letters_and_blanks(s) || (option && !validate) {
             return Ok(None);
         }
         let member = self.text_names_member(t, pos, s)? == Some(true);

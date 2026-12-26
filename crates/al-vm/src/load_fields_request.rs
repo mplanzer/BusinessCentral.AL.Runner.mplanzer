@@ -74,6 +74,13 @@ impl Session {
         // SetLoadFields takes a FlowField and a FlowFilter and adds nothing to the request for them (corpus:"LT Priority Assumptions"/SetLoadFields_FlowFieldAndNormal,
         // corpus:"LT P81 LoadFields"/LoadFields_FlowFilterField); with no field at all it goes back to the full load (corpus:"Test Record Partial Load"/PartialLoad_SetLoadFieldsNoArgs_ResetsToFullLoad, corpus:"Test Record Partial Load"/PartialLoad_AreFieldsLoaded_BeforeFetch_ReturnsFalse).
         let new: Vec<usize> = wanted.into_iter().filter(|&p| stored(p)).collect();
+        if !no_args && self.crm_loads_whole_rows(rec) {
+            return Ok(if self.ret_used {
+                Value::Boolean(false)
+            } else {
+                Value::Null
+            });
+        }
         let answer = if self.ret_used {
             Some(no_args || self.load_set_changes(rec, t, &new)?)
         } else {

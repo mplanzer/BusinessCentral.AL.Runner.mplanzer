@@ -37,6 +37,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+mod record_reads;
 mod setup_order;
 mod triggers;
 pub(crate) use triggers::XREC_OF_CRM_TRIGGER;
@@ -238,6 +239,7 @@ impl Session {
 
     /// Whether the rows of `rec`'s connection can be read.
     fn crm_rows_check(&self, rec: &Rec) -> Result<(), Signal> {
+        self.crm_company_check(rec)?;
         let store = self
             .crm_registration_of(rec)
             .and_then(|id| self.crm_stores.stores.get(&id));
@@ -329,7 +331,15 @@ impl Session {
             | RecordOp::Mark
             | RecordOp::MarkedOnly
             | RecordOp::ClearMarks
-            | RecordOp::SetLoadFields => self.buffer_connection_check(rec),
+            | RecordOp::SetLoadFields
+            | RecordOp::CurrentCompany
+            | RecordOp::ChangeCompany
+            | RecordOp::ReadIsolation
+            | RecordOp::LockTable
+            | RecordOp::CountApprox
+            | RecordOp::AreFieldsLoaded
+            | RecordOp::SetAutoCalcFields
+            | RecordOp::CalcFields => self.buffer_connection_check(rec),
             RecordOp::IsEmpty
             | RecordOp::Count
             | RecordOp::Find
@@ -505,10 +515,14 @@ impl Session {
             | RecordOp::SetRange
             | RecordOp::SetFilter
             | RecordOp::Ascending => return Ok(()),
-            // Record_Find_NoConnection_Runs of corpus PR 2598; no other form is measured.
-            RecordOp::Find if matches!(args, [Value::Text(w)] if w.as_str() == "-") => {
-                assume(Assumption::RecordRefGetTableCrmConnection);
-                return Ok(());
+            RecordOp::Find
+            | RecordOp::CurrentCompany
+            | RecordOp::ChangeCompany
+            | RecordOp::ReadIsolation
+            | RecordOp::AreFieldsLoaded
+            | RecordOp::SetAutoCalcFields
+            | RecordOp::CalcFields => {
+                return self.crm_record_read_check(t, method, args);
             }
             // A stored or a temporary source (the Copy_*_Conn_* cells of corpus PR 2581).
             RecordOp::Copy => {

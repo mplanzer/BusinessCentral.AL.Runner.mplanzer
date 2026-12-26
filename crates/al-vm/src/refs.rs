@@ -251,10 +251,12 @@ impl Session {
             .clone()
             .expect("a record's table has a schema")
     }
-}
 
-fn key_count(t: &TableDef) -> usize {
-    t.keys.len() + usize::from(key_fields(t, t.keys.len()).is_some())
+    /// How many keys a RecordRef of `t` counts: the declared ones and the one on `SystemId`, which a CRM table does not have.
+    fn key_count(&self, t: &TableDef) -> usize {
+        let system_key = key_fields(t, t.keys.len()).is_some() && !self.crm_without_system_key(t);
+        t.keys.len() + usize::from(system_key)
+    }
 }
 
 /// The fields of a table that a caller can enumerate (`FieldCount`, `FieldIndex`), system fields left out.
@@ -838,7 +840,10 @@ impl Session {
                 let name = al_builtins::native::text_of(c).unwrap_or_default();
                 match self.resolve_company(&name)? {
                     Some(company) => company,
-                    None => return Err(Self::company_missing(&name)),
+                    None => {
+                        self.crm_open_missing_company_check(no, temp)?;
+                        return Err(Self::company_missing(&name));
+                    }
                 }
             }
         };
@@ -888,21 +893,12 @@ impl Session {
                 n => Err(self.missing_object("Table", n)),
             };
         };
-        // A table of TableType CRM can only be opened through a registered table connection; with none
-        // registered the open fails (session-system/TestCrmTableNoConnectionContracts.al:111-118, BC 27.5).
-        // With one registered, what the open does is not pinned. A temporary open needs none: its field walk and FieldExist
-        // answer (metadata/platform-tables/FieldTimestampRowTableTypes.al:54-66, :221 on table 5341). Other table types are
-        // not pinned.
-        let table_type = self.engine.object_facts[table].table_type.as_ref();
-        match table_type {
+        // A temporary open of a CRM table needs no connection: its field walk and FieldExist answer (metadata/platform-tables/
+        // FieldTimestampRowTableTypes.al:54-66, :221 on table 5341). Other table types are not pinned.
+        match self.engine.object_facts[table].table_type.as_ref() {
             None | Some(al_ir::TableType::Normal) | Some(al_ir::TableType::Temporary) => {}
             Some(al_ir::TableType::Crm) if temp => {}
-            Some(al_ir::TableType::Crm) if !self.table_connections.iter().any(|(kind, _)| *kind == 0) => {
-                return Err(crate::transactions::al_error_code(
-                    "Table connection  for table type CRM must be registered using RegisterTableConnection or cmdlet New-NAVTableConnection before it can be used.",
-                    "Argument",
-                ));
-            }
+            Some(al_ir::TableType::Crm) => self.crm_open_check(company.is_some())?,
             Some(other) => {
                 return unsupported(format!(
                     "RecordRef.Open of a table with TableType = {} (a table connection is not modelled)",
@@ -919,6 +915,7 @@ impl Session {
             }
             rec.borrow_mut().company = company;
         }
+        self.crm_ref_opened(&rec);
         *lib.borrow_mut() = LibraryValue::RecordRef(rec);
         Ok(Value::Null)
     }
@@ -1600,7 +1597,7 @@ impl Session {
                     }
                 }
             }
-            "KeyCount" => Ok(Value::Integer(key_count(&self.base_table(&t)) as i32)),
+            "KeyCount" => Ok(Value::Integer(self.key_count(&self.base_table(&t)) as i32)),
             "CurrentKey" => self.record_meta_op(RecordOp::CurrentKey, &rec, &t, args),
             // corpus:"Probe RecordRef Key Index"/CurrentKeyIndex_NumbersTheKeysAndTheHiddenSystemIdKey, corpus:"Probe RecordRef Key Index"/CurrentKeyIndex_OutsideTheKeys_RaisesKeyNotFound, corpus:"Probe RecordRef Key Index"/CurrentKeyIndex_KeepsTheDirection_AndResetGoesBackToTheFirstKey, corpus:"Probe RecordRef Key Index"/CurrentKeyIndex_AfterGetTable_FollowsTheRecordsCurrentKey, corpus:"Probe RecordRef Key Index"/SeedComposite. Keys number from 1 in
             // declaration order and the hidden SystemId key is last; an index outside them raises
@@ -1610,9 +1607,14 @@ impl Session {
                 let base = bt.keys.len();
                 if let Some(v) = args.first() {
                     let i = int_arg(std::slice::from_ref(v), 0)?;
-                    let count = key_count(&bt) as i64;
+                    let count = self.key_count(&bt) as i64;
                     if i < 1 || i > count || self.current_key_disabled(&bt, &rec, (i - 1) as usize) {
-                        return Err(self.current_key_index_error(&bt, &t.name, i, count));
+                        return Err(self.current_key_index_error(
+                            &bt,
+                            &self.table_caption(t.object as usize),
+                            i,
+                            count,
+                        ));
                     }
                     let mut r = rec.borrow_mut();
                     if (i as usize) <= base {

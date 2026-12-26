@@ -1,0 +1,168 @@
+//! `RecordRef.Open` of a `TableType = CRM` table, and the record methods `Find`, `CurrentCompany`, `ChangeCompany`, `ReadIsolation`,
+//! `SetLoadFields`, `AreFieldsLoaded`, `SetAutoCalcFields` and `CalcFields` on a stored record of one (assumption `crm-open-and-record-reads`): which shapes corpus
+//! CrmRecordRefOpen.al (codeunit "REC CrmOpen Tests") and its neighbors measure. Entry points: `crm_open_check`,
+//! `crm_record_read_check`.
+
+use super::{MUST_REGISTER, is_stored_crm};
+use crate::Session;
+use crate::records::Rec;
+use al_builtins::assumptions::{Assumption, assume};
+use al_builtins::native::{Signal, unsupported};
+use al_builtins::record_op::RecordOp;
+use al_builtins::value::{RtType, Value};
+use al_data::{FieldDef, TableDef};
+
+/// The search words of `Find` that are measured; without a word it searches the key in the buffer.
+const FIND_WORDS: [&str; 8] = ["-", "+", "=", ">", "<", "=>", "=<", "=><"];
+
+impl Session {
+    /// `RecordRef.Open` of a CRM table that is not temporary: like the first use of a record it needs the default connection. With none
+    /// registered the error is pinned (session-system/TestCrmTableNoConnectionContracts.al:111-118); one that is registered but is not
+    /// the default does not help (Open_NotDefault). The rows are the connection's in every company, but what the record says about
+    /// another company is not measured.
+    pub(crate) fn crm_open_check(&self, other_company: bool) -> Result<(), Signal> {
+        if !self.crm_connected() {
+            if !self.crm_stores.registered.is_empty() {
+                assume(Assumption::CrmOpenAndRecordReads);
+            }
+            return Err(crate::transactions::al_error_code(MUST_REGISTER, "Argument"));
+        }
+        if other_company {
+            return unsupported("RecordRef.Open of a table with TableType = CRM in another company (not pinned)");
+        }
+        Ok(())
+    }
+
+    /// `RecordRef.Open` of table number `no` in a company that does not exist: BC opens a CRM table all the same (Open_MissingCompany).
+    pub(crate) fn crm_open_missing_company_check(&self, no: i64, temp: bool) -> Result<(), Signal> {
+        let crm = (self.table_object(no)).is_some_and(|table| self.engine.object_facts[table].crm());
+        if crm && !temp && self.crm_connected() {
+            return unsupported(
+                "RecordRef.Open of a table with TableType = CRM in a company that does not exist (not pinned)",
+            );
+        }
+        Ok(())
+    }
+
+    /// The record of a RecordRef just opened belongs to the connection that is the default now (the Reregistered tests, R5 and R6 of
+    /// CrmRecordMoveOrder.al).
+    pub(crate) fn crm_ref_opened(&self, rec: &Rec) {
+        if is_stored_crm(rec) {
+            assume(Assumption::CrmOpenAndRecordReads);
+            self.open_under_default(rec);
+        }
+    }
+
+    /// Whether `t` is a CRM table: it has no key on `SystemId` (RecordRef_KeyCount_Bound_Runs of CrmRecordRefMoves.al; KeyIndexTwo and
+    /// SetCurrentKeyIndexTwo, stored and temporary).
+    pub(crate) fn crm_without_system_key(&self, t: &TableDef) -> bool {
+        let crm = self.engine.object_facts[t.object as usize].crm();
+        if crm {
+            assume(Assumption::CrmOpenAndRecordReads);
+        }
+        crm
+    }
+
+    /// `Find`, `CurrentCompany`, `ChangeCompany`, `ReadIsolation`, `AreFieldsLoaded`, `SetAutoCalcFields` and `CalcFields` on a stored
+    /// record of a CRM table: a measured shape marks the assumption and runs as on any table, any other refuses.
+    pub(super) fn crm_record_read_check(&self, t: &TableDef, method: RecordOp, args: &[Value]) -> Result<(), Signal> {
+        let measured = match method {
+            RecordOp::Find => match args {
+                [] => true,
+                [Value::Text(word)] => FIND_WORDS.contains(&word.as_str()),
+                _ => false,
+            },
+            RecordOp::CurrentCompany => true,
+            // A company that does not exist is not measured.
+            RecordOp::ChangeCompany => self.crm_company_exists(args)?,
+            // The level it was set to is not measured, only the default.
+            RecordOp::ReadIsolation => args.is_empty(),
+            // A Blob is the field of a kind no cell calculates.
+            RecordOp::CalcFields => !args.iter().any(|a| crm_field(t, a).is_none_or(is_blob)),
+            RecordOp::SetAutoCalcFields => self.crm_auto_calc_measured(t, args),
+            // `load_fields_op` marks it (`note_crm_fields_loaded`), which a RecordRef reaches too.
+            RecordOp::AreFieldsLoaded => return Ok(()),
+            _ => false,
+        };
+        if !measured {
+            return unsupported(format!(
+                "{} on a TableType = CRM table through a table connection: not pinned",
+                method.name()
+            ));
+        }
+        assume(Assumption::CrmOpenAndRecordReads);
+        Ok(())
+    }
+
+    /// Whether the company `ChangeCompany(args)` names is there; no argument and the empty name are the session's.
+    fn crm_company_exists(&self, args: &[Value]) -> Result<bool, Signal> {
+        match args.first() {
+            None => Ok(true),
+            Some(name) => match al_builtins::native::text_of(name) {
+                Some(name) => Ok(self.resolve_company(&name)?.is_some()),
+                None => Ok(false),
+            },
+        }
+    }
+
+    /// `SetAutoCalcFields` of FlowFields. As a function it answers false for a normal field, without an error, and the call sets none of
+    /// its fields (Record_SetAutoCalcFieldsMixed_Conn); the runtime raises there, so that form refuses.
+    fn crm_auto_calc_measured(&self, t: &TableDef, args: &[Value]) -> bool {
+        args.iter()
+            .all(|a| crm_field(t, a).is_some_and(|f| !is_blob(f) && (!f.stored || !self.ret_used)))
+    }
+
+    /// The check above for `RecordRef.SetAutoCalcFields`, whose fields are the positions `fields`.
+    pub(crate) fn crm_ref_auto_calc_check(&self, rec: &Rec, t: &TableDef, fields: &[Value]) -> Result<(), Signal> {
+        if !is_stored_crm(rec) {
+            return Ok(());
+        }
+        if !self.crm_auto_calc_measured(t, fields) {
+            return unsupported(
+                "RecordRef.SetAutoCalcFields of a field that is no FlowField, on a TableType = CRM table (not pinned)",
+            );
+        }
+        assume(Assumption::CrmOpenAndRecordReads);
+        Ok(())
+    }
+
+    /// Whether `rec` is of a CRM table, stored or temporary: `SetLoadFields` and `AddLoadFields` ask for nothing there and answer false,
+    /// and every read loads the whole row (the SetLoadFieldsThen tests; Conn_StoredRec_SetLoadFields_KeepsEveryFieldLoaded and
+    /// TempRec_SetLoadFields_KeepsEveryFieldLoaded of ByValueSubscriberCrmTests.al).
+    pub(crate) fn crm_loads_whole_rows(&self, rec: &Rec) -> bool {
+        let crm = rec.borrow().crm;
+        if crm {
+            assume(Assumption::CrmOpenAndRecordReads);
+        }
+        crm
+    }
+
+    /// `AreFieldsLoaded` of `rec`, by the record or by a RecordRef, answers as on any table.
+    pub(crate) fn note_crm_fields_loaded(&self, rec: &Rec) {
+        if is_stored_crm(rec) {
+            assume(Assumption::CrmOpenAndRecordReads);
+        }
+    }
+
+    /// The rows of a record that `ChangeCompany` moved: on BC they are the connection's in every company (the ChangeCompanyOther tests),
+    /// which the store here does not give.
+    pub(super) fn crm_company_check(&self, rec: &Rec) -> Result<(), Signal> {
+        if is_stored_crm(rec) && rec.borrow().company.is_some() {
+            return unsupported(
+                "the rows of a TableType = CRM table after ChangeCompany to another company (not pinned)",
+            );
+        }
+        Ok(())
+    }
+}
+
+fn crm_field<'t>(t: &'t TableDef, position: &Value) -> Option<&'t FieldDef> {
+    match position {
+        Value::Integer(p) => t.fields.get(*p as usize),
+        _ => None,
+    }
+}
+
+fn is_blob(f: &FieldDef) -> bool {
+    f.ty == RtType::Library("Blob".into())
+}

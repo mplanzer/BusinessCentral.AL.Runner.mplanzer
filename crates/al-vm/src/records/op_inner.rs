@@ -1484,7 +1484,11 @@ impl Session {
                         }
                     }
                 }
-                self.at_member_check(fieldref, rec, &text, &t, pos)?;
+                self.accepted_text_check(
+                    &super::non_member_filter::NonMemberCall::of(shape.as_ref(), fieldref, rec, &text),
+                    &t,
+                    pos,
+                )?;
                 let expr = match parsed {
                     Ok(e) => e,
                     // corpus:"LT RcA SetFilter"/SetFilter_Integer_Invalid, corpus:"LT W Pt Observe"/Bad_Int,

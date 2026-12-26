@@ -1,7 +1,7 @@
 //! `SetFilter` on an Option or Enum field with a value that is no member: which call and which filter text it is, and the
-//! refusal of every shape `option_filter_error.rs` and `enum_filter_error.rs` do not answer.
+//! refusal of every shape `option_filter_error.rs`, `enum_filter_error.rs` and `non_member_every_form.rs` do not answer.
 //!
-//! Entry points: `at_member_check`, `NonMemberCall::of` and `non_member_filter_error` (by the SetFilter arm of
+//! Entry points: `accepted_text_check`, `NonMemberCall::of` and `non_member_filter_error` (by the SetFilter arm of
 //! `records/op_inner.rs`).
 
 use super::*;
@@ -123,24 +123,22 @@ impl Session {
         };
         answer
             .or_else(|| self.pattern_error(call, t, pos))
+            .or_else(|| self.assumed_non_member_error(call, t, pos, Some(e)))
             .unwrap_or_else(|| Signal::unsupported(format!("SetFilter: {}", refused_text(e))))
     }
 
-    /// FieldRef.SetFilter of `@` and a member's name: the parser reads it as the member, BC raises
-    /// (corpus:"LT FRM Scalar Tests"/Filter_Enum_Wild `at.Enum`, corpus:"LT FRM Scalar Tests"/Filter_Opt_Wild `at.Opt`).
-    pub(super) fn at_member_check(
-        &self,
-        fieldref: bool,
-        rec: &Rec,
-        text: &str,
-        t: &TableDef,
-        pos: usize,
-    ) -> Result<(), Signal> {
-        if !(fieldref && text.starts_with('@')) {
-            return Ok(());
-        }
-        self.pattern_error(&NonMemberCall::of(None, fieldref, rec, text), t, pos)
-            .map_or(Ok(()), Err)
+    /// The texts the parser takes and BC rejects: FieldRef.SetFilter of `@` and a member's name, which the parser reads as the
+    /// member (corpus:"LT FRM Scalar Tests"/Filter_Enum_Wild `at.Enum`, corpus:"LT FRM Scalar Tests"/Filter_Opt_Wild `at.Opt`),
+    /// and `-1` on an Enum field ([`Session::assumed_non_member_error`]).
+    pub(super) fn accepted_text_check(&self, call: &NonMemberCall, t: &TableDef, pos: usize) -> Result<(), Signal> {
+        let error = if call.fieldref && call.text.starts_with('@') {
+            self.pattern_error(call, t, pos)
+        } else if call.text == "-1" && matches!(t.fields[pos].ty, RtType::Enum(_)) {
+            self.assumed_non_member_error(call, t, pos, None)
+        } else {
+            None
+        };
+        error.map_or(Ok(()), Err)
     }
 
     /// FieldRef.SetFilter with a wildcard or `@` text ([`pattern_value`]) on a stored Option or Enum field whose members show

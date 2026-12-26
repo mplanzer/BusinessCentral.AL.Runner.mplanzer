@@ -36,16 +36,22 @@ impl CaptionCaller {
     }
 }
 
-/// The forms of a filter text the cells measure: one term or a `|` list of them, `<>` and one term, and `A..B`.
+/// The forms of a filter text the cells measure: one term or a `|` list of them, `<>` and one term, `A..B`, and those of corpus
+/// PR 2879 (the `Filter_EveryForm` tests).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Form {
     Terms,
     NotEqual,
     Range,
+    /// `A..`, `..A`, `>A`, `<>A&<>B` and `'A'`.
+    Other,
 }
 
 /// The form of `text`; `None` for a text with an operator, wildcard or quote no cell measures.
 fn form(text: &str) -> Option<Form> {
+    if other_form(text) {
+        return Some(Form::Other);
+    }
     let (form, rest) = match text.strip_prefix("<>") {
         Some(rest) => (Form::NotEqual, rest),
         None if text.contains("..") => (Form::Range, text),
@@ -62,6 +68,23 @@ fn form(text: &str) -> Option<Form> {
     let range = form == Form::Range && terms.len() == 2 && !rest.contains('|');
     let ok = terms.iter().all(|t| !t.trim().is_empty()) && (form == Form::Terms || one_term || range);
     ok.then_some(form)
+}
+
+/// Whether `text` is one of the forms [`Form::Other`] holds around plain terms.
+fn other_form(text: &str) -> bool {
+    let term = |t: &str| !t.trim().is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ');
+    let quoted = || text.strip_prefix('\'').and_then(|t| t.strip_suffix('\''));
+    let not_equal = |t: &str| t.strip_prefix("<>").is_some_and(term);
+    [
+        text.strip_suffix(".."),
+        text.strip_prefix(".."),
+        text.strip_prefix('>'),
+        quoted(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(term)
+        || text.split_once('&').is_some_and(|(a, b)| not_equal(a) && not_equal(b))
 }
 
 impl Session {
@@ -136,8 +159,12 @@ impl Session {
             return parse(text);
         };
         let (parsed, matches) = with_captions(captions, || parse(text));
-        if parsed.is_err() || matches == CaptionMatches::default() {
+        if matches == CaptionMatches::default() {
             return parse(text);
+        }
+        if parsed.is_err() {
+            // A caption beside a value that is no member: under 1033 the error is about that value (`non_member_every_form.rs`).
+            return if language == 1033 { parsed } else { parse(text) };
         }
         let one_term = form == Form::Terms && !text.contains('|');
         // No pinned text has a blank beside an operator or at an end.
@@ -148,7 +175,7 @@ impl Session {
         let pinned = match (caller, blank) {
             (Some(CaptionCaller::Record), false) => !matches.other_case && form == Form::Terms,
             (Some(CaptionCaller::Record), true) => {
-                language == 1033 && no_edge_blank && (one_term || !matches.other_case)
+                language == 1033 && form != Form::Other && no_edge_blank && (one_term || !matches.other_case)
             }
             (_, blank) => language == 1033 && blank && one_term && no_edge_blank && !matches.other_case,
         };

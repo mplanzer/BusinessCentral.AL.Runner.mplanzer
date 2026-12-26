@@ -861,7 +861,7 @@ codeunit 50105 "NBR Option Refused"
         R: Record "NBR Option Row";
     begin
         asserterror R.SetFilter(Capt, 'Open Cap|Nonsense');
-        H.ErrorIs('The filter "Open Cap|Nonsense" is not valid for the Capt field on the NBR Option Row table. ''Open Cap|Nonsense'' is not an option. The existing options are:  ,Open Cap,Closed Cap', 'Filter:CSide');
+        H.ErrorIs('The filter "Open Cap|Nonsense" is not valid for the Capt field on the NBR Option Row table. ''Nonsense'' is not an option. The existing options are:  ,Open Cap,Closed Cap', 'Filter:CSide');
     end;
 
     [Test]

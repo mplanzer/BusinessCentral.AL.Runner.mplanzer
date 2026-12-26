@@ -38,3 +38,4 @@ NBR Option Refused::DateTime_Statement_Pm1300	REFUSED the error of the statement
 # served by the rule of a length (corpus PR 2879, Number_EveryString)
 NBR Option Refused::Number_NegativeLength	ASSUMED option-enum-number-format,ran-after-refused-step
 NBR Option Refused::Number_WidthInLength	ASSUMED option-enum-number-format,ran-after-refused-step
+NBR Option Refused::Filter_BlankFirst_UnknownInList	ASSUMED option-caption-filter,ran-after-refused-step

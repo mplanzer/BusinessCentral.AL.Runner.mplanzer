@@ -1,0 +1,20 @@
+# corpus PR 2879 measured these cells
+NBR Filter Served::Capt_OpenRange	ASSUMED option-caption-filter
+NBR Filter Served::Capt_RangeTo	ASSUMED option-caption-filter
+NBR Filter Served::Size_Greater	ASSUMED option-caption-filter
+NBR Filter Served::Capt_And	ASSUMED option-caption-filter
+NBR Filter Served::Capt_Quoted	ASSUMED option-caption-filter
+NBR Filter Served::FieldRef_Size_And	ASSUMED option-caption-filter
+NBR Filter Served::FieldRef_Capt_Quoted	ASSUMED option-caption-filter
+NBR Filter Served::Capt_Words	ASSUMED option-caption-filter
+NBR Filter Served::Capt_AfterCaption	ASSUMED option-caption-filter
+NBR Filter Served::Capt_Negative	ASSUMED option-caption-filter
+NBR Filter Served::Plain_NotEqual	ASSUMED option-caption-filter
+NBR Filter Served::Size_QuotedBlank	ASSUMED option-caption-filter
+NBR Filter Served::Bare_Words	ASSUMED option-caption-filter
+NBR Filter Served::Kind_Word	ASSUMED option-caption-filter
+NBR Filter Served::Kind_Negative	ASSUMED option-caption-filter
+NBR Filter Served::Kind_QuotedBlank	ASSUMED option-caption-filter
+NBR Filter Served::Kind_BeforeCaption	ASSUMED option-caption-filter
+NBR Filter Served::FieldRef_Kind_AfterCaption	ASSUMED option-caption-filter
+NBR Filter Served::FieldRef_Bare_Negative	ASSUMED option-caption-filter

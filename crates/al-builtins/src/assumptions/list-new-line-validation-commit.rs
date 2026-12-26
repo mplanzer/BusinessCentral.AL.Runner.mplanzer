@@ -5,7 +5,7 @@ ListNewLineValidationCommit => {
     probe: "corpus:\"LT NC Tests\"",
     awaiting: Awaiting {
         issues: &[],
-        cases: &[r#"no-open-probe:TestNewLineValidationCommit"#],
+        cases: &[r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitInTheTableField"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitInTheTableField_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitInTheTableField_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitInTheTableField_WithFactBox_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitBeforeSaveRecord"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitBeforeSaveRecord_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitBeforeSaveRecord_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitBeforeSaveRecord_WithFactBox_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitAfterSaveRecord"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitAfterSaveRecord_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitAfterSaveRecord_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CommitAfterSaveRecord_WithFactBox_RowBefore"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_FailedCodeunitRunBeforeSaveRecord"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_FailedCodeunitRunBeforeSaveRecord_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CalcFieldsBeforeSaveRecord"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CalcFieldsBeforeSaveRecord_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CalcFieldsAfterSaveRecord"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CalcFieldsAfterSaveRecord_WithFactBox"#, r#"corpus-pr2897:"LT NC Tests"/NewLine_CalcFieldsBeforeUpdateTrue"#],
         since: "2026-12-26",
     },
 }

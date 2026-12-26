@@ -9,7 +9,7 @@ use crate::flowfields::{Asked, CalcFrame};
 use crate::records::Rec;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::filter::FilterExpr;
-use al_builtins::filter_ranges::{Joined, join, list_text};
+use al_builtins::filter_ranges::{Joined, join, list_text, list_with_pattern};
 use al_builtins::native::{Signal, unsupported};
 use al_builtins::record_op::RecordOp;
 use al_builtins::value::{RtType, Value};
@@ -18,7 +18,7 @@ use al_data::CodeStorage;
 /// How the FlowField is read, as far as the errors are measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Read {
-    /// `CalcFields`, `Get` and `Find` under `SetAutoCalcFields`, and every read of a temporary record: the error names the list.
+    /// `CalcFields`, `FieldRef.CalcField`, `Get` and `Find()` under `SetAutoCalcFields`, and three reads of a temporary record: the error names the list.
     OneRow,
     /// The database reads rows and the FlowField with them: an error of its own.
     ManyRows,
@@ -40,7 +40,8 @@ impl Session {
         let read = self.upper_limit_read(stack);
         let ty = self.own_type(rec, own);
         let up_to = |hi: Value| Ok(FilterExpr::Range(None, Some(hi)));
-        if wildcard(&expr) && matches!(ty, RtType::Code(_)) && by_calc_fields(stack) {
+        let pattern = matches!(expr, FilterExpr::Like(..) | FilterExpr::NotLike(..)) || list_with_pattern(&expr);
+        if pattern && matches!(ty, RtType::Code(_)) && by_calc_fields(stack) && self.stored_as_text(rec, own) {
             assume(Assumption::UpperLimitListJoined);
             return Err(crate::transactions::al_error_code(
                 "WildcardFilterExpression",
@@ -58,7 +59,9 @@ impl Session {
             }
             // An open end, `<`, `>` and `<>` are more than one range (corpus:"LT UL Upper Limit": UpperLimit_OneValue
             // `setfilter_lt_d`, UpperLimit_OpenAndEmpty).
-            e @ (FilterExpr::Range(Some(_), None) | FilterExpr::Lt(_) | FilterExpr::Gt(_) | FilterExpr::Ne(_)) => vec![e],
+            e @ (FilterExpr::Range(Some(_), None) | FilterExpr::Lt(_) | FilterExpr::Gt(_) | FilterExpr::Ne(_)) => {
+                vec![e]
+            }
             // So is `>=`, measured on a Decimal FlowFilter (corpus:"FFM MinMax Tests"/FlowFieldMin_WhereUpperLimit_UnsetAndSet
             // `Min_uldec`) and on an Integer one.
             e @ FilterExpr::Ge(_) if ty == RtType::Decimal && by_calc_fields(stack) => vec![e],
@@ -66,7 +69,7 @@ impl Session {
                 assume(Assumption::UpperLimitListJoined);
                 vec![e]
             }
-            list @ FilterExpr::Or(_) => match self.joined_flow_filter(rec, own, &list) {
+            list @ FilterExpr::Or(_) => match self.stored_as_text(rec, own).then(|| join(&list)).flatten() {
                 Some(Joined::One(range)) => {
                     assume(Assumption::UpperLimitListJoined);
                     match range {
@@ -105,14 +108,10 @@ impl Session {
         Err(crate::transactions::al_error_code(&message, "DB:NotIntervalFilter"))
     }
 
-    /// The joined list on the FlowFilter at `own`. `None` where the join is not measured, a Code field the database stores as a
-    /// number among it.
-    fn joined_flow_filter(&self, rec: &Rec, own: usize, list: &FilterExpr) -> Option<Joined> {
+    /// Not a Code field that the database stores as a number: how such a field reads a list is not measured.
+    fn stored_as_text(&self, rec: &Rec, own: usize) -> bool {
         let table = rec.borrow().table as usize;
-        let field = &self.engine.tables[table].as_ref().expect("table").fields[own];
-        (field.code_storage == CodeStorage::Text)
-            .then(|| join(list))
-            .flatten()
+        self.engine.tables[table].as_ref().expect("table").fields[own].code_storage == CodeStorage::Text
     }
 
     fn ranges_text(&self, ranges: &[FilterExpr]) -> Result<String, Signal> {
@@ -126,12 +125,14 @@ impl Session {
         if self.in_worker() {
             return Read::NotMeasured;
         }
-        let call = self.al_record_call.map(|(_, op)| op);
+        let call = self.al_record_call.map(|c| c.method);
+        let same_row = self.al_record_call.is_some_and(|c| c.same_row);
         match (frame.asked, call) {
-            (Asked::CalcFields | Asked::CalcFieldsWider | Asked::AutoGet, _) => Read::OneRow,
-            (Asked::Other, Some(Op::FindFirst)) | (Asked::RecordFilter, Some(Op::Count)) if frame.temporary => Read::OneRow,
+            (Asked::CalcFields | Asked::CalcFieldsWider | Asked::AutoGet | Asked::FieldRef, _)
+            | (Asked::TemporaryRow, Some(Op::Count)) => Read::OneRow,
+            (Asked::Other, Some(Op::FindFirst)) if frame.temporary => Read::OneRow,
             _ if frame.temporary => Read::NotMeasured,
-            (Asked::Other, Some(Op::Find)) => Read::OneRow,
+            (Asked::Other, Some(Op::Find)) if same_row => Read::OneRow,
             (Asked::Other, Some(Op::FindFirst | Op::FindLast | Op::FindSet))
             | (Asked::Key, Some(Op::FindFirst | Op::FindSet))
             | (Asked::RecordFilter, Some(Op::Count | Op::IsEmpty | Op::FindFirst | Op::FindSet))
@@ -144,13 +145,4 @@ impl Session {
 /// Whether AL called `Record.CalcFields` on a database record for the FlowField itself.
 fn by_calc_fields(stack: &[CalcFrame]) -> bool {
     matches!(stack, [f] if !f.temporary && matches!(f.asked, Asked::CalcFields | Asked::CalcFieldsWider))
-}
-
-/// A wildcard or `@` pattern, alone or as a part of a list.
-fn wildcard(e: &FilterExpr) -> bool {
-    match e {
-        FilterExpr::Like(..) | FilterExpr::NotLike(..) => true,
-        FilterExpr::Or(parts) => parts.iter().any(|p| matches!(p, FilterExpr::Like(..) | FilterExpr::NotLike(..))),
-        _ => false,
-    }
 }

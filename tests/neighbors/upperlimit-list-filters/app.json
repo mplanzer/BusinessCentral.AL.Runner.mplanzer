@@ -1,0 +1,11 @@
+{
+  "id": "b7e0a9d4-2c56-4f3e-8a17-51d06c9f7e22",
+  "name": "Neighbors: upperlimit of a list filter",
+  "publisher": "al-runner neighbors",
+  "version": "1.0.0.0",
+  "platform": "27.0.0.0",
+  "runtime": "16.0",
+  "target": "Cloud",
+  "idRanges": [ { "from": 50100, "to": 50109 } ],
+  "dependencies": []
+}

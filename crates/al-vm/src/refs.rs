@@ -2127,7 +2127,7 @@ impl Session {
                     RecordOp::CalcFields,
                     &rec,
                     &[Value::Integer(pos as i32)],
-                    crate::flowfields::Asked::Other,
+                    crate::flowfields::Asked::FieldRef,
                 );
                 self.unmark_al_record_read(read);
                 r

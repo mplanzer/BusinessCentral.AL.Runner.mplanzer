@@ -1273,7 +1273,7 @@ pub struct Session {
     /// The record method AL code is calling on a Record variable, with that variable's identity (`Ctx::record`,
     /// `Session::begin_al_record_call`): the one fact of an AL call site the system FlowField permission reads
     /// (permission_system_flowfield.rs).
-    pub(crate) al_record_call: Option<(usize, al_builtins::record_op::RecordOp)>,
+    pub(crate) al_record_call: Option<permission_system_flowfield::AlRecordCall>,
     /// The source table (object index) of a page while it opens (`open_page_as`): a read the page makes of it, when the table is
     /// empty, raises nothing (`Session::page_open_read_allowed`).
     pub(crate) permission_opening_source: Option<usize>,

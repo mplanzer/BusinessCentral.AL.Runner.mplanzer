@@ -37,6 +37,16 @@ const PA_TENANT_VISIBLE: u32 = 30;
 /// Object ids from here on are the platform's own tables.
 const SYSTEM_TABLES: u32 = 2_000_000_000;
 
+/// The record method AL code is calling on a Record variable.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct AlRecordCall {
+    /// The identity of the variable.
+    rec: usize,
+    pub(crate) method: RecordOp,
+    /// `Find()` or `Find('=')`: the row the record holds.
+    pub(crate) same_row: bool,
+}
+
 impl Session {
     /// Runs `f`, a step of the Find method `method` on `rec` (its scan for the first row, the load of the row it found), with
     /// `find_first_read` set while it runs when it is shape 1: [`Session::is_al_find_first_of_fresh_record`].
@@ -51,18 +61,29 @@ impl Session {
     /// Notes that AL code calls `method` on the Record variable `rec` (`Ctx::record`), until the returned value is put back
     /// with [`Session::end_al_record_call`]. A RecordRef method and the runtime's own record calls (pages, reports,
     /// xmlports, record links) do not note it.
-    pub(crate) fn begin_al_record_call(&mut self, method: RecordOp, rec: &Rec) -> Option<(usize, RecordOp)> {
-        self.al_record_call.replace((Rc::as_ptr(rec) as usize, method))
+    pub(crate) fn begin_al_record_call(&mut self, method: RecordOp, rec: &Rec, args: &[Value]) -> Option<AlRecordCall> {
+        let same_row = method == RecordOp::Find
+            && match args.first() {
+                None => true,
+                Some(Value::Text(which) | Value::Code(which)) => which.as_str() == "=",
+                Some(_) => false,
+            };
+        self.al_record_call.replace(AlRecordCall {
+            rec: Rc::as_ptr(rec) as usize,
+            method,
+            same_row,
+        })
     }
 
     /// Ends the call [`Session::begin_al_record_call`] noted, back to what it replaced.
-    pub(crate) fn end_al_record_call(&mut self, before: Option<(usize, RecordOp)>) {
+    pub(crate) fn end_al_record_call(&mut self, before: Option<AlRecordCall>) {
         self.al_record_call = before;
     }
 
     /// Whether AL code called `method` on the Record variable `rec` and that call is running.
     pub(crate) fn is_al_record_call(&self, method: RecordOp, rec: &Rec) -> bool {
-        self.al_record_call == Some((Rc::as_ptr(rec) as usize, method))
+        self.al_record_call
+            .is_some_and(|c| c.rec == Rc::as_ptr(rec) as usize && c.method == method)
     }
 
     /// Who asks for the FlowFields of `Record.CalcFields`, `CalcSums` or `SetAutoCalcFields` on `rec`: [`Asked::CalcFields`]

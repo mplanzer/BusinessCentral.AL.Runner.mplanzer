@@ -1194,7 +1194,7 @@ impl Session {
                     {
                         s.runner_sets_insert(&rc)?;
                     }
-                    let before = s.begin_al_record_call(method, &rc);
+                    let before = s.begin_al_record_call(method, &rc, args);
                     // Only a call on an AL Record can account for accesses during a duplicate-copy hook.
                     let watch = s.tx.open.locks.failed_insert_hook_get.is_some()
                         && method == al_builtins::record_op::RecordOp::Get;

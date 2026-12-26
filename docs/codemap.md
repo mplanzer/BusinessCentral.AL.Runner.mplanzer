@@ -225,6 +225,7 @@ al-testkit     dev only: compile AL from a string and run a routine     al-testf
 - `faultsite.rs`: Where a refusal or a failure was raised. Entry: `FaultFrame`, `Session::forget_refusal`.
 - `filterpage.rs`: FilterPageBuilder. Entry: `filter_page_builder_op`.
 - `flowfield_readers.rs`: Signed min, max and lookup, and upper limits, per reader. Entry: `Session::reader_of`.
+- `flowfield_upper_limit.rs`: `field(upperlimit(F))` and its errors. Entry: `Session::upper_limit`.
 - `flowfields.rs`: FlowFields, FlowFilters, `CalcFields`.
 - `group1_sessions.rs`: Filters in filter group 1 a session holds. Entry: `set_global_group_filter`.
 - `group1_sessions/key_entry.rs`: Another record's read of a group 1 entry on a Code key. Entry: `Session::key_entry_use`.

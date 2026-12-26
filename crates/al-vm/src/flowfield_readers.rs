@@ -47,7 +47,13 @@ impl Session {
                 Asked::CalcFields | Asked::CalcFieldsWider => Reader::Shown,
                 Asked::AutoGet => Reader::Got,
                 Asked::RowRead => Reader::Compared,
-                Asked::SourceRow | Asked::RecordFilter | Asked::Key | Asked::Query | Asked::Other => Reader::Other,
+                Asked::SourceRow
+                | Asked::RecordFilter
+                | Asked::Key
+                | Asked::TemporaryRow
+                | Asked::FieldRef
+                | Asked::Query
+                | Asked::Other => Reader::Other,
             },
             None => Reader::Other,
         }
@@ -75,18 +81,22 @@ impl Session {
     }
 
     /// Who asks for the FlowField `pos` of a row of `rec` that a filter or the key compares: [`Asked::RowRead`] for a `-lookup`
-    /// of a Decimal under `Count`, `FindSet` or `Next` of a database record, `plain` for everything else.
+    /// of a Decimal under `Count`, `FindSet` or `Next` of a database record, [`Asked::TemporaryRow`] for a temporary record, `plain`
+    /// for everything else.
     pub(crate) fn asked_by_rows(&self, rec: &Rec, pos: usize, plain: Asked) -> Asked {
         let (table, temporary) = {
             let r = rec.borrow();
             (r.table as usize, r.temporary)
         };
-        let measured = !temporary
-            && self.signed_decimal_lookup(table, pos)
+        let measured = self.signed_decimal_lookup(table, pos)
             && [RecordOp::Count, RecordOp::FindSet, RecordOp::Next]
                 .into_iter()
                 .any(|m| self.is_al_record_call(m, rec));
-        if measured { Asked::RowRead } else { plain }
+        match temporary {
+            true => Asked::TemporaryRow,
+            false if measured => Asked::RowRead,
+            false => plain,
+        }
     }
 
     /// The value a `-min`, `-max` or `-lookup` formula of FlowField `f` gives `reader`, from the value `v` its rows gave.

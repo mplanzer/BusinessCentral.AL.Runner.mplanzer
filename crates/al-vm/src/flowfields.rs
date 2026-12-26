@@ -61,6 +61,11 @@ pub(crate) enum Asked {
     RowRead,
     /// The key of a record compares the FlowField (`Session::calc_key_value`).
     Key,
+    /// A filter or the key of a temporary record compares the FlowField. Its row is calculated as a database row, so the frame
+    /// does not tell.
+    TemporaryRow,
+    /// `FieldRef.CalcField`.
+    FieldRef,
     /// A query reads the FlowField as a column or a filter (`Session::calc_query_value`).
     Query,
     /// Any other caller: a page, a report, a field(..) condition.

@@ -11,8 +11,8 @@
 //!
 //! The code the SaveRecord and Update(true) cells of `code_inserted_new_line.rs` run, line for line
 //! (`pinned_body.rs`): the pages, table, FactBox part and log procedures of
-//! corpus:"LT NS Tests" (pinned), and the reporter's repro of al-runner
-//! issue 8285 (assumption `list-new-line-save-record-repro`, corpus pull request 1481). Entry points:
+//! corpus:"LT NS Tests", and the reporter's repro of al-runner
+//! issue 8285 (corpus:"LT SRR Tests"). Entry points:
 //! `code_inserted_code` (by `code_inserted_cell`); any other code refuses the cell. Also the page
 //! with code of al-runner issue 8434: pages 97492/97493 of ListNewLineFactboxesCode.al, or the
 //! reporter's repro's page 97383 of ListNewLineFactboxesRepro.al (assumption `list-new-line-coded-
@@ -119,8 +119,8 @@ const PROBE_LOG: &[&str] = &[
     "\"LT NS Log\".IsSaveThenUpdateFalse: begin exit(SaveThenUpdateFalse); end",
 ];
 
-/// The reporter's table of al-runner issue 8285 (`Repro Line`; corpus pull request 1481, open:
-/// tests/al-language/pages/currpage/ListNewLineSaveRecordRepro.al keeps the repro's objects under other names).
+/// The reporter's table of al-runner issue 8285 (`Repro Line`; corpus:table:"LT SRR Line" keeps it under another name, as
+/// ListNewLineSaveRecordRepro.al does the pages below).
 const REPRO_TABLE: &[&str] = &[
     "DataClassification = CustomerContent",
     "field 1 \"Group Code\": Code[10]",
@@ -198,7 +198,7 @@ const REPRO_FACTBOX: &[&str] = &[
 pub(super) enum PinnedCode {
     /// The probe's objects: pinned.
     Probe,
-    /// The reporter's repro of al-runner issue 8285: assumption `list-new-line-save-record-repro`.
+    /// The reporter's repro of al-runner issue 8285: pinned (corpus:"LT SRR Tests").
     Repro,
 }
 

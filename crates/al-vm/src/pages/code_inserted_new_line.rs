@@ -6,7 +6,7 @@
 //! `CurrPage.Update(true)` written out, and `CurrPage.SaveRecord()` followed by `CurrPage.Update(false)`, do what `Update()` does
 //! (SaveRecord modifies the row, the Update(false) after it asks the same refresh; al-runner issue 8285): pinned by
 //! corpus:"LT NS Tests", for the probe's code only, line for line (`code_inserted_pinned.rs`;
-//! the reporter's repro under an assumption); on the page without triggers other code runs under the effect gate of
+//! the reporter's repro: corpus:"LT SRR Tests"); on the page without triggers other code runs under the effect gate of
 //! `code_inserted_extra.rs`. The entry condition is `code_inserted_cell`: the facts every pinned cell shares,
 //! then the cells themselves. A validation that ends with an error after the page moved onto the row is refused
 //! (`refuse_error_after_landing`), and so is one whose SaveRecord left the line without the `Update(false)` after it
@@ -309,13 +309,10 @@ impl Session {
         if shape && cell && matches!(leave, Leave::UpdateTrue | Leave::SaveRecord) {
             match self.code_inserted_code(st)? {
                 Some(PinnedCode::Probe) if opened != Opened::OpenEditOneGroup && !rewritten => {}
-                // The repro is measured only when Page.RunModal opens it on one group with one row before the new line
-                // (Issue8285.al:146-211); OpenEdit and an empty group are not (review of #8305, round 4).
+                // corpus:"LT SRR Tests" measures the repro only when Page.RunModal opens it on one group with one row before
+                // the new line; OpenEdit and an empty group are not measured (review of #8305, round 4).
                 Some(PinnedCode::Repro)
-                    if opened == Opened::RunModalOneGroup && view == Some(View::AfterRow) && !rewritten =>
-                {
-                    al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::ListNewLineSaveRecordRepro)
-                }
+                    if opened == Opened::RunModalOneGroup && view == Some(View::AfterRow) && !rewritten => {}
                 // Other code on the page without triggers: the effect gate of the cells of al-runner issues 8712 and 8713; on the
                 // page with triggers and a FactBox, of al-runner issue 8734.
                 None if matches!(triggers, Triggers::Quiet) => {

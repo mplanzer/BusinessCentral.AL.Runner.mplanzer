@@ -79,6 +79,20 @@ query 50100 "NU Heads"
     }
 }
 
+query 50101 "NU Pairs"
+{
+    elements
+    {
+        dataitem(Head; "NU Head")
+        {
+            filter(IntFilter; "Int") { }
+            column(No; "No.") { }
+            column(Cnt; "Cnt Int") { }
+            column(Entries; "Sum Entry") { }
+        }
+    }
+}
+
 page 50100 "NU Heads"
 {
     PageType = List;
@@ -97,6 +111,27 @@ page 50100 "NU Heads"
     }
 }
 
+codeunit 50102 "NU Task"
+{
+    trigger OnRun()
+    var
+        Head: Record "NU Head";
+        Results: Dictionary of [Text, Text];
+    begin
+        Head.Get('A');
+        Head.SetFilter("Letters", Page.GetBackgroundParameters().Get('Filter'));
+        if not TryCalc(Head) then
+            Results.Add('Error', GetLastErrorText());
+        Page.SetBackgroundTaskResult(Results);
+    end;
+
+    [TryFunction]
+    local procedure TryCalc(var Head: Record "NU Head")
+    begin
+        Head.CalcFields("Cnt Letters");
+    end;
+}
+
 codeunit 50100 "NU Tests"
 {
     Subtype = Test;
@@ -111,6 +146,7 @@ codeunit 50100 "NU Tests"
     begin
         Line.DeleteAll();
         Head.Reset();
+        Head.SetAutoCalcFields();
         Head.DeleteAll();
         Head.Init();
         Head."No." := 'A';
@@ -482,6 +518,181 @@ codeunit 50100 "NU Tests"
         Field := HeadRef.Field(Head.FieldNo("Cnt Int"));
         asserterror Field.CalcField();
         Check(Failure(), '[2|4]');
+    end;
+
+    [Test]
+    procedure AutoCalc_FindMinus_NoUpperEnd()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '2..|1');
+        Head.SetAutoCalcFields("Cnt Int");
+        asserterror Head.Find('-');
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure AutoCalc_Next_NoUpperEnd()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head."No." := 'B';
+        Head.Insert();
+        Head.Get('A');
+        Head.SetFilter("Int", '2..|1');
+        Head.SetAutoCalcFields("Cnt Int");
+        asserterror Head.Next();
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure Filter_FindLast_NoUpperEnd()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '2..|1');
+        Head.SetRange("Cnt Int", 1);
+        asserterror Head.FindLast();
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure Key_FindLast_NoUpperEnd()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '2..|1');
+        Head.SetCurrentKey("Cnt Int");
+        asserterror Head.FindLast();
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure Temporary_Key_FindFirst_NoUpperEnd()
+    var
+        TempHead: Record "NU Head" temporary;
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        TempHead := Head;
+        TempHead.Insert();
+        TempHead.SetFilter("Int", '2..|1');
+        TempHead.SetCurrentKey("Cnt Int");
+        asserterror TempHead.FindFirst();
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure RecordRef_FindFirst_AutoCalc_NoUpperEnd()
+    var
+        HeadRef: RecordRef;
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '2..|1');
+        HeadRef.GetTable(Head);
+        HeadRef.SetAutoCalcFields(Head.FieldNo("Cnt Int"));
+        asserterror HeadRef.FindFirst();
+        Check(Failure(), '[2..|1]');
+    end;
+
+    [Test]
+    procedure AutoCalc_FindFirst_NoUpperEnd()
+    begin
+        Seed();
+        Head.SetFilter("Int", '2..|1');
+        Head.SetAutoCalcFields("Cnt Int");
+        asserterror Head.FindFirst();
+        Check(Failure(), 'single');
+    end;
+
+    [Test]
+    procedure AutoCalc_TwoFlowFields_Gap()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '4|2');
+        Head.SetAutoCalcFields("Cnt Int", "Sum Entry");
+        asserterror Head.FindFirst();
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure AutoCalc_FilterOnAnotherFlowField_Gap()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '4|2');
+        Head.SetRange("Cnt Big", 4);
+        Head.SetAutoCalcFields("Cnt Int");
+        asserterror Head.FindFirst();
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure Filter_TwoFlowFields_Count_Gap()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '4|2');
+        Head.SetRange("Cnt Int", 1);
+        Head.SetRange("Sum Entry", 1);
+        asserterror Error(Format(Head.Count()));
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure Filter_Count_AutoCalcOfAnother_Gap()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '4|2');
+        Head.SetRange("Cnt Int", 1);
+        Head.SetAutoCalcFields("Cnt Big");
+        asserterror Head.FindFirst();
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure Key_FilterOnAnotherFlowField_Gap()
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Head.SetFilter("Int", '4|2');
+        Head.SetRange("Cnt Big", 4);
+        Head.SetCurrentKey("Cnt Int");
+        asserterror Head.FindFirst();
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure Query_TwoFlowFields_Gap()
+    var
+        Pairs: Query "NU Pairs";
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Pairs.SetFilter(IntFilter, '4|2');
+        Pairs.Open();
+        asserterror Pairs.Read();
+        Check(Failure(), '[4|2]');
+    end;
+
+    [Test]
+    procedure BackgroundTask_CodeWildcard()
+    var
+        Heads: TestPage "NU Heads";
+        Parameters: Dictionary of [Text, Text];
+        Results: Dictionary of [Text, Text];
+        Message: Text;
+    begin
+        Seed();
+        // nobody measured it: main's answer
+        Parameters.Add('Filter', 'A*|B3');
+        Heads.OpenView();
+        Results := Heads.RunPageBackgroundTask(Codeunit::"NU Task", Parameters);
+        Message := Results.Get('Error');
+        Check(Message, 'The filter expression "A*|B3" applied to the field Letters in the NU Head table results in more than one range.');
     end;
 
     [Test]

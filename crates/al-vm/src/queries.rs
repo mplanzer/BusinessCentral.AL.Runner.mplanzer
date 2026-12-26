@@ -1910,6 +1910,7 @@ impl Session {
     /// The column values of one joined row. Aggregated columns and filter elements are `Null` here.
     fn project(&mut self, def: &ir::Query, plan: &Plan, joined: &[Vec<Value>]) -> Result<Vec<Value>, Signal> {
         let engine = self.engine.clone();
+        let alone = plan.post.is_empty() && self.one_flow_field_query(def);
         let mut out = Vec::with_capacity(def.columns.len());
         for (ci, c) in def.columns.iter().enumerate() {
             // A filter() element over a FlowField is calculated for its filter only (`plan.post`).
@@ -1941,7 +1942,10 @@ impl Session {
                 // (corpus:"QFF Query FlowField Tests", corpus:"QJF Join FF GroupBy Tests").
                 self.check_calc_field(item.table, field)?;
                 let probe = self.probe(item.table, row, &plan.flow[c.item]);
-                self.calc_query_value(&probe, field)?
+                match alone {
+                    true => self.calc_query_value(&probe, field)?,
+                    false => self.calc_value(&probe, field)?,
+                }
             };
             if c.reverse_sign {
                 // corpus:"QJ Query Reverse Sign Tests"/ReverseSignOnPlainColumn_NegatesTheValue, corpus:"QJ Query Reverse Sign Tests"/PlainColumnWithoutReverseSign_KeepsTheOriginalSign, corpus:"QJ Query Reverse Sign Tests"/ReverseSignOnSumColumn_SameSignRows_NegatesTheTotal.
@@ -2015,7 +2019,7 @@ impl Session {
                 {
                     continue;
                 }
-                out.push(self.calc_query_value(&probe, field)?);
+                out.push(self.calc_value(&probe, field)?);
             }
         }
         Ok(out)

@@ -2,6 +2,7 @@
 NU Same Range Tests::Integer_SameRange	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NU Tests::AutoCalc_FindFirst_Gap	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NU Tests::AutoCalc_FindFirst_Neighbors	ASSUMED upper-limit-list-joined (corpus PR 2853)
+NU Tests::AutoCalc_FindFirst_NoUpperEnd	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NU Tests::AutoCalc_FindSameRow_Gap	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NU Tests::AutoCalc_Get_Gap	ASSUMED upper-limit-list-joined (corpus PR 2853)
 NU Tests::BigInteger_Neighbors	ASSUMED upper-limit-list-joined (corpus PR 2853)

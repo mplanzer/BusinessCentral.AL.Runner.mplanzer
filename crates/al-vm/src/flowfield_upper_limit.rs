@@ -14,13 +14,14 @@ use al_builtins::native::{Signal, unsupported};
 use al_builtins::record_op::RecordOp;
 use al_builtins::value::{RtType, Value};
 use al_data::CodeStorage;
+use al_ir as ir;
 
 /// How the FlowField is read, as far as the errors are measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Read {
     /// `CalcFields`, `FieldRef.CalcField`, `Get` and `Find()` under `SetAutoCalcFields`, and three reads of a temporary record: the error names the list.
     OneRow,
-    /// The database reads rows and the FlowField with them: an error of its own.
+    /// The database reads rows and one FlowField with them: an error of its own.
     ManyRows,
     /// Any other reader: main's error, the list as it was set.
     NotMeasured,
@@ -37,11 +38,11 @@ impl Session {
         expr: FilterExpr,
         stack: &[CalcFrame],
     ) -> Result<FilterExpr, Signal> {
-        let read = self.upper_limit_read(stack);
+        let read = self.upper_limit_read(rec, stack);
         let ty = self.own_type(rec, own);
         let up_to = |hi: Value| Ok(FilterExpr::Range(None, Some(hi)));
         let pattern = matches!(expr, FilterExpr::Like(..) | FilterExpr::NotLike(..)) || list_with_pattern(&expr);
-        if pattern && matches!(ty, RtType::Code(_)) && by_calc_fields(stack) && self.stored_as_text(rec, own) {
+        if pattern && matches!(ty, RtType::Code(_)) && self.by_calc_fields(stack) && self.stored_as_text(rec, own) {
             assume(Assumption::UpperLimitListJoined);
             return Err(crate::transactions::al_error_code(
                 "WildcardFilterExpression",
@@ -64,18 +65,20 @@ impl Session {
             }
             // So is `>=`, measured on a Decimal FlowFilter (corpus:"FFM MinMax Tests"/FlowFieldMin_WhereUpperLimit_UnsetAndSet
             // `Min_uldec`) and on an Integer one.
-            e @ FilterExpr::Ge(_) if ty == RtType::Decimal && by_calc_fields(stack) => vec![e],
+            e @ FilterExpr::Ge(_) if ty == RtType::Decimal && self.by_calc_fields(stack) => vec![e],
             e @ FilterExpr::Ge(_) if ty == RtType::Integer && read != Read::NotMeasured => {
                 assume(Assumption::UpperLimitListJoined);
                 vec![e]
             }
             list @ FilterExpr::Or(_) => match self.stored_as_text(rec, own).then(|| join(&list)).flatten() {
-                Some(Joined::One(range)) => {
+                // The limit does not depend on the reader, only the error does.
+                Some(Joined::One(FilterExpr::Eq(hi) | FilterExpr::Le(hi) | FilterExpr::Range(_, Some(hi)))) => {
                     assume(Assumption::UpperLimitListJoined);
-                    match range {
-                        FilterExpr::Eq(hi) | FilterExpr::Le(hi) | FilterExpr::Range(_, Some(hi)) => return up_to(hi),
-                        no_upper_end => vec![no_upper_end],
-                    }
+                    return up_to(hi);
+                }
+                Some(Joined::One(no_upper_end)) if read != Read::NotMeasured => {
+                    assume(Assumption::UpperLimitListJoined);
+                    vec![no_upper_end]
                 }
                 Some(Joined::Several(ranges)) if read != Read::NotMeasured => {
                     if self.ranges_text(&ranges)? != self.filter_text(&list)? {
@@ -119,7 +122,7 @@ impl Session {
         Ok(list_text(&texts?))
     }
 
-    fn upper_limit_read(&self, stack: &[CalcFrame]) -> Read {
+    fn upper_limit_read(&self, rec: &Rec, stack: &[CalcFrame]) -> Read {
         use RecordOp as Op;
         let [frame] = stack else { return Read::NotMeasured };
         if self.in_worker() {
@@ -127,7 +130,7 @@ impl Session {
         }
         let call = self.al_record_call.map(|c| c.method);
         let same_row = self.al_record_call.is_some_and(|c| c.same_row);
-        match (frame.asked, call) {
+        let read = match (frame.asked, call) {
             (Asked::CalcFields | Asked::CalcFieldsWider | Asked::AutoGet | Asked::FieldRef, _)
             | (Asked::TemporaryRow, Some(Op::Count)) => Read::OneRow,
             (Asked::Other, Some(Op::FindFirst)) if frame.temporary => Read::OneRow,
@@ -138,11 +141,47 @@ impl Session {
             | (Asked::RecordFilter, Some(Op::Count | Op::IsEmpty | Op::FindFirst | Op::FindSet))
             | (Asked::Query, _) => Read::ManyRows,
             _ => Read::NotMeasured,
+        };
+        match read {
+            Read::ManyRows if frame.asked != Asked::Query && !self.reads_one_flow_field(rec) => Read::NotMeasured,
+            _ => read,
         }
     }
-}
 
-/// Whether AL called `Record.CalcFields` on a database record for the FlowField itself.
-fn by_calc_fields(stack: &[CalcFrame]) -> bool {
-    matches!(stack, [f] if !f.temporary && matches!(f.asked, Asked::CalcFields | Asked::CalcFieldsWider))
+    /// Whether the running AL read of `rec` calculates one FlowField, for `SetAutoCalcFields`, a filter or the key. The error of
+    /// a read of many rows holds a number that is measured for one FlowField only.
+    fn reads_one_flow_field(&self, rec: &Rec) -> bool {
+        let Ok(t) = self.table(rec) else { return false };
+        let schema = self.engine.program.objects[t.object as usize]
+            .table
+            .as_ref()
+            .expect("table");
+        let flow = |p: usize| schema.fields.get(p).is_some_and(|f| f.calc.is_some());
+        let r = rec.borrow();
+        let filters = r.filters.iter().filter(|f| flow(f.field)).count();
+        let key = t.keys.get(r.key).map_or(0, |k| k.iter().filter(|&&p| flow(p)).count());
+        self.al_record_call.map_or(0, |c| c.auto_calc) + filters + key == 1
+    }
+
+    /// Whether the query `def` has one data item and reads one FlowField, as a column without a method.
+    pub(crate) fn one_flow_field_query(&self, def: &ir::Query) -> bool {
+        let [item] = def.items.as_slice() else { return false };
+        let fields = &self.engine.program.objects[item.table]
+            .table
+            .as_ref()
+            .expect("table")
+            .fields;
+        let mut flow = def
+            .columns
+            .iter()
+            .filter(|c| c.field.is_some_and(|f| fields[f].calc.is_some()));
+        matches!((flow.next(), flow.next()), (Some(c), None) if !c.filter_element && c.method.is_none())
+    }
+
+    /// Whether AL called `Record.CalcFields` on a database record for the FlowField itself, outside a page background task.
+    fn by_calc_fields(&self, stack: &[CalcFrame]) -> bool {
+        let called =
+            matches!(stack, [f] if !f.temporary && matches!(f.asked, Asked::CalcFields | Asked::CalcFieldsWider));
+        called && !self.in_worker()
+    }
 }

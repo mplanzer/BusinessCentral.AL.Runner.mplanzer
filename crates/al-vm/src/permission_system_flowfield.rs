@@ -45,6 +45,8 @@ pub(crate) struct AlRecordCall {
     pub(crate) method: RecordOp,
     /// `Find()` or `Find('=')`: the row the record holds.
     pub(crate) same_row: bool,
+    /// The number of fields `SetAutoCalcFields` named. The rows of a read are checked on copies without them.
+    pub(crate) auto_calc: usize,
 }
 
 impl Session {
@@ -72,6 +74,7 @@ impl Session {
             rec: Rc::as_ptr(rec) as usize,
             method,
             same_row,
+            auto_calc: rec.borrow().auto_calc.len(),
         })
     }
 

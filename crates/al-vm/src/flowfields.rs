@@ -66,7 +66,7 @@ pub(crate) enum Asked {
     TemporaryRow,
     /// `FieldRef.CalcField`.
     FieldRef,
-    /// A query reads the FlowField as a column or a filter (`Session::calc_query_value`).
+    /// A query reads the FlowField as a column, its only FlowField (`Session::calc_query_value`).
     Query,
     /// Any other caller: a page, a report, a field(..) condition.
     Other,
@@ -761,7 +761,7 @@ impl Session {
         self.calc_value_in(rec, pos, &mut Vec::new(), Asked::Other)
     }
 
-    /// [`Session::calc_value`] for a query.
+    /// [`Session::calc_value`] for a column of a query that reads no other FlowField ([`Session::one_flow_field_query`]).
     pub(crate) fn calc_query_value(&mut self, rec: &Rec, pos: usize) -> Result<Value, Signal> {
         self.calc_value_in(rec, pos, &mut Vec::new(), Asked::Query)
     }

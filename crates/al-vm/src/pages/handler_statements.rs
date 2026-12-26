@@ -22,8 +22,8 @@ use al_ir::Stmt;
 pub(super) struct HandlerTrace {
     /// The counts of caught errors when it started.
     pub(super) caught: CaughtCounts,
-    /// It caught an error, and something was written or committed besides the one row a call on its page saves: no cell has
-    /// both.
+    /// It caught an error, and something was written or committed besides the one row a call on its page saves: no pinned
+    /// cell has both.
     pub(super) caught_and_wrote: bool,
 }
 
@@ -145,7 +145,7 @@ impl Session {
     /// a TryFunction (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtWithTryFunction_HandlerError), `Codeunit.Run`
     /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByCodeunitRun_HandlerError) and `JsonObject.ReadFrom` of a Text
     /// (corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByJsonReadFrom_HandlerError) with their result used. Every
-    /// error but ReadFrom's is an `Error` with a text. Not measured: a catch by a trigger, by a handler or an event subscriber
+    /// error but ReadFrom's is an `Error` with a text. Not pinned: a catch by a trigger, by a handler or an event subscriber
     /// that runs inside the handler, or after a write or a commit of the handler.
     pub(crate) fn handler_catch(&self, e: &AlError, by: Option<TrappedBy>) -> Option<HandlerCatch> {
         let run = self.pages.handler_run.as_ref().filter(|r| !r.nested)?;

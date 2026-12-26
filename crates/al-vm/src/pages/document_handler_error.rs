@@ -21,6 +21,7 @@ use super::*;
 use crate::caught_errors::CaughtSince;
 use crate::state::UnpinnedLock;
 use crate::transactions::{TxModel, TxPhase};
+use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::native::AlError;
 use al_builtins::page_op::PageMethod;
 
@@ -270,7 +271,8 @@ impl Session {
     /// closes the page in the same way: every test of corpus:"CEM Document Tests" gives its answer again with a handler that first
     /// catches an error (corpus PR 1531, CemDocumentCaughtTests.al), and so do six ways of catching before a handler error
     /// (corpus PR 1524, CemHandlerCaughtErrors.al:398-:433). An error that a trigger, a handler inside the handler or another
-    /// way caught since the handler started (`trace`) is not measured: refused.
+    /// way caught since the handler started (`trace`), or a write beside a caught error, runs through the assumption
+    /// `page-handler-caught-error-close`; one that a close trigger catches after the handler's error is refused.
     pub(super) fn close_document_after_handler_error(
         &mut self,
         st: &St,
@@ -287,7 +289,7 @@ impl Session {
             }
             let mut wrapped = (**err).clone();
             wrapped.code = "TestWrapped:MissingUIHandler".into();
-            self.refuse_caught_unmeasured(trace)?;
+            self.assume_caught_unmeasured(trace);
             return Err(Signal::Error(Box::new(wrapped)));
         }
         let calls = st.borrow().tree_calls.clone();
@@ -302,7 +304,7 @@ impl Session {
         );
         if typed_failed && err.code == "TestValidation" {
             self.mark_closed(st);
-            self.refuse_caught_unmeasured(trace)?;
+            self.assume_caught_unmeasured(trace);
             return Ok(());
         }
         // The handler's own error is pinned only for a handler that made no call (mode 7); a value typed before it keeps
@@ -313,11 +315,17 @@ impl Session {
             );
         }
         let a = self.unattended_action(st);
-        match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => self.refuse_caught_unmeasured(trace),
+        let at_close = self.caught_counts();
+        let closed = self.close_with(st, a, false, false);
+        self.refuse_caught_in_close_after_handler_error(at_close)?;
+        match closed {
+            Ok(_) if !st.borrow().open => {
+                self.assume_caught_unmeasured(trace);
+                Ok(())
+            }
             Err(Signal::Error(q)) if q.code == "MissingUIHandler" || q.code == "TestWrapped" => {
                 self.mark_closed(st);
-                self.refuse_caught_unmeasured(trace)?;
+                self.assume_caught_unmeasured(trace);
                 Err(Signal::Error(q))
             }
             Ok(_) | Err(Signal::Error(_)) => unsupported(
@@ -396,17 +404,13 @@ impl Session {
     /// (corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_NoError,
     /// corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_QueryCloseError,
     /// corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_ClosePageError),
-    /// measured with `asserterror` only.
+    /// pinned with `asserterror`; any other catch runs through the assumption `page-handler-caught-error-close`.
     fn line_refused_at_ok_pinned(&self, st: &St, e: &AlError) -> Result<bool, Signal> {
         let run = {
             let s = st.borrow();
             s.static_run_record_only && !s.lookup_page_from_table
         };
-        let caught_as_measured = matches!(
-            self.caught_since_handler_started(),
-            Some(CaughtSince::Nothing | CaughtSince::HandlerAssertError)
-        );
-        if !self.handler_did_only_page_calls() || !caught_as_measured {
+        if !self.handler_did_only_page_calls() {
             return Ok(false);
         }
         // The innermost `asserterror` runs in the frame that called the handler, a test method's.
@@ -471,6 +475,13 @@ impl Session {
         };
         let rec = self.page_rec(&part);
         let decimal = matches!(rec.borrow().fields[field], Value::Decimal(_));
+        let caught_as_pinned = matches!(
+            self.caught_since_handler_started(),
+            Some(CaughtSince::Nothing | CaughtSince::HandlerAssertError)
+        );
+        if decimal && !caught_as_pinned {
+            assume(Assumption::PageHandlerCaughtErrorClose);
+        }
         Ok(decimal)
     }
 

@@ -10,7 +10,8 @@
 //! - the row when the close starts (`RowAtClose`), and that the close saved a typed value before the trigger that failed;
 //! - the error and where it came from (`close_error_of`, `CloseError`);
 //! - no write to the database since the run started but that save, and no Commit. An error the handler caught before the
-//!   close changes no cell; one that anything else caught since the run started is refused (`page_run_cell`).
+//!   close changes no cell; one that anything else caught since the run started changes none either (assumption
+//!   `page-handler-caught-error-close`, `page_run_cell`), unless a close trigger catches it after the handler raised an error.
 //!
 //! Not facts, taken as the pins' data: the body of the codeunit procedure each page trigger calls (only that the call hands
 //! values, `hands_values`) and the bodies of the table's OnInsert and OnModify (only that the table declares exactly
@@ -54,6 +55,7 @@ use super::*;
 use crate::caught_errors::{CaughtCounts, CaughtSince};
 use crate::transactions::TxModel;
 use crate::ui::UiKind;
+use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::native::{AlError, ExceptionKind};
 use al_builtins::page_op::{PageMethod, PageOp, PageRecv};
 
@@ -686,7 +688,8 @@ impl Session {
     ///   answer again in corpus:"CEM Caught Page Handler Tests" with a handler that first catches one with `asserterror`, and
     ///   the other ways of `Session::handler_catch` are measured on the card (corpus:"CEM Caught Run Tests"), the wizard, the
     ///   card from a Page variable and the list (corpus:"CEM Caught Ways Run Tests"). An error that a trigger, a handler
-    ///   inside the handler or another way caught since the run started is not measured: refused;
+    ///   inside the handler or another way caught since the run started runs through the assumption
+    ///   `page-handler-caught-error-close`;
     /// - a typed value was saved by this close before a close trigger failed: the page holds nothing unsaved, and the only
     ///   write since the run started is that one modify of a row of the page's table (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditReturns_QueryCloseError `M-card EDIT; T-mod R1
     ///   EDIT; Q-card OK;`); in every other cell nothing was written since the run started.
@@ -697,13 +700,10 @@ impl Session {
         st: &St,
         c: Option<PageRunClose>,
         failure: Option<CloseFailure>,
-    ) -> Result<Option<(Cell, Option<CloseError>)>, Signal> {
-        let Some(c) = c else { return Ok(None) };
+    ) -> Option<(Cell, Option<CloseError>)> {
+        let c = c?;
         let error = match &failure {
-            Some(f) => match self.close_error_of(&c, f) {
-                None => return Ok(None),
-                error => error,
-            },
+            Some(f) => Some(self.close_error_of(&c, f)?),
             None => None,
         };
         let saved = c.row == RowAtClose::Edited && !matches!(error, Some(CloseError::PageSave | CloseError::TableSave));
@@ -718,15 +718,13 @@ impl Session {
             mark == c.writes && store.change_counter() == c.changes
         };
         if !writes || self.commits != c.commits || !self.every_ui_handler_is(UiKind::Page) {
-            return Ok(None);
+            return None;
         }
-        let Some(cell) = cell(c.run, c.by, c.row, error) else {
-            return Ok(None);
-        };
+        let cell = cell(c.run, c.by, c.row, error)?;
         if cell == Cell::Runs {
-            self.refuse_caught_outside_handler(c.caught)?;
+            self.assume_caught_outside_handler(c.caught);
         }
-        Ok(Some((cell, error)))
+        Some((cell, error))
     }
 
     /// An error `e` of OnQueryClosePage in the close `c`. At the platform's close the page closes without OnClosePage and
@@ -739,11 +737,9 @@ impl Session {
         st: &St,
         e: &AlError,
     ) -> Option<Result<Value, Signal>> {
-        match self.page_run_cell(st, c, Some(CloseFailure::Query(e))) {
-            Ok(Some((Cell::Runs, _))) => {}
-            Ok(_) => return None,
-            Err(refused) => return Some(Err(refused)),
-        }
+        let (Cell::Runs, _) = self.page_run_cell(st, c, Some(CloseFailure::Query(e)))? else {
+            return None;
+        };
         match c?.by {
             CloseBy::Returned | CloseBy::HandlerError | CloseBy::HandlerCancel => {
                 return Some(Ok(self.page_run_closed_without_error(st)));
@@ -776,11 +772,9 @@ impl Session {
         let Err(Signal::Error(e)) = r else {
             return None;
         };
-        match self.page_run_cell(st, c, Some(CloseFailure::ClosePage(e))) {
-            Ok(Some((Cell::Runs, _))) => {}
-            Ok(_) => return None,
-            Err(refused) => return Some(Err(refused)),
-        }
+        let (Cell::Runs, _) = self.page_run_cell(st, c, Some(CloseFailure::ClosePage(e)))? else {
+            return None;
+        };
         match c?.by {
             CloseBy::Returned | CloseBy::HandlerError | CloseBy::HandlerCancel => {
                 self.last_error = al_builtins::native::unpinned_error();
@@ -797,15 +791,10 @@ impl Session {
 
     /// Whether the error `e` of OnClosePage at `TestPage.Close()` in the close `c` is the unhandled Confirm the corpus pins
     /// there (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerClose_ClosePageConfirmUnhandled `...page.\\Unhandled UI: Confirm CEM close confirm?` `TestWrapped`).
-    pub(super) fn page_run_test_close_confirm(
-        &mut self,
-        c: Option<PageRunClose>,
-        st: &St,
-        e: &AlError,
-    ) -> Result<bool, Signal> {
-        Ok(c.is_some_and(|c| c.by == CloseBy::TestClose)
-            && self.page_run_cell(st, c, Some(CloseFailure::ClosePage(e)))?
-                == Some((Cell::Runs, Some(CloseError::ClosePageConfirm))))
+    pub(super) fn page_run_test_close_confirm(&mut self, c: Option<PageRunClose>, st: &St, e: &AlError) -> bool {
+        c.is_some_and(|c| c.by == CloseBy::TestClose)
+            && self.page_run_cell(st, c, Some(CloseFailure::ClosePage(e)))
+                == Some((Cell::Runs, Some(CloseError::ClosePageConfirm)))
     }
 
     /// The page closes and `Page.Run` returns; the last error is not pinned.
@@ -833,9 +822,9 @@ impl Session {
         st: &St,
         failure: CloseFailure,
         errors_before: usize,
-    ) -> Result<bool, Signal> {
-        if !matches!(self.page_run_cell(st, c, Some(failure))?, Some((Cell::Runs, _))) {
-            return Ok(false);
+    ) -> bool {
+        if !matches!(self.page_run_cell(st, c, Some(failure)), Some((Cell::Runs, _))) {
+            return false;
         }
         {
             let mut s = st.borrow_mut();
@@ -843,7 +832,7 @@ impl Session {
             s.errors.truncate(errors_before);
         }
         self.page_run_closed_without_error(st);
-        Ok(true)
+        true
     }
 
     /// The save of the typed value failed with `e` at an action in the close `c`. At OK on the pinned card, when OnModifyRecord
@@ -878,7 +867,7 @@ impl Session {
             trigger: trigger.as_deref(),
             raised_in: self.pages.close_save_raised_in,
         };
-        let Some((cell, _)) = self.page_run_cell(st, c, Some(failure))? else {
+        let Some((cell, _)) = self.page_run_cell(st, c, Some(failure)) else {
             return Ok(false);
         };
         let measured = cell == Cell::Runs
@@ -899,26 +888,33 @@ impl Session {
         Ok(true)
     }
 
-    /// `refuse_caught_outside_handler` for the close of a modal page whose handler raised an error; a write of the handler
-    /// beside a caught error is refused too.
-    pub(super) fn refuse_caught_unmeasured(&self, trace: HandlerTrace) -> Result<(), Signal> {
+    /// The close of a modal page answers as with nothing caught, whatever caught an error since its handler started (`trace`).
+    /// A write of the handler beside a caught error is measured only through the assumption.
+    pub(super) fn assume_caught_unmeasured(&self, trace: HandlerTrace) {
         if trace.caught_and_wrote {
-            return unsupported(
-                "a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)",
-            );
+            assume(Assumption::PageHandlerCaughtErrorClose);
         }
-        self.refuse_caught_outside_handler(trace.caught)
+        self.assume_caught_outside_handler(trace.caught);
     }
 
-    /// Refuses a close that is measured only when nobody but its handler caught an error since `before`
-    /// (`Session::handler_catch`).
-    pub(super) fn refuse_caught_outside_handler(&self, before: CaughtCounts) -> Result<(), Signal> {
-        match self.caught_since(before) {
-            CaughtSince::Nothing | CaughtSince::HandlerAssertError | CaughtSince::Handler => Ok(()),
-            CaughtSince::Other => unsupported(
-                "the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured",
-            ),
+    /// A close answers as with nothing caught, whatever caught an error since `before`: pinned for the handler's own measured
+    /// ways (`Session::handler_catch`), assumed for every other (`page-handler-caught-error-close`).
+    pub(super) fn assume_caught_outside_handler(&self, before: CaughtCounts) {
+        if self.caught_since(before) == CaughtSince::Other {
+            assume(Assumption::PageHandlerCaughtErrorClose);
         }
+    }
+
+    /// A close trigger caught an error (since `before`, the start of the close) after the handler raised its own: BC then
+    /// raises the caught error in place of the handler's (local BC 28.5, the card and the document; the corpus probe of
+    /// `page-handler-caught-error-close`). Not built: refused.
+    pub(super) fn refuse_caught_in_close_after_handler_error(&self, before: CaughtCounts) -> Result<(), Signal> {
+        if self.caught_since(before) == CaughtSince::Nothing {
+            return Ok(());
+        }
+        unsupported(
+            "a close trigger that catches an error at the close after the page's handler raised one (the error that comes out is not pinned)",
+        )
     }
 
     /// A handler of page `st` raised `e` and left the page open. A modal page closes as `close_modal_after_handler_error`
@@ -946,11 +942,14 @@ impl Session {
         }
         let a = self.unattended_action(st);
         let c = self.page_run_close(st, a, false, false)?;
-        if self.page_run_cell(st, c, None)?.is_none() {
+        if self.page_run_cell(st, c, None).is_none() {
             return Ok(None);
         }
-        match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open && self.page_run_cell(st, c, None)?.is_some() => Ok(None),
+        let at_close = self.caught_counts();
+        let closed = self.close_with(st, a, false, false);
+        self.refuse_caught_in_close_after_handler_error(at_close)?;
+        match closed {
+            Ok(_) if !st.borrow().open && self.page_run_cell(st, c, None).is_some() => Ok(None),
             Ok(_) | Err(Signal::Error(_)) => unsupported(HANDLER_ERROR_CLOSE),
             Err(other) => Err(other),
         }

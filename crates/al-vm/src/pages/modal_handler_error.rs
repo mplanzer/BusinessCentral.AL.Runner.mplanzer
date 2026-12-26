@@ -8,6 +8,7 @@
 use super::handler_statements::HandlerTrace;
 use super::*;
 use crate::caught_errors::CaughtSince;
+use al_builtins::assumptions::{Assumption, assume};
 
 impl Session {
     /// A modal page whose close was refused by OnQueryClosePage: the corpus pins the page's own trigger answering false,
@@ -143,7 +144,7 @@ impl Session {
     /// caught an error with `asserterror` first closes the page the same way
     /// (corpus:"CEM Caught RunModal Tests"/CardStaticRunModal_HandlerCaughtWithAssertError_HandlerError,
     /// corpus:"CEM Caught RunModal Tests"/ListStaticRunModal_HandlerCaughtWithAssertError_HandlerError); after an error caught in
-    /// any other way or place it is refused, no cell measures it. A close that fails or is refused,
+    /// any other way or place it runs through the assumption `page-handler-caught-error-close`. A close that fails or is refused,
     /// and an error that is not an AL Error, keep main's path (`Ok(())`).
     fn close_plain_modal_after_handler_error(
         &mut self,
@@ -157,13 +158,17 @@ impl Session {
             return Ok(());
         }
         let a = self.unattended_action(st);
-        match self.close_with(st, a, false, false) {
-            Ok(_) if !st.borrow().open => match self.caught_since(trace.caught) {
-                CaughtSince::Nothing | CaughtSince::HandlerAssertError if !trace.caught_and_wrote => Ok(()),
-                _ => unsupported(
-                    "a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)",
-                ),
-            },
+        let at_close = self.caught_counts();
+        let closed = self.close_with(st, a, false, false);
+        self.refuse_caught_in_close_after_handler_error(at_close)?;
+        match closed {
+            Ok(_) if !st.borrow().open => {
+                let caught = self.caught_since(trace.caught);
+                if trace.caught_and_wrote || !matches!(caught, CaughtSince::Nothing | CaughtSince::HandlerAssertError) {
+                    assume(Assumption::PageHandlerCaughtErrorClose);
+                }
+                Ok(())
+            }
             // A close that fails or is refused is not measured: main's path (return as before, no refusal).
             Ok(_) | Err(Signal::Error(_)) => Ok(()),
             Err(other) => Err(other),

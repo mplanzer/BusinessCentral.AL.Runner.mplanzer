@@ -3,7 +3,7 @@
 //! a page handler that caught an error closes the page as one that caught none (`al-vm` pages/page_run_close.rs
 //! `page_run_cell`, pages/document_handler_error.rs `close_document_after_handler_error`).
 
-use al_builtins::assumptions::Assumption;
+use al_builtins::assumptions::Assumption::{self, PageHandlerCaughtErrorClose};
 use al_test_cli::report::Outcome;
 use al_testrun::isolation::TestIsolation;
 
@@ -114,27 +114,19 @@ fn issue_8729_pinned_matrix_after_a_caught_error() {
     }
 }
 
-/// An error caught where or how no cell measures it before the same closes: refused (al-runner issue 10306).
+/// An error caught in a way that is not pinned before the same closes: the pinned answer through the assumption (al-runner
+/// issue 10306).
 #[test]
-fn issue_10306_unmeasured_catches_are_refused() {
-    let elsewhere = "the close of a page run with a handler, after an error caught by a trigger, by another handler";
-    for (codeunit, reason) in [
-        ("CHN Page Run TestField", elsewhere),
-        ("CHN Document TestField", elsewhere),
-        (
-            "CHN Card Modal Try",
-            "after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)",
-        ),
-        (
-            "CHN Document Line Try",
-            "OK of a Document run modally whose ListPart line the table refused to save",
-        ),
+fn issue_10306_other_catches_run_through_the_assumption() {
+    for codeunit in [
+        "CHN Page Run TestField",
+        "CHN Document TestField",
+        "CHN Card Modal Try",
+        "CHN Document Line Try",
     ] {
-        for (name, r, _) in outcomes(codeunit) {
-            assert!(
-                matches!(&r, Outcome::NotRun(why) if why.contains(reason)),
-                "{name}: {r:?}"
-            );
+        for (name, r, marks) in outcomes(codeunit) {
+            assert_eq!(r, Outcome::Pass, "{codeunit} {name}");
+            assert_eq!(marks, [PageHandlerCaughtErrorClose], "{codeunit} {name}");
         }
     }
 }

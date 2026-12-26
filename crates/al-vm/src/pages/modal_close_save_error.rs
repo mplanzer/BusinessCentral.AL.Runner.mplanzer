@@ -69,7 +69,7 @@ impl Session {
                 trigger: origin.as_deref(),
                 raised_in,
             };
-            if self.page_run_save_error_dropped(page_run, st, failure, errors_before)? {
+            if self.page_run_save_error_dropped(page_run, st, failure, errors_before) {
                 return Ok(());
             }
         }

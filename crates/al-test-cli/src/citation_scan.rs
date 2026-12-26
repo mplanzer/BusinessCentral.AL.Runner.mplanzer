@@ -154,7 +154,7 @@ fn corpus_prs(text: &str) -> Vec<u32> {
 }
 
 /// Whether the citation at `at` of `text` stands in a generated block of a markdown file and cites the corpus pull request
-/// of no entry in `prs`: the row of an assumption this branch removes. A pull request leaves the tables of
+/// of no entry in `prs`: the row of an assumption this branch removes or narrows. A pull request leaves the tables of
 /// `docs/probes-needed.md` alone, the merge train rewrites them (al-builtins `check_probes_table_unchanged`), and there
 /// `check_probes_table` fails on a row without its entry.
 fn row_of_a_removed_entry(text: &str, at: usize, c: &citation::Citation, prs: &BTreeSet<u32>) -> bool {

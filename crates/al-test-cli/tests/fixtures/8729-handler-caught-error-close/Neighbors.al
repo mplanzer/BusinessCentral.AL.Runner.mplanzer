@@ -67,8 +67,8 @@ codeunit 97345 "CHN Run Tests"
     end;
 }
 
-// Catches no cell measures, each before a close that is measured after the cells' catches (al-runner issue 10306).
-// One codeunit each: a refused test flags the later ones of its codeunit.
+// Catches that are not pinned, each before a close that is pinned with nothing caught (al-runner issue 10306).
+// One codeunit each, as in the refused shapes next to them.
 codeunit 97346 "CHN Page Run TestField"
 {
     Subtype = Test;
@@ -80,7 +80,7 @@ codeunit 97346 "CHN Page Run TestField"
 
     [Test]
     [HandlerFunctions('Caught')]
-    procedure Refused()
+    procedure ClosesAsWithNothingCaught()
     var
         Row: Record "CEM Row";
     begin
@@ -88,6 +88,8 @@ codeunit 97346 "CHN Page Run TestField"
         Row.Get('R1');
         Row.SetRange("Code", 'R1');
         asserterror Runner.RunCardStatic(Row);
+        if GetLastErrorText() <> 'CEM handler error' then
+            Error('The error that came out: %1', GetLastErrorText());
     end;
 
     [PageHandler]
@@ -107,10 +109,10 @@ codeunit 97348 "CHN Document TestField"
 
     var
         Help: Codeunit "CEM Help";
-        
+
     [Test]
     [HandlerFunctions('Caught')]
-    procedure Refused()
+    procedure ClosesAsWithNothingCaught()
     var
         Row: Record "CEM Row";
         Res: Action;
@@ -118,6 +120,8 @@ codeunit 97348 "CHN Document TestField"
         Help.Setup('none', 'card', 0);
         Row.Get('R1');
         asserterror Res := Page.RunModal(Page::"CEM Doc", Row);
+        if GetLastErrorText() <> 'CEM handler error' then
+            Error('The error that came out: %1', GetLastErrorText());
     end;
 
     [ModalPageHandler]
@@ -137,10 +141,10 @@ codeunit 97349 "CHN Card Modal Try"
 
     var
         Help: Codeunit "CEM Help";
-        
+
     [Test]
     [HandlerFunctions('Caught')]
-    procedure Refused()
+    procedure ClosesAsWithNothingCaught()
     var
         Row: Record "CEM Row";
         Res: Action;
@@ -148,6 +152,8 @@ codeunit 97349 "CHN Card Modal Try"
         Help.Setup('none', 'card', 0);
         Row.Get('R1');
         asserterror Res := Page.RunModal(Page::"CEM Card", Row);
+        if GetLastErrorText() <> 'CEM handler error' then
+            Error('The error that came out: %1', GetLastErrorText());
     end;
 
     [ModalPageHandler]
@@ -171,17 +177,22 @@ codeunit 97350 "CHN Document Line Try"
 
     var
         Help: Codeunit "CEM Help";
-        
+
     [Test]
     [HandlerFunctions('Caught')]
-    procedure Refused()
+    procedure ClosesAsWithNothingCaught()
     var
         Row: Record "CEM Row";
         Res: Action;
     begin
-        Help.Setup('none', 'card', 0);
+        Help.Setup('none', 'doc', 12);
         Row.Get('R1');
-        asserterror Res := Page.RunModal(Page::"CEM Doc", Row);
+        asserterror begin
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Error('The answer: %1', Res);
+        end;
+        if GetLastErrorText() <> 'The answer: None' then
+            Error('The close: %1', GetLastErrorText());
     end;
 
     [ModalPageHandler]

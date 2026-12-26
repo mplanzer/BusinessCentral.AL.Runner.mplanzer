@@ -2152,6 +2152,129 @@ codeunit 50151 "NB DocOkMessage_WriteWithoutA"
     end;
 }
 
+codeunit 50152 "NB CloseTrigger_CardRun"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure CloseTrigger_CardRun()
+    var
+        Row: Record "CEM Row";
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        Row.SetRange("Code", 'R1');
+        asserterror begin
+            Cfg.SetCatchInQuery();
+            Runner.RunCardStatic(Row);
+            Seen := Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | NB caught in a trigger | Q-card OK; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [PageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    begin
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50153 "NB CloseTrigger_CardModal"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure CloseTrigger_CardModal()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'card', 0);
+        Row.Get('R1');
+        asserterror begin
+            Cfg.SetCatchInQuery();
+            Res := Page.RunModal(Page::"CEM Card", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | NB caught in a trigger | Q-card LookupCancel; C-card;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Card")
+    begin
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50154 "NB CloseTrigger_Doc"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure CloseTrigger_Doc()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('none', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Cfg.SetCatchInQuery();
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | Dialog | NB caught in a trigger | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        Error('CEM handler error');
+    end;
+
+    [TryFunction]
+    local procedure TryRaise()
+    begin
+        Error('NB caught');
+    end;
+}
+
 table 50190 "NB Note"
 {
     DataClassification = SystemMetadata;

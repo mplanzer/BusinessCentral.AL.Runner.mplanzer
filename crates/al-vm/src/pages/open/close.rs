@@ -86,7 +86,7 @@ impl Session {
                 // A Confirm no handler took, in a relation lookup (corpus:"CEM Lookup Tests") or a pinned Page.Run page closed in its
                 // handler (`page_run_test_close_confirm`).
                 let confirm = (e.code == "MissingUIHandler" && self.relation_closed_in_handler(st))
-                    || self.page_run_test_close_confirm(page_run, st, &e)?;
+                    || self.page_run_test_close_confirm(page_run, st, &e);
                 if e.code != "Dialog" && e.code != crate::control_add_in::NOT_CREATED && !confirm {
                     return Err(Signal::Error(Box::new(al_builtins::native::unpinned_error())));
                 }

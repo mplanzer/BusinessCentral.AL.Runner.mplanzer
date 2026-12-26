@@ -7,27 +7,11 @@ NB Caught_AssertError::Caught_AssertError	PINNED corpus:"CEM Caught Run Tests"/C
 NB Caught_TryFunction::Caught_TryFunction	PINNED corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtWithTryFunction_HandlerError
 NB Caught_CodeunitRun::Caught_CodeunitRun	PINNED corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByCodeunitRun_HandlerError
 NB Caught_ReadFromText::Caught_ReadFromText	PINNED corpus:"CEM Caught Run Tests"/CardStaticRun_HandlerCaughtByJsonReadFrom_HandlerError
-NB Caught_InOnQueryClosePage::Caught_InOnQueryClosePage	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB Caught_TestField::Caught_TestField	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB Caught_ArrayReadFrom::Caught_ArrayReadFrom	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB Caught_InANestedHandler::Caught_InANestedHandler	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
 NB ModalCaught_AssertError::ModalCaught_AssertError	PINNED corpus:"CEM Caught RunModal Tests"/CardStaticRunModal_HandlerCaughtWithAssertError_HandlerError
-NB ModalCaught_TryFunction::ModalCaught_TryFunction	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
 NB DocCaught_TryFunction::DocCaught_TryFunction	PINNED corpus:"CEM Caught RunModal Tests"/DocumentStaticRunModal_HandlerCaughtWithTryFunction_HandlerError
-NB DocCaught_ArrayReadFrom::DocCaught_ArrayReadFrom	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB DocLineRefusesOk_AfterTryF::DocLineRefusesOk_AfterTryFunction	REFUSED OK of a Document run modally whose ListPart line the table refused to save, inside the handler (not pinned)
 NB DocLineRefusesOk_AfterAsse::DocLineRefusesOk_AfterAssertError	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtLineRefusesOk_NoError
-NB ModalCaught_InConfirmHandl::ModalCaught_InConfirmHandler	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
-NB ModalCaught_InSubscriber::ModalCaught_InSubscriber	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
-NB ModalCaught_AfterAWrite::ModalCaught_AfterAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
-NB ModalCaught_AfterAWriteIns::ModalCaught_AfterAWriteInside	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
-NB ModalCaught_ThenAWrite::ModalCaught_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after an error caught otherwise than with asserterror in the handler, or together with a write (not pinned)
-NB DocCaught_InConfirmHandler::DocCaught_InConfirmHandler	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB DocCaught_InSubscriber::DocCaught_InSubscriber	REFUSED the close of a page run with a handler, after an error caught by a trigger, by another handler or in a way that is not measured
-NB DocCaught_AfterAWrite::DocCaught_AfterAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
-NB DocCaught_AfterAWriteInsid::DocCaught_AfterAWriteInside	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
-NB DocCaught_ThenAWrite::DocCaught_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
-NB DocRefusedValue_ThenAWrite::DocRefusedValue_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
-NB DocOkMessage_ThenAWrite::DocOkMessage_ThenAWrite	REFUSED a page left open by a ModalPageHandler that raised an error, after the handler caught an error and wrote to the database (not pinned)
 NB DocRefusedValue_AfterACatc::DocRefusedValue_AfterACatch	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtTableRefusesOk_NoError
 NB DocOkMessage_AfterACatch::DocOkMessage_AfterACatch	PINNED corpus:"CEM Caught Document Tests"/DocumentStaticRunModal_HandlerCaughtEditOk_QueryCloseError
+NB CloseTrigger_CardRun::CloseTrigger_CardRun	REFUSED a close trigger that catches an error at the close after the page's handler raised one (the error that comes out is not pinned)
+NB CloseTrigger_CardModal::CloseTrigger_CardModal	REFUSED a close trigger that catches an error at the close after the page's handler raised one (the error that comes out is not pinned)
+NB CloseTrigger_Doc::CloseTrigger_Doc	REFUSED a close trigger that catches an error at the close after the page's handler raised one (the error that comes out is not pinned)

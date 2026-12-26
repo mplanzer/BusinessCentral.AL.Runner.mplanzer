@@ -317,12 +317,13 @@ impl Session {
         let a = self.unattended_action(st);
         let at_close = self.caught_counts();
         let closed = self.close_with(st, a, false, false);
-        self.refuse_caught_in_close_after_handler_error(at_close)?;
         match closed {
             Ok(_) if !st.borrow().open => {
+                self.refuse_caught_in_close_after_handler_error(at_close)?;
                 self.assume_caught_unmeasured(trace);
                 Ok(())
             }
+            // The error of the close trigger itself comes out, also when it caught one before (assumed).
             Err(Signal::Error(q)) if q.code == "MissingUIHandler" || q.code == "TestWrapped" => {
                 self.mark_closed(st);
                 self.assume_caught_unmeasured(trace);

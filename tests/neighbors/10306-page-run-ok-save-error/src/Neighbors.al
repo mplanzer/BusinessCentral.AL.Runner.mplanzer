@@ -2275,6 +2275,84 @@ codeunit 50154 "NB CloseTrigger_Doc"
     end;
 }
 
+codeunit 50155 "NB CloseTrigger_DocQueryFails"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure CloseTrigger_DocQueryFails()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('query', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Cfg.SetCatchInQuery();
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | MissingUIHandler | Unhandled UI: Message CEM query close error | Q-doc LookupCancel;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        Error('CEM handler error');
+    end;
+}
+
+codeunit 50156 "NB CloseTrigger_DocCloseFails"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Cfg: Codeunit "CEM Cfg";
+        Help: Codeunit "CEM Help";
+        Runner: Codeunit "CEM Runner";
+
+    [Test]
+    [HandlerFunctions('PageH')]
+    procedure CloseTrigger_DocCloseFails()
+    var
+        Row: Record "CEM Row";
+        Res: Action;
+        Seen: Text;
+    begin
+        Help.Setup('close', 'doc', 0);
+        Row.Get('R1');
+        asserterror begin
+            Cfg.SetCatchInQuery();
+            Res := Page.RunModal(Page::"CEM Doc", Row);
+            Seen := Format(Res) + ' ' + Cfg.Peek() + Help.Names();
+            Error('returned');
+        end;
+        Seen += ' | ' + GetLastErrorCode() + ' | ' + GetLastErrorText() + ' | ' + Cfg.Take() + ' | ' + Help.Names();
+        Cfg.Quiet();
+        if Seen <> ' | TestWrapped | One or more errors occurred while closing the page.\\CEM close page error | Q-doc LookupCancel; C-doc;  | R1=start/ (1 rows) L1=1 L2=2' then
+            Error('OBS %1', Seen);
+    end;
+
+    [ModalPageHandler]
+    procedure PageH(var P: TestPage "CEM Doc")
+    begin
+        Error('CEM handler error');
+    end;
+}
+
 table 50190 "NB Note"
 {
     DataClassification = SystemMetadata;

@@ -47,17 +47,44 @@ fn a_hidden_procedure_is_passed_over_and_only_that_is_assumed() {
     }
 }
 
-const OVERLOADS: &str = "
+const KEPT: &str = "
     table 63162 \"WH Over\" { fields { field(1; K; Integer) { } } keys { key(PK; K) { } }
         procedure Describe(I: Integer): Text begin exit('integer'); end;
         protected procedure Describe(T: Text): Text begin exit('text'); end;
         protected procedure Delete(Why: Text) begin Error('the procedure'); end;
+        protected procedure Validate() begin K := 9; end;
+        protected procedure Noted(): Integer begin exit(1); end;
+        protected procedure Same(): Text begin exit('hidden'); end;
         procedure Pick(D: Decimal): Text begin exit('decimal'); end;
         local procedure Pick(I: Integer): Text begin exit('integer'); end;
         local procedure Count(): Integer begin exit(77); end;
         procedure PickInRec() R: Text begin with Rec do R := Pick(5); end;
         procedure CountInRec() R: Integer begin with Rec do R := Count(); end; }
+    table 63165 \"WH Current\" { fields { field(1; K; Integer) { } field(2; Noted; Integer) { } } keys { key(PK; K) { } } }
+    codeunit 63164 \"WH OnRun\" { TableNo = \"WH Current\";
+        trigger OnRun() var R: Record \"WH Over\"; begin with R do Rec.K := Noted; end; }
+    codeunit 63166 \"WH Outer\" { procedure Other() begin end; }
+    query 63167 \"WH Query\" { elements { dataitem(Item; \"WH Over\") { column(K; K) { } } }
+        procedure Ask() A: Text var R: Record \"WH Over\"; begin with R do A := Same(); end;
+        local procedure Same(): Text begin exit('own'); end; }
     codeunit 63163 T { Subtype = Test;
+        [Test] procedure NamedLikeABuiltInThatNeedsArguments() var R: Record \"WH Over\"; begin
+            with R do Validate();
+            if R.K <> 9 then Error('%1', R.K);
+        end;
+        [Test] procedure FieldOfTheImplicitRecord() var Current: Record \"WH Current\"; begin
+            Current.Noted := 5;
+            Codeunit.Run(Codeunit::\"WH OnRun\", Current);
+            if Current.K <> 1 then Error('%1', Current.K);
+        end;
+        [Test] procedure OuterWithOnACodeunit() var Outer: Codeunit \"WH Outer\"; R: Record \"WH Over\"; A: Text; begin
+            with Outer do with R do A := Same();
+            if A <> 'hidden' then Error(A);
+        end;
+        [Test] procedure CodeOfAQuery() var Q: Query \"WH Query\"; begin
+            if Q.Ask() <> 'hidden' then Error(Q.Ask());
+        end;
+        local procedure Same(): Text begin exit('own'); end;
         [Test] procedure ProtectedOverloadOnAnElement() var Rows: array[2] of Record \"WH Over\"; R: Text; begin
             with Rows[1] do R := Describe(1);
             if R <> 'integer' then Error(R);
@@ -75,12 +102,12 @@ const OVERLOADS: &str = "
         end;
     }";
 
-/// Overloads of which the code cannot access some were measured only where they do not change the choice, so these keep
-/// main's answer, and no step is assumed.
+/// Shapes that were not measured: overloads of which the code cannot access some, a field of the implicit record, an outer
+/// `with` on a codeunit, the code of a query. They keep the call of the hidden procedure, and no step is assumed.
 #[test]
-fn overloads_beside_a_hidden_procedure_keep_their_answer() {
-    let found = al_testkit::outcomes_and_marks_alone_in(OVERLOADS, "T");
-    assert_eq!(found.len(), 4);
+fn shapes_without_a_measurement_keep_their_answer() {
+    let found = al_testkit::outcomes_and_marks_alone_in(KEPT, "T");
+    assert_eq!(found.len(), 8);
     for (name, outcome, marks) in found {
         assert_eq!(outcome, Outcome::Pass, "{name}");
         assert!(!marks.contains(&Assumption::WithHiddenProcedure), "{name}: {marks:?}");

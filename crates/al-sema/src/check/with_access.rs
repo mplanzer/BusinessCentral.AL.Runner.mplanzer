@@ -84,7 +84,7 @@ impl Checker<'_> {
 
     /// Whether BC was measured with a name passed over at this place: the code of a table, table extension, codeunit, page
     /// or report, every `with` around it on a record, and no current record of a page, OnRun or data item that has a
-    /// procedure of the name too. Everything else keeps the answer it had.
+    /// field or procedure of the name too. Everything else keeps the answer it had.
     fn measured_caller(&mut self, sc: &Scope, node: &SyntaxNode) -> bool {
         let kind = self.ws.objects[sc.oi].kind;
         let in_kind = matches!(
@@ -105,12 +105,15 @@ impl Checker<'_> {
             return false;
         };
         let name = name_of(node);
+        if self.members[ti].field(&name).is_some() {
+            return false;
+        }
         // Of the current record's and the object's: refused (`implicit_record_or_own`).
         self.members[ti].procedures_named(&name).is_empty() || self.implicit_record_and_own(sc, &name)
     }
 
-    /// Whether `left`, what the code can access beside the `hidden` procedures, is a built-in method and the call at `node`
-    /// one without arguments, as the hidden procedure is. Other overloads were not measured where the choice changes, and a
+    /// Whether `left`, what the code can access beside the `hidden` procedures, is a built-in method that takes the call at
+    /// `node`, one without arguments, as the hidden procedure does. Other overloads were not measured where the choice changes, and a
     /// region (`X.Name`) would have the hidden procedure back.
     fn only_built_in_beside(&self, node: &SyntaxNode, hidden: &[Cand], left: &[Cand]) -> bool {
         let arguments = node.kind() == SyntaxKind::CallExpr
@@ -122,6 +125,7 @@ impl Checker<'_> {
             && self.with_draft.is_none()
             && hidden.iter().all(|c| c.max == 0)
             && left.iter().all(|c| !matches!(c.target, Res::Proc { .. }))
+            && left.iter().any(|c| c.min == 0 && c.hidden.is_none())
     }
 
     /// Whether candidate `c`, a member of a record of table `ti`, is a procedure that the code cannot call on a record.

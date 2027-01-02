@@ -1345,6 +1345,9 @@ impl Session {
                 return Ok(Value::Boolean(r));
             }
         }
+        if let Some(answer) = self.stays_on_edited_first_row(st, how)? {
+            return Ok(Value::Boolean(answer));
+        }
         // Leaving a row saves it.
         let saves_row = {
             let s = st.borrow();

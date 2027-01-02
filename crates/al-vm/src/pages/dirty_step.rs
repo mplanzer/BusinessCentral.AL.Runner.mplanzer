@@ -29,6 +29,7 @@ impl Session {
     /// CardPart_Existing_NewLine_Action `lpI 30000 nl;eBIL nl;lI ...;R H1;act`).
     pub(super) fn save_before_action(&mut self, st: &St, idx: usize) -> Result<(), Signal> {
         self.refuse_action_on_new_host_with_parts(st)?;
+        self.save_kept_edit_before_action(st)?;
         let host = st.borrow().host.as_ref().and_then(|(h, _)| h.upgrade());
         if let Some(host) = host {
             self.early_store_ends(&host);

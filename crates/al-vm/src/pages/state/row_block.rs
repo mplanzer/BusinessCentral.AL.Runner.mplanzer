@@ -89,6 +89,8 @@ pub struct RowBlock {
     /// The last row held came with a full load after the fill (`note_later_load`), which leaves the end of the view open
     /// also when that row is the last of it.
     end_left_open: bool,
+    /// The key of the first row, while it holds an edit that Previous or First did not save (`first_row_keeps_edit.rs`).
+    pub edit_kept: Option<Vec<al_builtins::value::Value>>,
 }
 
 impl Deref for RowBlock {

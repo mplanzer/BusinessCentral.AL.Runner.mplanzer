@@ -818,12 +818,13 @@ impl Session {
         // Y45SaveBeforeAction.al:371 Card_SetSameName_Action `pM old/old;...;eAM`), Close does not (handlers/
         // corpus:"SVM Tests" SetValue_WithTheSameValue_DoesNotRunOnModify). Other steps keep the Close rule.
         // The first call on a part saves it only when the value was changed and set back (`part_call_stores_pending.rs`).
+        let kept = self.takes_kept_edit(st, &rec)?;
         let saves_stored_values = {
             let mut s = st.borrow_mut();
             let held = std::mem::take(&mut s.set_value_held);
             let changed = std::mem::take(&mut s.set_value_changed);
             let inserted = std::mem::take(&mut s.inserted_row_unsaved);
-            inserted || (held && s.running_action.is_some()) || (changed && s.part_call_saving.is_some())
+            kept || inserted || (held && s.running_action.is_some()) || (changed && s.part_call_saving.is_some())
         };
         if Self::same_values(&rec.borrow().fields, &self.page_xrec_fields(st)) && !saves_stored_values {
             st.borrow_mut().dirty = false;

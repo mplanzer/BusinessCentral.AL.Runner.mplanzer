@@ -43,7 +43,7 @@ pub use caption_set::CaptionSet;
 pub use close::{CloseOutcome, EarlierRecord, OwnSetRecord, RowGoneBy, ShownRow, veto_error};
 pub use control_onvalidate::{ControlOnValidate, CurrPageSave, RecCall};
 pub use editable_left::{EditableLeft, LeftValue};
-pub use failed_link::{FailedLink, FailedLinkScope, LinkReopen};
+pub use failed_link::{FailedLink, FailedLinkScope, LinkReopen, SaveAsked};
 pub use list_view::ListViewSwitch;
 pub use lookup_left::LookupLeft;
 pub use marked_action::{LastSave, MarkedAction};

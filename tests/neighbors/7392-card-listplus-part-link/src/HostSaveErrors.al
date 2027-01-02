@@ -1,5 +1,5 @@
 // What the test typed into the host is saved at a call on a part or at Close, and the save raises an error. The typed note names
-// the error. Error(...) before any write is measured; for every other error main's answer stays on the Document.
+// the error. BC swallows it at the call and at Close, whatever it is. The steps before and after it: HostSaveMatrix.al.
 page 78740 "NFL Save Document"
 {
     PageType = Document;
@@ -11,6 +11,7 @@ page 78740 "NFL Save Document"
         {
             field("Code"; Rec."Code") { }
             field(Note; Rec.Note) { }
+            field(Other; Rec.Other) { }
             part(Lines; "NFL Part") { SubPageLink = "Head Code" = field("Code"); }
             part(Quiet; "NFL Action Part") { SubPageLink = "Head Code" = field("Code"); }
         }
@@ -35,6 +36,7 @@ page 78741 "NFL Save Card"
         {
             field("Code"; Rec."Code") { }
             field(Note; Rec.Note) { }
+            field(Other; Rec.Other) { }
             part(Lines; "NFL Part") { SubPageLink = "Head Code" = field("Code"); }
             part(Quiet; "NFL Action Part") { SubPageLink = "Head Code" = field("Code"); }
         }
@@ -98,6 +100,8 @@ codeunit 78743 "NFL Save Raiser"
                 Head.FieldError(Note);
             'get':
                 Other.Get('NONE');
+            'empty':
+                Error('');
             'write':
                 begin
                     Other."Code" := 'H9';
@@ -120,6 +124,19 @@ codeunit 78744 "NFL Host Save Errors"
         Log: Codeunit "NFL Log";
 
     [Test]
+    procedure DocumentActionOfAnotherPart()
+    var
+        P: TestPage "NFL Save Document";
+    begin
+        Seed();
+        P.OpenEdit();
+        Log.Take();
+        P.Quiet.Mark.Invoke();
+        Assert(Log.Take(), 'ACTION ');
+        P.Close();
+    end;
+
+    [Test]
     procedure DocumentErrorAtCallOnPart()
     begin
         DocumentTypedCallClose('error', 'MODIFY No / stored ');
@@ -128,25 +145,25 @@ codeunit 78744 "NFL Host Save Errors"
     [Test]
     procedure DocumentTestFieldAtCallOnPart()
     begin
-        DocumentCloseRaises('testfield', true);
+        DocumentCloses('testfield', true);
     end;
 
     [Test]
     procedure DocumentFieldErrorAtCallOnPart()
     begin
-        DocumentCloseRaises('fielderror', true);
+        DocumentCloses('fielderror', true);
     end;
 
     [Test]
     procedure DocumentGetErrorAtCallOnPart()
     begin
-        DocumentCloseRaises('get', true);
+        DocumentCloses('get', true);
     end;
 
     [Test]
     procedure DocumentErrorAfterWriteAtCallOnPart()
     begin
-        DocumentCloseRaises('write', true);
+        DocumentCloses('write', true);
     end;
 
     [Test]
@@ -171,13 +188,13 @@ codeunit 78744 "NFL Host Save Errors"
     [Test]
     procedure DocumentTestFieldAtClose()
     begin
-        DocumentCloseRaises('testfield', false);
+        DocumentCloses('testfield', false);
     end;
 
     [Test]
     procedure DocumentErrorAfterWriteAtClose()
     begin
-        DocumentCloseRaises('write', false);
+        DocumentCloses('write', false);
     end;
 
     [Test]
@@ -202,7 +219,9 @@ codeunit 78744 "NFL Host Save Errors"
         Seed();
         P.OpenEdit();
         P.Note.SetValue('testfield');
+        Log.Take();
         P.Close();
+        Assert(Log.Take() + Stored(), 'MODIFY ');
     end;
 
     [Test]
@@ -213,7 +232,11 @@ codeunit 78744 "NFL Host Save Errors"
         Seed();
         P.OpenEdit();
         P.Note.SetValue('testfield');
-        P.Lines.Last();
+        Log.Take();
+        Assert(Format(P.Lines.Last()), 'No');
+        Assert(Log.Take(), 'MODIFY ');
+        P.Close();
+        Assert(Log.Take() + Stored(), 'MODIFY ');
     end;
 
     [Test]
@@ -256,19 +279,6 @@ codeunit 78744 "NFL Host Save Errors"
     end;
 
     [Test]
-    procedure DocumentActionOfAnotherPart()
-    var
-        P: TestPage "NFL Save Document";
-    begin
-        Seed();
-        P.OpenEdit();
-        Log.Take();
-        P.Quiet.Mark.Invoke();
-        Assert(Log.Take(), 'ACTION ');
-        P.Close();
-    end;
-
-    [Test]
     procedure CardActionOfAnotherPart()
     var
         P: TestPage "NFL Save Card";
@@ -293,13 +303,13 @@ codeunit 78744 "NFL Host Save Errors"
     [Test]
     procedure DocumentFieldErrorRunsOnce()
     begin
-        DocumentCloseError('fielderror', 'Note must not be fielderror');
+        DocumentSavedOnce('fielderror');
     end;
 
     [Test]
     procedure DocumentErrorAfterWriteRunsOnce()
     begin
-        DocumentCloseError('write', 'The save is refused after a write.');
+        DocumentSavedOnce('write');
     end;
 
     [Test]
@@ -345,7 +355,7 @@ codeunit 78744 "NFL Host Save Errors"
         Assert(Log.Take(), Expected);
     end;
 
-    local procedure DocumentCloseError(Note: Text; Expected: Text)
+    local procedure DocumentSavedOnce(Note: Text)
     var
         P: TestPage "NFL Save Document";
     begin
@@ -354,9 +364,7 @@ codeunit 78744 "NFL Host Save Errors"
         P.Note.SetValue(Note);
         Log.Take();
         P.Lines.Last();
-        asserterror P.Close();
-        if StrPos(GetLastErrorText(), Expected) <> 1 then
-            Error('Got <%1>.', GetLastErrorText());
+        P.Close();
         Assert(Log.Take(), 'MODIFY ');
     end;
 
@@ -375,7 +383,7 @@ codeunit 78744 "NFL Host Save Errors"
         Assert(Answer + ' ' + Log.Take() + '/ stored ' + Stored(), Expected);
     end;
 
-    local procedure DocumentCloseRaises(Note: Text; CallPart: Boolean)
+    local procedure DocumentCloses(Note: Text; CallPart: Boolean)
     var
         P: TestPage "NFL Save Document";
     begin
@@ -384,7 +392,7 @@ codeunit 78744 "NFL Host Save Errors"
         P.Note.SetValue(Note);
         if CallPart then
             Assert(Format(P.Lines.Last()), 'No');
-        asserterror P.Close();
+        P.Close();
         Assert(Stored(), '');
     end;
 

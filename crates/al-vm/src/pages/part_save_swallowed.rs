@@ -158,6 +158,10 @@ impl Session {
         };
         let on_part = !Rc::ptr_eq(&host, st);
         let kind = self.target_kind(st, target);
+        // Beside a failed link value Last() answers true and OK leaves the page open (`host_answers_beside_failed_link`).
+        if !on_part && let Some(answer) = self.host_answers_beside_failed_link(st, m, target)? {
+            return Ok(Some(answer));
+        }
         let answer = match (on_part, target, m) {
             (false, None, Next | Previous | Last) => super::Value::Boolean(false),
             (false, None, First) => super::Value::Boolean(true),

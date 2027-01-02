@@ -17,6 +17,7 @@
 
 use super::modify_record_xrec::PageSave;
 use super::pinned_shape::TestCall;
+use super::state::SaveAsked;
 use super::*;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::page_op::{PageMethod, PageOp};
@@ -138,7 +139,15 @@ impl Session {
         };
         let save = left.then(|| PageSave::LeftEdit(Rc::as_ptr(&self.page_rec(st)) as usize));
         let outer = std::mem::replace(&mut self.pages.page_save, save);
-        let r = self.save_row(st);
+        let by_test = route == Route::TestClose && self.ui_state.page_handler_depth == 0 && {
+            let s = st.borrow();
+            s.opened_by_test && !s.modal && s.host.is_none()
+        };
+        let r = if by_test {
+            self.save_row_asked_by(st, SaveAsked::Close)
+        } else {
+            self.save_row(st)
+        };
         self.pages.page_save = outer;
         st.borrow_mut().close.saving = false;
         if let Err(Signal::Error(e)) = &r {

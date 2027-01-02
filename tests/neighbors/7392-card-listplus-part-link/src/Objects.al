@@ -4,6 +4,7 @@ table 78700 "NFL Head"
     {
         field(1; "Code"; Code[10]) { }
         field(2; Note; Text[30]) { }
+        field(3; Other; Text[30]) { }
     }
     keys { key(PK; "Code") { Clustered = true; } }
 }

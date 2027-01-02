@@ -7,6 +7,7 @@
 //! `control_call_beside_failed_link` (test calls), `read_part_after_failed_link` (every later read of a part). What the test typed
 //! into the host is stored at the first call on a part as on every other page (`part_call_stores_pending.rs`):
 //! `save_typed_host_beside_failed_link` says which calls reach that rule here.
+//! No error of that save reaches the test, at the call or as the page closes: `failed_save_beside_failed_link` says which edit stays.
 //!
 //! Only parts of the content area. A host with a part in the FactBoxes area keeps main's answer: BC does not validate the link value of
 //! such a part at the open, which is not modelled.
@@ -15,7 +16,7 @@
 //! keeps main's answer there. On every other host main refused the open, and such a shape is still refused.
 
 use super::*;
-use crate::pages::state::{FailedLink, FailedLinkScope, LinkReopen};
+use crate::pages::state::{FailedLink, FailedLinkScope, LinkReopen, SaveAsked, SavedAtPartCall};
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::filter::FilterExpr;
 use al_builtins::native::{AlError, text_of};
@@ -128,7 +129,9 @@ impl Session {
             open_pinned,
             typing: None,
             typed: false,
-            kept_error: None,
+            save_pending: false,
+            focus_moved: false,
+            save_asked: None,
             read_again: false,
         });
         link.parts.push(control);
@@ -466,7 +469,9 @@ impl Session {
     /// test call `name` on the part (`target`: on a control of it; `writes`: `.Value :=`). The first call on a part stores it, also
     /// after an earlier first call on another part that had nothing to store
     /// (`Document_TypedHost_LinkedAfter_LinesLast_Type_QuietLast` of "PGF Typed Host Tests"); Activate and SetValue on a field
-    /// always do, no later call does. The save is main's own (`store_pending_at_first_part_call`, `save_at_part_call`).
+    /// always do, no later call does. The save is main's own (`store_pending_at_first_part_call`, `save_at_part_call`), and so is the
+    /// hold of a later edit in the same control (`held_until_close`); Activate and SetValue take the focus to the part and end it
+    /// (`link.focus_moved`).
     fn save_typed_host_beside_failed_link(
         &mut self,
         st: &St,
@@ -477,14 +482,24 @@ impl Session {
         let Some((host, _)) = part_host(st) else {
             return Ok(());
         };
-        // After a swallowed error nothing is stored any more (`part_save_swallowed.rs`).
-        if !host.borrow().dirty
-            || host.borrow().part_save_swallowed.is_some()
-            || scope_of_host(st) != Some(FailedLinkScope::Measured)
-        {
+        if scope_of_host(st) != Some(FailedLinkScope::Measured) {
             return Ok(());
         }
         let pinned = open_pinned(&host);
+        let writes = name == PageMethod::SetValue || (writes && name == PageMethod::Value);
+        let moves_focus = writes || (target.is_some() && name == PageMethod::Activate);
+        let by_main = pinned && writes && shows_row(st);
+        let reached = st.borrow().part_accessed;
+        if (moves_focus || !reached) && !by_main {
+            self.save_siblings_as_focus_leaves(&host, st)?;
+        }
+        if let (true, Some(link)) = (moves_focus, host.borrow_mut().failed_link.as_mut()) {
+            link.focus_moved = true;
+        }
+        // After a given up edit nothing of the host is stored any more (`part_save_swallowed.rs`).
+        if !host.borrow().dirty || host.borrow().part_save_swallowed.is_some() {
+            return Ok(());
+        }
         if !call_measured_after_typing(name, target.is_some()) || !self.typed_host_save_measured(&host)? {
             if pinned {
                 // Main's rules (`first_part_access`).
@@ -494,25 +509,20 @@ impl Session {
                 "TestPart.{name} after the test typed into a host with a failed link value (whether this call stores its row is not pinned)"
             ));
         }
-        let writes = name == PageMethod::SetValue || (writes && name == PageMethod::Value);
-        if pinned && writes && shows_row(st) {
-            // The write path of the part stores the host.
+        if by_main {
+            // The write path of the part stores the host (`save_host_at_part_write`).
             return Ok(());
         }
         let field_read = target.is_some() && Self::field_read(name) && !writes;
-        let reached = st.borrow().part_accessed;
-        // The calls whose first one stores the host on main too: not on the failed part, which main answers without a save.
-        let as_main = pinned && !reached && !writes && beside_failed_link(st) == Some(false);
-        let kept = (host.borrow().failed_link.as_ref()).is_some_and(|l| l.kept_error.is_some());
-        // Nothing to store: the field holds the value it had, or the save ran already and its error waits for a save of main.
-        if self.holds_stored_values(&host) || (kept && !as_main) {
+        let held = host.borrow().saved_by_part_call.is_some();
+        // Nothing to store: the field holds the value it had, or only Close stores the edit.
+        if self.holds_stored_values(&host) || (held && (reached || moves_focus)) {
             return Ok(());
         }
         // Where main opens the host, only a save whose effect is seen before Close is a new answer: it is marked below.
         if !pinned {
             assume(Assumption::PartLinkErrorSwallowed);
         }
-        let held = host.borrow().saved_by_part_call.is_some();
         let stored = self.write_mark();
         let calls = self.calls_made;
         let opened = !self.in_write_transaction().is_ok_and(|open| open);
@@ -520,25 +530,19 @@ impl Session {
             if !self.store_pending_at_first_part_call(&host, st, name, target, field_read)? {
                 return Ok(());
             }
-        } else if writes || (target.is_some() && name == PageMethod::Activate) {
+        } else if moves_focus {
             self.save_at_part_call(&host, &host)?;
         } else {
             return Ok(());
         }
         // `first_part_access` has nothing left to store.
         st.borrow_mut().part_accessed = true;
-        let vetoed = {
-            let mut h = host.borrow_mut();
-            // An edit held for Close is not asked for again (`held_until_close`).
-            let left = h.dirty && !held && h.part_save_swallowed.is_none() && h.saved_by_part_call.is_some();
-            h.dirty &= !left;
-            left
-        };
-        if vetoed {
-            // OnModifyRecord answered false: nothing is stored, and Close does not ask again (`TypedHost_Coded_Veto_*`).
-            assume(Assumption::PartLinkErrorSwallowed);
+        if held {
+            return Ok(());
         }
-        if as_main {
+        self.end_save_beside_failed_link(&host, moves_focus);
+        // The calls whose first one stores the host on main too: not on the failed part, which main answers without a save.
+        if pinned && !reached && !writes && beside_failed_link(st) == Some(false) {
             return Ok(());
         }
         if self.calls_made != calls {
@@ -547,86 +551,206 @@ impl Session {
             // Main stores the same row at Close: only what looks at it before can tell (`early_stored_host.rs`).
             self.note_early_stored(&host, Assumption::PartLinkErrorSwallowed, opened)?;
         }
-        self.keep_measured_swallow(&host, writes && shows_row(st), stored)
+        Ok(())
     }
 
-    /// After a save of `host` at a part call only this module makes, begun at the write mark `stored`: the cells swallow an
-    /// `Error(...)` before any write (`TypedHost_Coded_Fail_*`). Any other error is kept where the merged tests pin the open: the
-    /// save main makes later raises it there and runs nothing (`take_kept_save_error`). Elsewhere the call is refused; so is an error at a write to a row of a part (`writes_row`), whose
-    /// value BC drops too.
-    fn keep_measured_swallow(&mut self, host: &St, writes_row: bool, stored: (i64, u64)) -> Result<(), Signal> {
-        let failed = {
-            let h = host.borrow();
-            // `Error('')` leaves the edit pending; so does an edit held for Close, which is no failure (`held_until_close`).
-            h.part_save_swallowed.is_some() || (h.dirty && h.saved_by_part_call.is_none())
-        };
-        if !failed {
-            return Ok(());
-        }
-        assume(Assumption::PartLinkErrorSwallowed);
-        let plain = raised_by_error_statement(&self.last_error) && !self.last_error.message.is_empty();
-        if plain && !writes_row && self.write_mark() == stored {
-            return Ok(());
-        }
-        if open_pinned(host) {
-            let mut h = host.borrow_mut();
-            h.part_save_swallowed = None;
-            h.dirty = true;
-            if let Some(link) = h.failed_link.as_mut() {
-                link.kept_error = Some(Box::new((*self.last_error).clone()));
+    /// The focus goes from a part with a typed row to a field of part `st`: BC stores the row, also after a failed save of the host
+    /// (`*_Error_QuietTyped_LinesSetValue` of "PGF Host Save Error Tests").
+    fn save_siblings_as_focus_leaves(&mut self, host: &St, st: &St) -> Result<(), Signal> {
+        for sibling in Self::pending_siblings(host, st) {
+            if !self.holds_stored_values(&sibling) {
+                assume(Assumption::PartLinkErrorSwallowed);
+                self.save_row(&sibling)?;
             }
-            return Ok(());
         }
-        unsupported(
-            "an error other than Error(...), or after a write, or at a write to a row of a part, in the save of a host with a failed link value at a call on a part (not pinned)",
-        )
+        Ok(())
     }
 
-    /// The error that the save of the row of `st` raised at an earlier call on a failed part, where main had not saved yet
-    /// (`keep_measured_swallow`).
-    pub(in crate::pages) fn take_kept_save_error(st: &St) -> Option<Box<AlError>> {
-        let mut s = st.borrow_mut();
-        if !s.dirty {
-            return None;
+    /// The state after BC asked to store the typed row of `host` at a call on a part; `moves_focus`: the call took the focus to the part,
+    /// so that the next edit of the host is stored by any later call.
+    fn end_save_beside_failed_link(&mut self, host: &St, moves_focus: bool) {
+        let mut h = host.borrow_mut();
+        let pending = h.failed_link.as_ref().is_some_and(|l| l.save_pending);
+        let focus = h.focus;
+        if moves_focus || pending {
+            h.saved_by_part_call = focus.map(|control| SavedAtPartCall {
+                control,
+                inserted: false,
+            });
         }
-        s.failed_link.as_mut()?.kept_error.take()
+        if let Some(link) = h.failed_link.as_mut() {
+            link.focus_moved |= moves_focus;
+        }
     }
 
-    /// What the save of `st` answers, which ended with `saved` and began at the write mark `stored`: on a host with a failed link value
-    /// whose parts all have a measured form, BC swallows an `Error(...)` of the save that Close asks for, stores nothing and does not
-    /// ask again (the cells `Card_` and `Document_TypedHost_Coded_Fail_NoCall` and `_Pageerror_NoCall` of
-    /// "PGF Typed Host Tests": no call on a part before Close). Every
-    /// other error is raised as on main where the merged tests pin the open, else refused.
+    /// The save of `host` that a write to a row of a part asks for (`save_host_before_part_edit`). `true`: it went as on a host without
+    /// a failed link value.
+    pub(in crate::pages) fn save_host_at_part_write(&mut self, host: &St) -> Result<bool, Signal> {
+        let measured = (host.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured)
+            && self.typed_host_save_measured(host)?;
+        if !measured {
+            return self.save_row(host).map(|()| true);
+        }
+        let saved = self.save_row_asked_by(host, SaveAsked::PartWrite);
+        saved?;
+        let stored = !host.borrow().dirty && host.borrow().part_save_swallowed.is_none();
+        self.end_save_beside_failed_link(host, true);
+        Ok(stored)
+    }
+
+    /// `save_row` of `st`, which `asked` wants.
+    pub(in crate::pages) fn save_row_asked_by(&mut self, st: &St, asked: SaveAsked) -> Result<(), Signal> {
+        let note = |asked| {
+            if let Some(link) = st.borrow_mut().failed_link.as_mut() {
+                link.save_asked = asked;
+            }
+        };
+        note(Some(asked));
+        let saved = self.save_row(st);
+        note(None);
+        saved
+    }
+
+    /// What the save of `st` answers, which ended with `saved`; `before`: the fields of its record before the save. On a host with a
+    /// failed link value whose parts all have a measured form, no error of a save that a call on a part or Close asks for reaches the
+    /// test; what the triggers wrote before it stays. After a TestField error or `Error('')` the edit stays and is stored at Close or
+    /// with a later edit; after any other error it is given up, and nothing of the host is stored any more. A Close whose save fails
+    /// stores no typed row of a part either (codeunit "PGF Host Save Error Tests"). Any other save raises as on main where the merged tests pin the open, else is refused.
     pub(in crate::pages) fn failed_save_beside_failed_link(
         &mut self,
         st: &St,
         saved: Result<(), Signal>,
-        stored: (i64, u64),
+        before: Option<Vec<Value>>,
     ) -> Result<(), Signal> {
-        let measured = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured);
-        let Err(Signal::Error(e)) = saved else {
+        let Some(before) = before else {
             return saved;
         };
-        // The save at a part call has its own rule for the error (`save_at_part_call`).
-        if !measured || st.borrow().part_call_saving.is_some() {
-            return Err(Signal::Error(e));
+        if saved.is_ok() {
+            if st.borrow().dirty && self.typed_host_save_measured(st)? {
+                // OnModifyRecord answered false: nothing is stored and BC does not ask again (`TypedHost_Coded_Veto_*`).
+                assume(Assumption::PartLinkErrorSwallowed);
+                st.borrow_mut().dirty = false;
+            }
+            if let Some(link) = st.borrow_mut().failed_link.as_mut() {
+                link.save_pending = false;
+            }
         }
-        if st.borrow().close.saving
-            && raised_by_error_statement(&e)
-            && self.write_mark() == stored
-            && self.typed_host_save_measured(st)?
-        {
+        let Err(Signal::Error(e)) = &saved else {
+            return saved;
+        };
+        let (closing, asked) = {
+            let s = st.borrow();
+            let by = s.failed_link.as_ref().and_then(|l| l.save_asked);
+            let closing = by == Some(SaveAsked::Close);
+            (closing, by.is_some() || s.part_call_saving.is_some())
+        };
+        if asked && self.typed_host_save_measured(st)? {
             assume(Assumption::PartLinkErrorSwallowed);
-            st.borrow_mut().dirty = false;
-            self.replace_last_error(al_builtins::native::unpinned_error());
+            let stays = e.code == "TestField" || e.message.is_empty();
+            self.swallow_part_call_save(st, st, (**e).clone(), &before);
+            let parts: Vec<St> = st.borrow().parts.iter().map(|(_, part)| part.clone()).collect();
+            let mut s = st.borrow_mut();
+            s.dirty = stays && !closing;
+            if stays || closing {
+                s.part_save_swallowed = None;
+            }
+            if let Some(link) = s.failed_link.as_mut() {
+                link.save_pending = stays && !closing;
+            }
+            if closing {
+                for part in parts {
+                    part.borrow_mut().dirty = false;
+                }
+                drop(s);
+                self.replace_last_error(al_builtins::native::unpinned_error());
+            }
             return Ok(());
         }
-        if open_pinned(st) {
-            return Err(Signal::Error(e));
+        if Self::failed_save_pending(st) {
+            return unsupported(
+                "a call on a host with a failed link value that stores its row again after a swallowed error (BC swallows the error again, not implemented)",
+            );
+        }
+        if open_pinned(st) || asked && st.borrow().part_call_saving.is_some() {
+            return saved;
         }
         unsupported(
-            "an error other than Error(...), or after a write, in the save of a host with a failed link value, or in a save no call on a part and no Close asked for (not pinned)",
+            "an error in the save of a host with a failed link value that no call on a part and no Close asked for, or on a host of another form (not pinned)",
         )
+    }
+
+    /// The fields of the record of `st` before a save whose error `failed_save_beside_failed_link` answers; `None`: another page.
+    pub(in crate::pages) fn fields_before_save_beside_failed_link(&self, st: &St) -> Option<Vec<Value>> {
+        let measured = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured);
+        measured.then(|| self.page_rec(st).borrow().fields.to_vec())
+    }
+
+    /// A SetValue ended on host `st` and changed nothing: after OnModifyRecord answered false for the value there is no new edit
+    /// (`*_Veto_SameValue_QuietLast` of "PGF Host Save Error Tests").
+    pub(in crate::pages) fn same_value_after_veto(&self, st: &St) {
+        let measured = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured);
+        if measured && !self.holds_stored_values(st) {
+            st.borrow_mut().dirty = false;
+        }
+    }
+
+    /// Whether a save of the row of `st` failed beside a failed link value and left the edit for Close.
+    pub(in crate::pages) fn failed_save_pending(st: &St) -> bool {
+        let s = st.borrow();
+        s.dirty && s.failed_link.as_ref().is_some_and(|l| l.save_pending)
+    }
+
+    /// Whether the typed row of part `st` is stored as the focus leaves it although the save of its host failed: beside a failed link
+    /// value (`save_siblings_as_focus_leaves`); Close stores no such row (`drop_part_rows_at_close`).
+    pub(in crate::pages) fn part_row_stored_after_failed_save(st: &St) -> bool {
+        let given_up = |h: &St| {
+            matches!(
+                h.borrow().part_save_swallowed,
+                Some(SwallowedSave::Error { part: None, .. })
+            )
+        };
+        scope_of_host(st) == Some(FailedLinkScope::Measured) && part_host(st).is_some_and(|(h, _)| given_up(&h))
+    }
+
+    /// What call `m` on host `st` answers after its edit was given up beside a failed link value, where the other hosts of
+    /// `answer_after_swallowed_part_save` answer something else: Last() stays and answers true, and OK stores the typed row of a part
+    /// and leaves the page open (`*_Error_HostLast` and `*_Error_QuietTyped_OK` of "PGF Host Save Error Tests").
+    pub(in crate::pages) fn host_answers_beside_failed_link(
+        &mut self,
+        st: &St,
+        m: PageMethod,
+        target: Option<&ControlTarget>,
+    ) -> Result<Option<Value>, Signal> {
+        if !(st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured) {
+            return Ok(None);
+        }
+        let answer = match (m, target) {
+            (PageMethod::Last, None) => Value::Boolean(true),
+            (PageMethod::Invoke, Some(ControlTarget::BuiltIn(name))) if name == "OK" => {
+                let parts: Vec<St> = st.borrow().parts.iter().map(|(_, part)| part.clone()).collect();
+                for part in &parts {
+                    self.save_row(part)?;
+                }
+                Value::Null
+            }
+            _ => return Ok(None),
+        };
+        assume(Assumption::PartLinkErrorSwallowed);
+        Ok(Some(answer))
+    }
+
+    /// Close of `st` after its edit was given up stores no typed row of a part (`*_Error_QuietSetValue` of "PGF Host Save Error Tests").
+    pub(in crate::pages) fn drop_part_rows_at_close(st: &St) {
+        let s = st.borrow();
+        if s.part_save_swallowed.is_some()
+            && s.failed_link
+                .as_ref()
+                .is_some_and(|l| l.scope == FailedLinkScope::Measured)
+        {
+            for (_, part) in &s.parts {
+                part.borrow_mut().dirty = false;
+            }
+        }
     }
 
     /// Whether the save of the row of `host` has the form of the `TypedHost_*` cells: a stored row, on a page that allows it, without a
@@ -708,7 +832,7 @@ impl Session {
         }
         let rec = self.page_rec(st);
         // A typed change stays on the row, not stored, as Next answers No.
-        if (name == PageMethod::Next || !st.borrow().dirty) && self.on_last_row_of_view(&rec)? {
+        if self.on_last_row_of_view(&rec)? {
             // On the last row both stay and read nothing: Last answers Yes, Next answers No, for there is no new-row line.
             assume(Assumption::PartLinkErrorSwallowed);
             return Ok(Some(Value::Boolean(name == PageMethod::Last)));
@@ -872,10 +996,13 @@ impl Session {
             ir::Binding::Field(pos) => Some((pos, self.page_rec(st).borrow().fields.to_vec())),
             _ => None,
         };
-        if let Some(link) = st.borrow_mut().failed_link.as_mut() {
+        let mut s = st.borrow_mut();
+        if let Some(link) = s.failed_link.as_mut() {
             link.typing = typing;
             link.typed = true;
-            link.kept_error = None;
+            if std::mem::take(&mut link.focus_moved) {
+                s.saved_by_part_call = None;
+            }
         }
     }
 

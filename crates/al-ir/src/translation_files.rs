@@ -79,6 +79,10 @@ pub struct TranslationFile {
     /// file. BC passes over them: no attribute, `""`, `true` (assumption `xliff-file-order`).
     #[serde(default)]
     pub without_translate: Vec<String>,
+    /// `(id, target)` of the units with `translate="no"` that have a text, sorted by id. BC takes them from a file written for
+    /// another app ([`Self::written_for`]), never from the app's own.
+    #[serde(default)]
+    pub untranslated: Vec<(String, String)>,
     /// The `original` of its `<file>`: the name of the app it was written for. Empty without one, and in a file read only up
     /// to its language.
     #[serde(default)]
@@ -124,6 +128,21 @@ impl TranslationFile {
     /// Whether the unit that gives the text of `id` has `translate="yes"`, as every unit of a generated file.
     pub fn has_translate(&self, id: &str) -> bool {
         self.without_translate.binary_search_by(|k| k.as_str().cmp(id)).is_err()
+    }
+
+    /// Whether the file says that it was written for app `app`: its `original` is that name, in any case. BC reads another file
+    /// (another name, an empty one, none) by another rule (assumption `xliff-file-order`).
+    pub fn written_for(&self, app: &str) -> bool {
+        self.original.to_lowercase() == app.to_lowercase()
+    }
+
+    /// The target of unit `id` in a file of app `app`, whether or not the unit counts: one with `translate="no"` only from a
+    /// file written for another app.
+    pub fn any_target(&self, app: &str, id: &str) -> Option<&str> {
+        self.target(id).or_else(|| {
+            let i = self.untranslated.binary_search_by(|(k, _)| k.as_str().cmp(id)).ok()?;
+            (!self.written_for(app)).then(|| self.untranslated[i].1.as_str())
+        })
     }
 
     /// The position of unit `id` in `units`.

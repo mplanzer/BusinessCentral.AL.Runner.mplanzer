@@ -4,8 +4,8 @@
 //! (`record_id_caption_text`).
 
 use super::*;
-use crate::translation_order::{AppText, TextKind, counts, step_cultures};
-use crate::translations::{literal_caption_only, translates_into, unit_text};
+use crate::translation_order::{AppText, Step, TextKind, steps, text_of};
+use crate::translations::{literal_caption_only, translates_into};
 use al_builtins::assumptions::{Assumption, add_hit_bits, assume, with_marks_apart};
 
 /// The answer of `read`, whose marks stay only where it is another text than `plain`, the caller's answer without a
@@ -56,17 +56,16 @@ impl Session {
     }
 
     /// The target of the unit for `t` in the en-US file of its app; `None` without exactly one readable file of that culture, or
-    /// without a unit that counts (`translation_order::counts`; the source text then holds). A unit that repeats the source
+    /// without a unit that counts (`translation_order::Step::counts`; the source text then holds). A unit that repeats the source
     /// gives that text whatever its state says, so it carries no `xliff-unit-state`. An irregular body is an assumption
     /// (`xliff-irregular-body`) only of another text.
     pub(crate) fn enu_unit(&self, t: &AppText<'_>) -> Option<String> {
         let (xliff, source) = (t.xliff, t.declared);
         let a = self.engine.program.apps.get(t.app).filter(|a| a.translations)?;
-        // The file of neutral English is asked before the en-US file, for a caption.
-        let file = step_cultures("en-US", t.kind).find_map(|culture| self.english_file(a, &culture, t))?;
-        let text = match file.unit(xliff) {
-            Some((text, _)) if Some(text) == source => return Some(text.to_string()),
-            unit => unit_text(unit).ok().flatten()?,
+        let file = steps("en-US", t.kind).find_map(|step| self.english_file(a, &step, t))?;
+        let text = match file.target(xliff) {
+            Some(text) if Some(text) == source => return Some(text.to_string()),
+            _ => text_of(a, file, t).ok().flatten()?,
         };
         if file.irregular {
             assume(Assumption::XliffIrregularBody);
@@ -74,27 +73,28 @@ impl Session {
         Some(text)
     }
 
-    /// The one file of app `a` for `culture` that BC reads, where its unit for `t` counts.
+    /// The one file of app `a` that `step` asks, where its unit for `t` counts.
     fn english_file<'a>(
         &self,
         a: &'a al_ir::AppInfo,
-        culture: &str,
+        step: &Step,
         t: &AppText<'_>,
     ) -> Option<&'a al_ir::TranslationFile> {
         let heads = a.translation_heads().iter().enumerate();
-        let mut of_culture = heads
-            .filter(|(_, f)| f.target_language.eq_ignore_ascii_case(culture))
+        let mut asked = heads
+            .filter(|(_, f)| step.is_for(&f.target_language))
             .map(|(i, _)| a.translation_file(i))
+            .filter(|file| step.asks(a, file))
             .filter(|file| {
                 if file.lost(t.xliff).is_some_and(|text| Some(text) != t.declared) {
                     assume(Assumption::XliffIrregularBody);
                 }
                 file.dropped.is_none()
             });
-        let (Some(file), None) = (of_culture.next(), of_culture.next()) else {
+        let (Some(file), None) = (asked.next(), asked.next()) else {
             return None;
         };
-        (file.error.is_none() && counts(file, t.xliff, t.declared) == Ok(Some(true))).then_some(file)
+        (file.error.is_none() && step.counts(a, file, t) == Ok(true)).then_some(file)
     }
 }
 

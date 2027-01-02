@@ -18,7 +18,7 @@
 
 use super::*;
 use crate::caption_in_force::{object_caption_unit, ships_english};
-use crate::translation_order::{AppText, TextKind, step_cultures};
+use crate::translation_order::{AppText, TextKind, steps, text_of};
 use al_builtins::assumptions::{HitBits, add_hit_bits, with_marks_apart};
 use al_builtins::format::TRANSLATED_CAPTIONS_PROBE_LANGUAGE;
 
@@ -91,14 +91,14 @@ fn may_have_unit(a: &al_ir::AppInfo, language: i32, xliff: &str, unread: UnreadB
                 return of_the_language || english || f.target_language.is_empty();
             }
             if !of_the_language {
-                return english && gives_another_text(a.translation_file(i), xliff, false);
+                return english && gives_another_text(a, a.translation_file(i), xliff);
             }
             let file = match unread {
                 UnreadBody::MayHaveIt => consulted_file(a, i, xliff),
                 UnreadBody::HasNone => a.translation_file(i),
             };
             (file.error.is_some() && matches!(unread, UnreadBody::MayHaveIt))
-                || file.unit(xliff).is_some()
+                || file.any_target(&a.name, xliff).is_some()
                 || file.lost(xliff).is_some()
         });
     }
@@ -112,9 +112,9 @@ fn may_have_unit(a: &al_ir::AppInfo, language: i32, xliff: &str, unread: UnreadB
                         && match unread {
                             UnreadBody::MayHaveIt => {
                                 let file = consulted_file(a, i, xliff);
-                                file.error.is_some() || file.unit(xliff).is_some()
+                                file.error.is_some() || file.any_target(&a.name, xliff).is_some()
                             }
-                            UnreadBody::HasNone => a.translation_file(i).unit(xliff).is_some(),
+                            UnreadBody::HasNone => a.translation_file(i).any_target(&a.name, xliff).is_some(),
                         }
                 }
             }
@@ -137,12 +137,11 @@ pub(crate) fn dropped_of_language(a: &al_ir::AppInfo, i: usize, culture: &str) -
     family(&a.translation_heads()[i].target_language) == family(culture) && a.translation_file(i).dropped.is_some()
 }
 
-/// Whether the regular en-US file `f` may give unit `xliff` another text than the source. When no file of the language has the
-/// unit (`passed_over` is false), a target that repeats the unit's source, and a unit without `translate`, which BC passes over,
-/// leave the source.
-fn gives_another_text(f: &al_ir::TranslationFile, xliff: &str, passed_over: bool) -> bool {
-    f.target(xliff)
-        .is_some_and(|text| passed_over || f.has_translate(xliff) && !f.has_source(xliff, text))
+/// Whether the regular en-US file `f` of app `a` may give unit `xliff` another text than the source, when no file of the language
+/// has the unit: not a target that repeats the unit's source, nor a unit that does not count.
+fn gives_another_text(a: &al_ir::AppInfo, f: &al_ir::TranslationFile, xliff: &str) -> bool {
+    f.any_target(&a.name, xliff)
+        .is_some_and(|text| !f.written_for(&a.name) || f.has_translate(xliff) && !f.has_source(xliff, text))
 }
 
 /// Whether `properties` declare `name`, in any case.
@@ -835,8 +834,8 @@ impl Session {
     /// source is not the caption the object declares, `declared`, does not count; without a declared caption, or beside an empty
     /// one, every unit counts (corpus-pr2809:"LT QFE Caption Setters"/ColumnCaption_FlowField_SourceOfTheUnit). A unit without a
     /// `translate` attribute never counts (corpus-pr2854:"LOC XlfSrc Markup Tests"/ColumnCaption_FlowField_XliffSource_UnitWithoutTranslate). Refused: files that
-    /// cannot be read, two files for the culture that have the unit, an outdated unit of an irregular file (a later unit with the
-    /// same id may count), and a file whose `original` is not the app's name, where BC takes units by another rule (not pinned).
+    /// cannot be read, two files for the culture that have the unit, and an outdated unit of an irregular file (a later unit with
+    /// the same id may count). The order of the files of one culture: `translation_order.rs`.
     pub(crate) fn culture_unit(
         &self,
         app: usize,
@@ -851,48 +850,21 @@ impl Session {
         if heads.is_empty() {
             return Err(format!("a translation file of app {} that cannot be read", a.name));
         }
-        step_cultures(culture, TextKind::Caption)
-            .find_map(|c| self.unit_of_file(a, xliff, &c, declared).transpose())
-            .transpose()
-    }
-
-    /// [`Self::culture_unit`] from the files whose language is exactly `culture`.
-    fn unit_of_file(
-        &self,
-        a: &al_ir::AppInfo,
-        xliff: &str,
-        culture: &str,
-        declared: Option<&str>,
-    ) -> Result<Option<String>, String> {
-        let mut found = None;
-        for i in files_of_culture(a.translation_heads(), culture) {
-            let file = readable_file(a, i, xliff)?;
-            if let Some(unit) = file.unit(xliff).filter(|_| file.has_translate(xliff)) {
-                if found.is_some() {
+        let text = AppText::caption(app, xliff, declared);
+        for step in steps(culture, TextKind::Caption) {
+            let mut found = None;
+            let asked = |f: &al_ir::TranslationFile| f.error.is_some() || step.is_for(&f.target_language);
+            for (i, _) in heads.iter().enumerate().filter(|(_, f)| asked(f)) {
+                let file = readable_file(a, i, xliff)?;
+                if step.asks(a, file) && step.counts(a, file, &text)? && found.replace(file).is_some() {
                     return Err(format!(
                         "the unit {xliff} in two translation files for {culture} (not pinned)"
                     ));
                 }
-                if !file.original.eq_ignore_ascii_case(&a.name) {
-                    return Err(format!(
-                        "the unit {xliff} of translation file {}, written for app {} (not pinned)",
-                        file.name, file.original
-                    ));
-                }
-                found = Some((file, unit));
             }
-        }
-        let Some((file, unit)) = found else {
-            return Ok(None);
-        };
-        if declared.is_none_or(|d| d.is_empty() || file.has_source(xliff, d)) {
-            return unit_text(Some(unit));
-        }
-        if file.irregular {
-            return Err(format!(
-                "the outdated unit {xliff} of translation file {}, whose body is irregular (not pinned)",
-                file.name
-            ));
+            if let Some(file) = found {
+                return text_of(a, file, &text);
+            }
         }
         Ok(None)
     }
@@ -951,7 +923,7 @@ impl Session {
                 head.error.is_some()
                     || family(&head.target_language) == family(culture) && {
                         let file = consulted_file(a, i, unit);
-                        file.error.is_some() || file.unit(unit).is_some()
+                        file.error.is_some() || file.any_target(&a.name, unit).is_some()
                     }
             })
     }
@@ -1400,12 +1372,6 @@ pub(crate) fn extension_declares_caption(e: &al_ir::Object) -> bool {
     e.properties
         .iter()
         .any(|(k, _)| k.eq_ignore_ascii_case("Caption") || k.eq_ignore_ascii_case("CaptionML"))
-}
-
-/// The positions in `heads` of the files for exactly `culture`, and of those whose language could not be read.
-fn files_of_culture(heads: &[al_ir::TranslationFile], culture: &str) -> Vec<usize> {
-    let of_culture = |f: &al_ir::TranslationFile| f.error.is_some() || f.target_language.eq_ignore_ascii_case(culture);
-    (0..heads.len()).filter(|&i| of_culture(&heads[i])).collect()
 }
 
 /// Translation file `index` of app `a` for a read of unit `xliff`; `Err` says why it could not be read.

@@ -22,6 +22,8 @@ pub struct Xliff {
     pub sources: Vec<Option<i64>>,
     /// [`al_ir::TranslationFile::without_translate`].
     pub without_translate: Vec<String>,
+    /// [`al_ir::TranslationFile::untranslated`].
+    pub untranslated: Vec<(String, String)>,
     /// The `original` attribute of `<file>`, empty without one.
     pub original: String,
 }
@@ -109,6 +111,7 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
     let mut language: Option<String> = None;
     let mut original = String::new();
     let mut units = Vec::new();
+    let mut untranslated = Vec::new();
     // The unit being read: its id, whether it is translated and whether its own first `<target>` was seen.
     let mut unit: Option<(String, bool, bool)> = None;
     // Whether that unit has `translate="yes"`.
@@ -229,21 +232,24 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
                     if let (Some(t), Some((_, translate, _))) = (target.take(), &unit) {
                         let (text, cut) = t.finish();
                         irregular |= cut;
-                        if *translate && !text.chars().all(|c| c == ' ') {
-                            if read {
-                                given = Some((text, std::mem::take(&mut state)));
-                            } else {
-                                irregular = true;
-                            }
+                        let blank = text.chars().all(|c| c == ' ');
+                        if !blank && read {
+                            given = Some((text, std::mem::take(&mut state)));
+                        } else if !blank && *translate {
+                            irregular = true;
                         }
                     }
                 }
                 b"alt-trans" => alternative = false,
                 b"source" if !alternative => in_source = false,
                 b"trans-unit" => {
-                    if let (Some((id, ..)), Some((text, state))) = (unit.take(), given.take()) {
-                        let source = source.take().map(|s| al_ir::xliff_hash(&s));
-                        units.push((id, text, state, source, has_translate));
+                    let source = source.take().map(|s| al_ir::xliff_hash(&s));
+                    match (unit.take(), given.take()) {
+                        (Some((id, true, _)), Some((text, state))) => {
+                            units.push((id, text, state, source, has_translate))
+                        }
+                        (Some((id, false, _)), Some((text, _))) => untranslated.push((id, text)),
+                        _ => {}
                     }
                 }
                 b"file" => first_file_read = true,
@@ -258,6 +264,8 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
     units.retain(|u| u.4 || !repeated.contains(&u.0));
     units.sort_by(|a, b| a.0.cmp(&b.0));
     units.dedup_by(|later, first| later.0 == first.0);
+    untranslated.retain(|u: &(String, String)| !repeated.contains(&u.0));
+    untranslated.sort();
     let without_translate = units.iter().filter(|u| !u.4).map(|u| u.0.clone()).collect();
     let stated = units.iter().any(|u| u.2 != al_ir::UnitState::Absent);
     let mut states = Vec::with_capacity(if stated { units.len() } else { 0 });
@@ -272,6 +280,9 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
             (id, text)
         })
         .collect();
+    if dropped {
+        untranslated.clear();
+    }
     let (units, dropped) = if dropped {
         (Vec::new(), Some(units))
     } else {
@@ -286,6 +297,7 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
         irregular,
         dropped,
         without_translate,
+        untranslated,
     })
 }
 
@@ -304,6 +316,7 @@ pub fn translation_file(name: String, parsed: Result<Xliff, String>) -> al_ir::T
             irregular: x.irregular,
             dropped: x.dropped,
             without_translate: x.without_translate,
+            untranslated: x.untranslated,
         },
         Err(e) => al_ir::TranslationFile {
             name,
@@ -492,6 +505,26 @@ mod tests {
                 counts,
                 "{translate} {target:?}"
             );
+        }
+    }
+
+    /// A unit with `translate="no"` gives a text only in a file written for another app (assumption `xliff-file-order`).
+    #[test]
+    fn an_untranslated_unit_gives_a_text_only_in_a_file_for_another_app() {
+        let file = |original: &str| {
+            let text = format!(
+                r#"<xliff><file target-language="de-DE"{original}><trans-unit id="b" translate="no"><source>s</source><target>B</target></trans-unit><trans-unit id="a" translate="no"><source>s</source><target> </target></trans-unit></file></xliff>"#
+            );
+            translation_file("f".into(), parse(text.as_bytes()))
+        };
+        for (original, text) in [
+            (r#" original="APP""#, None),
+            (r#" original="Other""#, Some("B")),
+            ("", Some("B")),
+        ] {
+            let f = file(original);
+            assert_eq!(f.any_target("App", "b"), text, "{original}");
+            assert!(f.target("b").is_none() && f.any_target("App", "a").is_none() && !f.irregular);
         }
     }
 

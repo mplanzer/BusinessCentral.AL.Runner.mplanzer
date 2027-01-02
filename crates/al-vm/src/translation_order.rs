@@ -3,8 +3,9 @@
 //!
 //! The file of the language's culture, then the file of its primary language (de-DE under 3079), then the en-US file, in every
 //! language, also in 1033; else the source text. A file for another region never gives a text. The file of a neutral language
-//! (`de`, `en`) is a second file of the family's primary culture and is asked before it, for a caption only ([`step_cultures`]). A unit that does not count
-//! ([`counts`]) is passed over, and the next file is asked. A unit that repeats the source counts and ends the search.
+//! (`de`, `en`) is a second file of the family's primary culture and is asked before it, for a caption only. A file whose `original`
+//! is not the app's name is asked before both ([`steps`]). A unit that does not count
+//! ([`Step::counts`]) is passed over, and the next file is asked. A unit that repeats the source counts and ends the search.
 //! Entry points: [`Session::app_translation`] asks the files of the language in force, `Session::enu_without_unit`
 //! (`caption_in_force.rs`) the en-US file after it, [`Session::text_in_force`] both.
 //!
@@ -14,7 +15,7 @@ use super::*;
 use crate::translations::{consulted_file, dropped_of_language, family, unit_text};
 use al_builtins::assumptions::{Assumption, assume};
 
-/// What reads a text: a Label passes over the file of a neutral language ([`step_cultures`]).
+/// What reads a text: a Label passes over the file of a neutral language ([`steps`]).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TextKind {
     Caption,
@@ -51,24 +52,75 @@ impl<'a> AppText<'a> {
 /// Every other primary language carries the assumption.
 const PINNED_PRIMARY: &str = "nl-NL";
 
-/// Whether the unit that file `f` has for a text counts: it has `translate="yes"`, and its `<source>` is the text the app
-/// declares. (A unit with `translate="no"` or without a target gives no text and is not in `units`.) `None`: the file has no
-/// unit for the text. `Err`: an outdated unit of an irregular file, where a later unit with the same id may count (not pinned).
-pub(crate) fn counts(f: &al_ir::TranslationFile, xliff: &str, declared: Option<&str>) -> Result<Option<bool>, String> {
-    if f.unit(xliff).is_none() {
-        return Ok(None);
+/// Which of the files of one culture a step of the order asks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FileOf {
+    /// The file whose `original` is not the name of the app that ships it: every unit with a text counts.
+    AnotherApp,
+    /// The file of the neutral language, whatever its `original`.
+    Neutral,
+    /// The file whose `original` is the name of the app.
+    OwnApp,
+}
+
+/// One step of the order: the files of one culture that it asks.
+pub(crate) struct Step {
+    culture: String,
+    of: FileOf,
+}
+
+impl Step {
+    /// Whether the step asks files of `culture`: what the head of a file tells without its body.
+    pub(crate) fn is_for(&self, culture: &str) -> bool {
+        culture.eq_ignore_ascii_case(&self.culture)
     }
-    if !f.has_translate(xliff) {
-        return Ok(Some(false));
+
+    /// Whether the step asks file `f` of app `a`.
+    pub(crate) fn asks(&self, a: &al_ir::AppInfo, f: &al_ir::TranslationFile) -> bool {
+        self.is_for(&f.target_language)
+            && (self.of == FileOf::Neutral || (self.of == FileOf::OwnApp) == f.written_for(&a.name))
     }
-    let current = declared.is_none_or(|d| d.is_empty() || f.has_source(xliff, d));
-    if !current && f.irregular {
-        return Err(format!(
-            "the outdated unit {xliff} of translation file {}, whose body is irregular (not pinned)",
-            f.name
-        ));
+
+    /// Whether the unit of `t` in file `f`, which the step asks, counts: it [`is_current`], or the file was written for another
+    /// app. `Err`: a unit that is not current in an irregular file, where a later unit with the same id may count (not pinned).
+    pub(crate) fn counts(
+        &self,
+        a: &al_ir::AppInfo,
+        f: &al_ir::TranslationFile,
+        t: &AppText<'_>,
+    ) -> Result<bool, String> {
+        if f.any_target(&a.name, t.xliff).is_none() {
+            return Ok(false);
+        }
+        if is_current(f, t) {
+            return Ok(true);
+        }
+        if f.irregular && (self.of == FileOf::AnotherApp || f.has_translate(t.xliff)) {
+            return Err(format!(
+                "the outdated unit {} of translation file {}, whose body is irregular (not pinned)",
+                t.xliff, f.name
+            ));
+        }
+        Ok(self.of == FileOf::AnotherApp)
     }
-    Ok(Some(current))
+}
+
+/// Whether file `f` has a unit for `t` with `translate="yes"`, a target, and the text the app declares as its `<source>`.
+fn is_current(f: &al_ir::TranslationFile, t: &AppText<'_>) -> bool {
+    let source = |d: &str| d.is_empty() || f.has_source(t.xliff, d);
+    f.unit(t.xliff).is_some() && f.has_translate(t.xliff) && t.declared.is_none_or(source)
+}
+
+/// The text of `t` in file `f`, in which its unit counts.
+pub(crate) fn text_of(
+    a: &al_ir::AppInfo,
+    f: &al_ir::TranslationFile,
+    t: &AppText<'_>,
+) -> Result<Option<String>, String> {
+    match f.unit(t.xliff) {
+        None => Ok(f.any_target(&a.name, t.xliff).map(str::to_string)),
+        unit => unit_text(unit),
+    }
 }
 
 /// The text that the files of a language give, and whether the corpus pins this way to find it.
@@ -77,17 +129,27 @@ struct OfLanguage {
     pinned: bool,
 }
 
-/// The neutral language whose file is a second file of `culture`, and is asked before it: `nl` for nl-NL, `pt` for pt-BR, `en` for
-/// en-US. Only the culture of a primary language has one.
+/// The neutral language whose file is a second file of `culture`: `nl` for nl-NL, `pt` for pt-BR, `en` for en-US. Only the
+/// culture of a primary language has one.
 fn neutral_of(culture: &str) -> Option<String> {
     crate::platform::is_primary_culture(culture).then(|| family(culture))
 }
 
-/// The files that one step of the order asks, each group before the next: the neutral language's (a caption only), then those
-/// of `culture`.
-pub(crate) fn step_cultures(culture: &str, kind: TextKind) -> impl Iterator<Item = String> {
+/// The steps that ask the files of `culture`, each before the next: the file written for another app, the neutral language's (for
+/// a caption only), the app's own.
+pub(crate) fn steps(culture: &str, kind: TextKind) -> impl Iterator<Item = Step> {
     let neutral = neutral_of(culture).filter(|_| kind == TextKind::Caption);
-    neutral.into_iter().chain([culture.to_string()])
+    let step = |culture: &str, of| Step {
+        culture: culture.to_string(),
+        of,
+    };
+    [
+        Some(step(culture, FileOf::AnotherApp)),
+        neutral.map(|n| step(&n, FileOf::Neutral)),
+        Some(step(culture, FileOf::OwnApp)),
+    ]
+    .into_iter()
+    .flatten()
 }
 
 /// Whether `head` is a file of Chinese without a region. BC places these by another rule than the other neutral files (`zh` is
@@ -119,30 +181,33 @@ fn of_language(
             if let Some(why) = &file.error {
                 return Err(format!("the translation file {} could not be read: {why}", file.name));
             }
-            if t.kind == TextKind::Caption && unplaced_neutral(head) && file.unit(t.xliff).is_some() {
+            if t.kind == TextKind::Caption && unplaced_neutral(head) && file.any_target(&a.name, t.xliff).is_some() {
                 return Err(format!("the file for {} (not pinned)", head.target_language));
             }
-            files.push((head.target_language.as_str(), file));
+            files.push(file);
         }
     }
-    let own_file = files.iter().any(|(l, _)| l.eq_ignore_ascii_case(culture));
-    let units = files.iter().filter(|(_, f)| f.unit(t.xliff).is_some()).count();
-    let steps = [Some(culture), primary.filter(|p| !p.eq_ignore_ascii_case(culture))];
-    for step in steps.into_iter().flatten().flat_map(|c| step_cultures(c, t.kind)) {
+    let own_file = (files.iter()).any(|f| f.target_language.eq_ignore_ascii_case(culture));
+    let units = files
+        .iter()
+        .filter(|f| f.any_target(&a.name, t.xliff).is_some())
+        .count();
+    let cultures = [Some(culture), primary.filter(|p| !p.eq_ignore_ascii_case(culture))];
+    for step in cultures.into_iter().flatten().flat_map(|c| steps(c, t.kind)) {
         let mut found = None;
-        for (_, f) in files.iter().filter(|(l, _)| l.eq_ignore_ascii_case(&step)) {
-            if counts(f, t.xliff, t.declared)? != Some(true) {
-                continue;
-            }
-            if found.replace(f).is_some() {
-                return Err(format!("the unit in two translation files for {step} (not pinned)"));
+        for f in files.iter().filter(|f| step.asks(a, f)) {
+            if step.counts(a, f, t)? && found.replace(f).is_some() {
+                return Err(format!(
+                    "the unit in two translation files for {} (not pinned)",
+                    step.culture
+                ));
             }
         }
         if let Some(f) = found {
-            let pinned = step == culture || !own_file && step.eq_ignore_ascii_case(PINNED_PRIMARY);
+            let pinned = step.culture == culture || !own_file && step.culture.eq_ignore_ascii_case(PINNED_PRIMARY);
             return Ok(OfLanguage {
-                text: unit_text(f.unit(t.xliff))?,
-                pinned: pinned && units == 1 && !lost && !own_dropped,
+                text: text_of(a, f, t)?,
+                pinned: pinned && is_current(f, t) && units == 1 && !lost && !own_dropped,
             });
         }
     }
@@ -150,7 +215,7 @@ fn of_language(
     let same = |f: &al_ir::TranslationFile| f.target(t.xliff).is_none_or(|text| Some(text) == t.declared);
     Ok(OfLanguage {
         text: None,
-        pinned: !lost && files.iter().all(|(_, f)| same(f)),
+        pinned: !lost && files.iter().all(|f| same(f)),
     })
 }
 

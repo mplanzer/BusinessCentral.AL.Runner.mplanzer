@@ -65,3 +65,25 @@ first write after the record left the row	through a second stream	corpus-pr3304:
 kind of the primary key	Integer	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_IntegerKey_Written_NewKey_FirstRowKeepsValue
 kind of the primary key	Text	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_TextKey_Written_NewKey_FirstRowKeepsValue
 kind of the primary key	Code and Integer	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_CodeIntegerKey_Written_NewKey_FirstRowKeepsValue
+copy after the record left the row	assignment	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_RecordAssigned
+copy after the record left the row	by value	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_ByValue
+copy after the record left the row	by value, procedure with an attribute	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_AttributeProcedure
+copy after the record left the row	Record.Copy	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_RecordCopy
+copy after the record left the row	Variant	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_Variant
+copy after the record left the row	RecordRef.GetTable and SetTable	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_RecordRefRoundTrip
+copy after the record left the row	RecordRef.Duplicate	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_RecordRefDuplicate
+copy after the record left the row	Page.SetRecord and GetRecord	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_PageSetRecord
+stream opened before the record left the row	value assigned to the Blob	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_BlobAssigned
+stream opened after the record left the row	value assigned to the Blob	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_BlobAssigned
+stream opened before the record left the row	Blob cleared	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_Cleared
+stream opened after the record left the row	Blob cleared	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_Cleared
+stream opened before the record left the row	record assigned	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_RecordAssigned
+stream opened after the record left the row	record assigned	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_RecordAssigned
+stream opened before the record left the row	CalcFields without a row	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_CalcFields
+stream opened after the record left the row	CalcFields without a row	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_CalcFields
+stream opened before the record left the row	first key and CalcFields	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_FirstKeyCalcFields
+stream opened after the record left the row	first key and CalcFields	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_FirstKeyCalcFields
+stream opened before the record left the row	second stream opened	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedBefore_SecondOpened
+stream opened after the record left the row	second stream opened	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Streams_KeyChanged_OpenedAfter_SecondOpened
+way the record left the row	another key	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_KeyChanged_RecordAssigned
+way the record left the row	failed Insert	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Copied_FailedInsert_RecordAssigned

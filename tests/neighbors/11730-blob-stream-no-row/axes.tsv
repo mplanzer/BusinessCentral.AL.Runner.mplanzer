@@ -12,3 +12,7 @@ source of TransferFields	rule
 copy of the record	rule
 first write after the record left the row	rule
 kind of the primary key	rule
+copy after the record left the row	rule
+stream opened before the record left the row	rule
+stream opened after the record left the row	rule
+way the record left the row	rule

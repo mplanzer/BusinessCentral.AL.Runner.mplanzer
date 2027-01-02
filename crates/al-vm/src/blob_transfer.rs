@@ -744,12 +744,6 @@ pub(crate) fn moved(
     holder: Holder,
     kind: impl FnOnce() -> FieldKind,
 ) -> Result<Value, Signal> {
-    // A Blob that goes back into its own field (CreateOutStream) moves nothing.
-    if let Value::Blob(b) = &v
-        && !matches!(cur, Some(Value::Blob(c)) if std::sync::Arc::ptr_eq(c, b))
-    {
-        al_builtins::stream_live_view::look_at_content(&b.borrow());
-    }
     let of_record = match (&v, how) {
         (
             Value::Blob(b),
@@ -773,7 +767,11 @@ pub(crate) fn moved(
         }
         _ => None,
     };
+    let from = v.clone();
     let out = moved_blob(cur, v, how, holder, kind)?;
+    if let (Value::Blob(from), Value::Blob(to)) = (&from, &out) {
+        al_builtins::stream::moved_unread(from, to);
+    }
     unmeasured_after_move(how, &out);
     match (of_record, &out) {
         // The source still holds a shared buffer, whose state is the source's.
@@ -1026,7 +1024,9 @@ fn readers_follow(cur: Option<&Value>, s: &Source, from_own_record: bool, new: &
             o.dotnet_view,
         ) == (true, false, false, false, true, 0)
     };
-    if (s.loaded, s.row_copy, s.plain_buffer, from_own_record, target_plain) == (true, false, true, false, true) {
+    // The copy a temporary record got when it left its row stands like a plain one.
+    let target = target_plain || al_builtins::stream_live_view::left_unread(old);
+    if (s.loaded, s.row_copy, s.plain_buffer, from_own_record, target) == (true, false, true, false, true) {
         al_builtins::stream_live_view::assigned_over(old, new);
     }
 }

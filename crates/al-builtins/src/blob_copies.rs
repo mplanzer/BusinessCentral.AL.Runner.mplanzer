@@ -71,7 +71,8 @@ impl BlobBuf {
     /// content is marked until a later write reaches the end of the stored content.
     pub(crate) fn replace_unread_content(&mut self, len: usize) {
         let stored = self.bytes.len().max(self.replaced_longer.unwrap_or(0));
-        self.replaced_longer = (self.own_temp_read && len < stored).then_some(stored);
+        self.replaced_longer =
+            ((self.own_temp_read || self.live_view.is_left_unread()) && len < stored).then_some(stored);
         self.bytes.clear();
         self.render_pending = None;
     }

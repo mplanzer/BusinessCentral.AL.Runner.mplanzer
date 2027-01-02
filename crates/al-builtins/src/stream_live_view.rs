@@ -52,20 +52,38 @@ pub struct LiveView {
     pub(crate) copied_end: usize,
     /// The buffer the record went on with when it left this one to the streams opened before (`blob_replaced`).
     left_for: Option<(std::sync::Weak<BlobCell>, Assumption)>,
-    /// Whether that buffer's content changed since: what is left to ask once it is gone.
-    left_changed: Option<Arc<AtomicBool>>,
-    /// In the buffer the record went on with: the one it left, and the same flag.
-    came_from: Option<(std::sync::Weak<BlobCell>, Arc<AtomicBool>)>,
+    /// What became of that buffer since: what is left to ask once it is gone.
+    left_since: Option<Arc<Since>>,
+    /// The record left this buffer because its Insert failed.
+    left_at_insert: bool,
+    /// In the buffer the record went on with: every one it left, the last one at the end, each with the same [`Since`].
+    came_from: Vec<(std::sync::Weak<BlobCell>, Arc<Since>)>,
     /// The buffer is the unloaded copy a temporary record got when it left its row's Blob (`blob_replaced::leave_row`).
     left_unread: bool,
+    /// The record stored that copy, which a row holds then.
+    left_stored: bool,
     /// The buffer is the new Blob a record got at a failed call (`blob_replaced::new_after_failed_call`);
     /// whether the row of a temporary record held the one before.
     after_failed_call: Option<bool>,
     /// What it held then, where the call wrote into the record's Blob and the value from before came back.
     came_back: Option<Vec<u8>>,
+    /// The OutStreams, by what the buffer counted when they were made, that wrote into it through [`position_known`], and whether
+    /// `CreateOutStream` or a Clear put the buffer's one write position back since the last of them did.
+    writers: (Vec<u32>, bool),
     /// What the buffer held when its record kept it although it left a row: the streams opened before stay with the record
     /// ([`kept_by_record`]).
     kept: Option<Kept>,
+}
+
+/// What became of a buffer that took the place of one its record left.
+#[derive(Debug, Default)]
+struct Since {
+    /// Its content changed, or the record left it too.
+    changed: AtomicBool,
+    /// An assignment to the field put another buffer in its place: the streams on the buffer left before would have followed.
+    assigned_over: AtomicBool,
+    /// A `CalcFields` loaded other content into it: without the rule into the one left.
+    loaded: AtomicBool,
 }
 
 /// See [`LiveView::kept`].
@@ -96,9 +114,15 @@ impl LiveView {
 
     /// The content of the buffer changed, or its record leaves it too.
     pub(crate) fn changed(&self) {
-        if let Some((_, flag)) = &self.came_from {
-            flag.store(true, Ordering::Relaxed);
+        for (_, since) in &self.came_from {
+            since.changed.store(true, Ordering::Relaxed);
         }
+    }
+
+    /// Whether a write goes over what a `CalcFields` loaded into that copy after the stream was opened. Not after an Insert: in BC
+    /// the write goes to the row then and not to the record (measured), which is not served.
+    pub(crate) fn loaded_after_left(&self) -> bool {
+        self.left_unread && !self.left_stored
     }
 
     /// See [`left_unread`].
@@ -304,6 +328,9 @@ pub fn assigned_over(old: &BlobRef, new: &BlobRef) {
     if !Arc::ptr_eq(old, new) {
         let mut old = old.borrow_mut();
         old.live_view.successors.push(new.clone());
+        for (_, since) in &old.live_view.came_from {
+            since.assigned_over.store(true, Ordering::Relaxed);
+        }
         if let Some(stand) = &old.live_view.dotnet {
             new.borrow_mut().live_view.dotnet.get_or_insert_with(|| stand.clone());
         }
@@ -327,25 +354,54 @@ pub fn left_unread(b: &BlobRef) -> bool {
 /// The record got `b` at a failed Insert: after one a stream writes into a copy of its own without the assumption too
 /// (`BlobBuf::temp_inserted`), so [`left_behind`] does not ask.
 pub(crate) fn left_at_failed_insert(b: &BlobRef) {
-    if let Some((old, _)) = &mut b.borrow_mut().live_view.came_from {
+    if let Some((old, _)) = b.borrow_mut().live_view.came_from.last_mut() {
+        if let Some(old) = old.upgrade() {
+            old.borrow_mut().live_view.left_at_insert = true;
+        }
         *old = std::sync::Weak::new();
     }
 }
 
-/// The buffer the record of `b` left by `blob-new-after-failed-call`, where something still holds it.
-pub fn left_behind(b: &BlobRef) -> Option<Arc<BlobCell>> {
-    let b = b.borrow();
-    let (old, _) = b.live_view.came_from.as_ref()?;
-    old.upgrade().filter(|old| {
+/// The buffers the record of `b` left by `blob-new-after-failed-call`, where something still holds them.
+pub fn left_behind(b: &BlobRef) -> Vec<Arc<BlobCell>> {
+    let left_by_rule = |old: &Arc<BlobCell>| {
         let old = old.borrow();
         matches!(old.live_view.left_for, Some((_, Assumption::BlobNewAfterFailedCall)))
-    })
+    };
+    let b = b.borrow();
+    let held = b.live_view.came_from.iter().filter_map(|(old, _)| old.upgrade());
+    held.filter(left_by_rule).collect()
+}
+
+/// Whether the next write of the OutStream `made` into `b`, which its record got when it left another buffer, goes where that stream
+/// stands: in BC every OutStream has a position of its own (measured; corpus PR 3304, Blob_LeftRow_Streams_*), the buffer has one
+/// for all of them.
+pub fn position_known(b: &BlobRef, made: Option<u32>) -> bool {
+    let (Some(made), mut b) = (made, b.borrow_mut()) else {
+        return true;
+    };
+    let (writers, put_back) = &mut b.live_view.writers;
+    let known = match writers.last() {
+        Some(last) if *last == made => !*put_back,
+        Some(_) => *put_back && !writers.contains(&made),
+        None => true,
+    };
+    writers.push(made);
+    writers.dedup();
+    *put_back = false;
+    known
+}
+
+/// `CreateOutStream` put the buffer's write position back to its start.
+pub(crate) fn position_put_back(b: &mut BlobBuf) {
+    b.live_view.writers.1 = true;
 }
 
 /// The Blob in `b` is cleared in place: what its record left stays known.
 pub(crate) fn cleared(b: &BlobBuf, fresh: &mut BlobBuf) {
     b.live_view.changed();
     fresh.live_view.came_from = b.live_view.came_from.clone();
+    fresh.live_view.writers = (b.live_view.writers.0.clone(), true);
 }
 
 /// `b` is the new Blob its record got at a failed call, with the value from before the call where that is `back` in the place of
@@ -362,6 +418,7 @@ pub(crate) fn copied(b: &BlobRef, copy: &BlobRef) {
     let (b, mut copy) = (b.borrow(), copy.borrow_mut());
     copy.live_view.came_back = b.live_view.came_back.clone();
     copy.live_view.after_failed_call = b.live_view.after_failed_call;
+    copy.live_view.left_unread = b.live_view.left_unread;
 }
 
 /// Whether the record got `b` at a failed call, and the row of the temporary record held the Blob before.
@@ -378,7 +435,8 @@ pub fn read_from_row(b: &BlobBuf, row: &BlobBuf) {
 }
 
 /// The record that holds `b` stores it.
-pub fn saved(b: &BlobBuf) {
+pub fn saved(b: &mut BlobBuf) {
+    b.live_view.left_stored = b.live_view.left_unread;
     if came_back(b) || (b.live_view.left_unread && !b.loaded && !b.written) {
         assume(Assumption::BlobNewAfterFailedCall);
     }
@@ -402,20 +460,24 @@ pub fn kept_by_record(b: &BlobRef, readers: bool) {
 /// The record whose field held `old` goes on with `new`; the streams on `old` stay there by the rule of `assumption`
 /// (`blob_replaced`). Marked where that shows: [`look_at_left`] and [`write_to_left`].
 pub fn left_for(old: &BlobRef, new: &BlobRef, assumption: Assumption) {
-    let changed = Arc::new(AtomicBool::new(false));
-    new.borrow_mut().live_view.came_from = Some((Arc::downgrade(old), changed.clone()));
+    let since = Arc::new(Since::default());
     let view = &mut old.borrow_mut().live_view;
+    let mut came_from = view.came_from.clone();
+    came_from.push((Arc::downgrade(old), since.clone()));
+    new.borrow_mut().live_view.came_from = came_from;
     view.changed();
     view.left_for = Some((Arc::downgrade(new), assumption));
-    view.left_changed = Some(changed);
+    view.left_since = Some(since);
 }
 
 /// A look at `b` through something other than the record that left it: the answer differs from a shared buffer's when the content
 /// of the buffer the record ended at does, when another buffer took the place of that one, or when it is gone and not known.
+/// Not for a record whose Insert failed: a stream opened then writes into a copy without the rule too ([`left_at_failed_insert`]).
 /// A copy a record got by `blob-new-after-failed-call` that is gone and never changed made no difference: a shared buffer would
 /// have been replaced in the field as well.
 pub fn look_at_left(b: &BlobBuf) {
     if let Some((next, assumption)) = &b.live_view.left_for
+        && !(b.live_view.left_at_insert && !loaded_since(&b.live_view))
         && !ends_at_content(next, &b.bytes)
         && !(*assumption == Assumption::BlobNewAfterFailedCall && gone_unchanged(next, &b.live_view))
     {
@@ -436,8 +498,18 @@ pub fn look_at_content(b: &BlobBuf) {
     }
 }
 
+fn loaded_since(view: &LiveView) -> bool {
+    view.left_since
+        .as_ref()
+        .is_some_and(|s| s.loaded.load(Ordering::Relaxed))
+}
+
 fn gone_unchanged(next: &std::sync::Weak<BlobCell>, view: &LiveView) -> bool {
-    next.strong_count() == 0 && view.left_changed.as_ref().is_some_and(|c| !c.load(Ordering::Relaxed))
+    next.strong_count() == 0
+        && view
+            .left_since
+            .as_ref()
+            .is_some_and(|s| !s.changed.load(Ordering::Relaxed))
 }
 
 /// Whether the record that went on with `next`, and maybe left that one too, has `bytes` now.
@@ -453,17 +525,19 @@ fn ends_at_content(next: &std::sync::Weak<BlobCell>, bytes: &[u8]) -> bool {
     false
 }
 
-/// A write to `b`: the record that left it does not see it.
+/// A write to `b`: the record that left it does not see it. Nor would it without the rule once its field holds neither buffer, but
+/// for a value assigned to the field, which the streams on `b` would have followed.
 pub fn write_to_left(b: &BlobRef) {
-    let left = b
-        .borrow()
-        .live_view
-        .left_for
-        .as_ref()
-        .map(|(_, assumption)| *assumption);
-    if let Some(assumption) = left {
-        assume(assumption);
+    let b = b.borrow();
+    let Some((next, assumption)) = &b.live_view.left_for else {
+        return;
+    };
+    let since = b.live_view.left_since.as_ref();
+    let assigned_over = since.is_some_and(|s| s.assigned_over.load(Ordering::Relaxed));
+    if *assumption == Assumption::BlobNewAfterFailedCall && gone_unchanged(next, &b.live_view) && !assigned_over {
+        return;
     }
+    assume(*assumption);
 }
 
 /// `CalcFields` loaded `bytes` into `buf` in place (InStreamBeforeBlobWrite.al:670): a stream past their end reads freed
@@ -471,6 +545,11 @@ pub fn write_to_left(b: &BlobRef) {
 pub fn load_bytes(buf: &mut BlobBuf, bytes: Vec<u8>) {
     if buf.bytes != bytes {
         buf.live_view.reloads = buf.live_view.reloads.wrapping_add(1);
+        // After CreateOutStream or a Clear the record would hold a buffer of its own without the rule too.
+        let apart = buf.live_view.writers.1 || !buf.live_view.writers.0.is_empty();
+        for (_, since) in buf.live_view.came_from.iter().filter(|_| !apart) {
+            since.loaded.store(true, Ordering::Relaxed);
+        }
         buf.content_written();
     }
     buf.bytes = bytes;
@@ -494,8 +573,14 @@ pub(crate) fn settle(s: &mut InState) {
         s.source = Source::Live(next);
         s.on_blob_field = false;
     } else {
+        let on = buf.clone();
         let buf = buf.borrow();
         look_at_content(&buf);
+        let since = buf.live_view.left_since.as_ref();
+        // Not a stream made on the row since, whose own field holds the buffer.
+        if since.is_some_and(|s| s.assigned_over.load(Ordering::Relaxed)) && !s.view.still_holds(&on) {
+            assume(Assumption::BlobNewAfterFailedCall);
+        }
         if let Some(Kept {
             content,
             readers: Some(edits),

@@ -107,6 +107,7 @@ fn current(buf: &BlobBuf) -> Option<(usize, Phase)> {
 /// `CreateOutStream`: the streams of the Blob share the new stream's write position.
 pub(crate) fn open(buf: &mut BlobBuf) {
     crate::stream_copy_cut::opened(buf);
+    crate::stream_live_view::position_put_back(buf);
     if buf.shared_pos.is_some_and(|p| p.phase == Phase::AfterTempCalc) {
         buf.shared_pos = None;
         return;

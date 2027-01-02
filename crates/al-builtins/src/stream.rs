@@ -39,7 +39,8 @@ pub enum AssignedWrite {
 }
 
 pub use crate::blob_replaced::{
-    Replaced, before_call, copied_unread, leave_row, new_after_failed_call, part, replaced_of_copy, still_of_row,
+    Replaced, before_call, copied_unread, leave_row, moved_unread, new_after_failed_call, part, replaced_of_copy,
+    still_of_row,
 };
 
 /// What a Blob field holds.
@@ -644,9 +645,11 @@ fn write_chunk(b: &BlobRef, at: Option<usize>, bytes: &[u8], text: Option<&str>)
     }
     if buf.first_write_truncates {
         buf.first_write_truncates = false;
-        if buf.loaded {
+        // The copy a temporary record got when it left its row: the write goes over what was loaded (corpus PR 3304,
+        // Blob_LeftRow_Streams_*).
+        if buf.loaded && !buf.live_view.loaded_after_left() {
             buf.put_mark(UNLOADED_THEN_LOADED.into());
-        } else {
+        } else if !buf.loaded {
             // corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_ShorterWrite_Modify, corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_LongerWrite_Modify, corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_EmptyStoredBlob_Write_Modify: the record held none of the stored content, the write is all of it.
             buf.replace_unread_content(bytes.len());
             buf.write_pos = 0;
@@ -1312,10 +1315,9 @@ fn blob_create_out(_: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) 
             if std::sync::Arc::strong_count(b) > 1 {
                 let mut copy = b.borrow().clone();
                 copy.inserted = false;
-                if crate::stream_live_view::left_unread(b) {
-                    copy.live_view.left_unread();
-                }
-                *b = BlobRef::of(BlobCell::new(copy));
+                let copy = BlobRef::of(BlobCell::new(copy));
+                copied_unread(b, &copy);
+                *b = copy;
             }
         }
     }

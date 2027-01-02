@@ -5,9 +5,10 @@
 //! buffer is refused ([`Session::xrec_blob_write_check`]).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use al_builtins::native::Signal;
-use al_builtins::stream::BlobRef;
+use al_builtins::stream::{BlobCell, BlobRef};
 use al_builtins::value::Value;
 use al_ir as ir;
 
@@ -30,12 +31,12 @@ impl Session {
     }
 
     /// Whether a live xRec handle holds `b` as one of its fields.
-    pub(crate) fn xrec_holds_blob(&self, b: &BlobRef) -> bool {
+    pub(crate) fn xrec_holds_blob(&self, b: &Arc<BlobCell>) -> bool {
         self.live_xrecs.iter().filter_map(|w| w.upgrade()).any(|x| {
             x.borrow()
                 .fields
                 .iter()
-                .any(|f| matches!(f, Value::Blob(o) if std::sync::Arc::ptr_eq(o, b)))
+                .any(|f| matches!(f, Value::Blob(o) if Arc::ptr_eq(o, b)))
         })
     }
 

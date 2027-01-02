@@ -178,7 +178,7 @@ impl Session {
     fn look_at_saved(rec: &Rec) {
         for v in &rec.borrow().fields {
             if let Value::Blob(b) = v {
-                al_builtins::stream_live_view::saved(&b.borrow());
+                al_builtins::stream_live_view::saved(&mut b.borrow_mut());
             }
         }
     }

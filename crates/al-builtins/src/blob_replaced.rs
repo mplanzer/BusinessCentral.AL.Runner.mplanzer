@@ -134,9 +134,18 @@ fn unopened(copy: &BlobRef) {
 pub fn copied_unread(b: &BlobRef, copy: &BlobRef) {
     crate::stream_live_view::copied(b, copy);
     if crate::stream_live_view::left_unread(b) {
-        let mut copy = copy.borrow_mut();
-        copy.first_write_truncates = false;
-        copy.live_view.left_unread();
+        copy.borrow_mut().first_write_truncates = false;
+    }
+}
+
+/// `b`, the unloaded copy a record got when it left its row's Blob, went into a field as the empty Blob `to`: without the rule its
+/// content would have gone there, which shows until a write reaches the content's end (`BlobBuf::replaced_longer`).
+pub fn moved_unread(b: &BlobRef, to: &BlobRef) {
+    if !std::sync::Arc::ptr_eq(b, to) && to.borrow().bytes.is_empty() && crate::stream_live_view::left_unread(b) {
+        let len = b.borrow().bytes.len();
+        let mut to = to.borrow_mut();
+        to.replaced_longer = Some(len);
+        to.live_view.left_unread();
     }
 }
 

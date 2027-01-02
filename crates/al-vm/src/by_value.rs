@@ -267,6 +267,8 @@ impl Session {
                     ));
                     // corpus-pr2467:"LT Y49 Blob Saves"/Blob_CopiedOrTemporaryAndSaved_EqualsUnreadAndLoadedRow.
                     copy.set_saved(slot.saved());
+                    // corpus PR 3304, Blob_LeftRow_Copied_*_RecordAssigned.
+                    al_builtins::stream::copied_unread(slot, &copy);
                     Value::Blob(copy)
                 }
                 other => other.clone(),

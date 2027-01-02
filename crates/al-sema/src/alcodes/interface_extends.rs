@@ -67,8 +67,8 @@ struct Sig {
 }
 
 impl Sig {
-    /// Whether two apps compare the member as it is written (`repeats`).
-    fn as_written(&self) -> bool {
+    /// Whether the compiler's verdict on the member in two apps is not known (`repeats`).
+    fn undecided(&self) -> bool {
         self.takes_page || self.not_loaded
     }
 }
@@ -229,38 +229,48 @@ fn interface(ws: &Workspace, oi: usize, obj: &ast::Object, out: &mut Vec<Diagnos
 }
 
 /// Whether interface `j` declares member `a` of interface `i` again, as far as it is reported: the same name and parameter
-/// types. Where the two are of two apps, two kinds of types are not compared by object:
-/// - a page: AL 18.1 reports AL0868 there or not by what else the file holds, and no AL0867 (header of the probe of assumption
-///   `interface-list-of-other-app`);
-/// - an object that is not loaded.
+/// types. Where the two are of two apps, the compiler's verdict on two kinds of types is not known:
+/// - one page in both: AL 18.1 reports AL0868 there or not by what else the file holds, and no AL0867 (header of the probe of
+///   assumption `interface-list-of-other-app`); two pages of one name are two types;
+/// - an object that is not loaded: whether both apps mean one object is open.
 ///
-/// With an interface of a dependency app in `family` such a member is not reported. Without one it is compared as written.
+/// With an interface of a dependency app in `family` such a member is not reported. Without one it is when it is written alike.
 fn repeats(ws: &Workspace, family: &[usize], (i, a): (usize, &Sig), j: usize) -> bool {
     let two_apps = ws.objects[i].app != ws.objects[j].app;
-    signatures(ws, j)
-        .iter()
-        .any(|b| match two_apps && (a.as_written() || b.as_written()) {
-            true => same_text(a, b) && !family.iter().any(|&k| ws.is_dependency(k)),
-            false => same_signature(a, b),
-        })
+    let dependency = || family.iter().any(|&k| ws.is_dependency(k));
+    signatures(ws, j).iter().any(|b| {
+        if two_apps && (a.undecided() || b.undecided()) {
+            same_across_apps(a, b) && a.written == b.written && !dependency()
+        } else {
+            same_signature(a, b)
+        }
+    })
 }
 
-fn same_text(a: &Sig, b: &Sig) -> bool {
-    a.name == b.name && a.written == b.written
+/// Whether `a` and `b` of two apps are one member, or may be: an object that is not loaded counts by its text.
+fn same_across_apps(a: &Sig, b: &Sig) -> bool {
+    match a.not_loaded || b.not_loaded {
+        true => a.name == b.name && a.written == b.written,
+        false => same_signature(a, b),
+    }
 }
 
-/// Whether interfaces of two apps in `family`, one the base of the other or not, declare one member with a page
-/// or an object that is not loaded: the compiler's verdict is not known (`repeats`).
+/// Whether interfaces of two apps in `family` declare one member the compiler's verdict is not known for (`repeats`): one with a
+/// page, or one with an object that is not loaded where an interface has both declarations. Nothing compares the others.
 pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool {
+    let reaches = |k: usize, x: usize| k == x || ws.interface_bases(k).contains(&x);
+    let joined = |i: usize, j: usize| family.iter().any(|&k| reaches(k, i) && reaches(k, j));
+    let repeated = |a: &Sig, i: usize, j: usize| {
+        signatures(ws, j)
+            .iter()
+            .any(|b| same_across_apps(a, b) && (!(a.not_loaded || b.not_loaded) || joined(i, j)))
+    };
     family.iter().any(|&i| {
-        signatures(ws, i).iter().filter(|a| a.as_written()).any(|a| {
-            let other_app = |&&j: &&usize| ws.objects[i].app != ws.objects[j].app;
-            family.iter().filter(other_app).any(|&j| {
-                signatures(ws, j)
-                    .iter()
-                    .any(|b| same_signature(a, b) || same_text(a, b))
-            })
-        })
+        let members: Vec<Sig> = signatures(ws, i).into_iter().filter(Sig::undecided).collect();
+        family
+            .iter()
+            .filter(|&&j| ws.objects[i].app != ws.objects[j].app)
+            .any(|&j| members.iter().any(|a| repeated(a, i, j)))
     })
 }
 

@@ -368,20 +368,16 @@ fn a_page_member_of_two_workspace_apps_is_reported_where_it_is_written_alike() {
     }
 }
 
-/// The same with a type whose text is the same but not the object it names: a page per app, and an object that is not loaded.
+/// The same with an object that is not loaded: whether both apps mean one object is not known, so the types are compared as
+/// written.
 #[test]
-fn a_member_of_two_workspace_apps_is_compared_as_written_where_the_object_is_a_page_or_not_loaded() {
-    let pages = (
-        "namespace Other; page 60000 Card { } ",
-        "namespace Main; using Other; page 50000 Card { } ",
-    );
-    for ((in_other, in_main), ty) in [
-        (pages, "Page Card"),
-        (("", ""), "Page \"Customer Card\""),
-        (("", ""), "Record Customer"),
-        (("", ""), "List of [Codeunit \"Type Helper\"]"),
+fn a_member_of_two_workspace_apps_with_an_object_that_is_not_loaded_is_compared_as_written() {
+    for ty in [
+        "Page \"Customer Card\"",
+        "Record Customer",
+        "List of [Codeunit \"Type Helper\"]",
     ] {
-        let other = format!("{in_other} interface RA {{ procedure M(P: {ty}); }} ");
+        let other = format!("interface RA {{ procedure M(P: {ty}); }} ");
         for (main, expected) in [
             ("interface X extends RA { procedure M(P: @); }", vec!["AL0867"]),
             (
@@ -389,10 +385,29 @@ fn a_member_of_two_workspace_apps_is_compared_as_written_where_the_object_is_a_p
                 vec!["AL0868", "AL0868"],
             ),
         ] {
-            let main = format!("{in_main} {}", main.replace('@', ty));
-            let mut codes = codes_of_two_workspace_apps(&other, &main);
+            let mut codes = codes_of_two_workspace_apps(&other, &main.replace('@', ty));
             codes.retain(|c| ["AL0867", "AL0868"].contains(&c.as_str()));
-            assert_eq!(codes, expected, "{main}");
+            assert_eq!(codes, expected, "{main} {ty}");
+        }
+    }
+}
+
+/// Each app has a page of one name, in two namespaces: two objects, so two members. AL 18.1 compiles each of these shapes, each
+/// in a file of its own and all in one file.
+#[test]
+fn a_page_of_one_name_in_each_app_is_two_types() {
+    for ty in ["Page Card", "array[2] of Page Card"] {
+        let other = format!("namespace Other; page 60000 Card {{ }} interface RA {{ procedure M(P: {ty}); }} ");
+        for main in [
+            "interface X extends RA { procedure M(P: @); }",
+            "interface L { } interface X extends RA, L { procedure M(P: @); }",
+            "interface L { procedure M(P: @); } interface X extends RA, L { }",
+        ] {
+            let main = format!(
+                "namespace Main; using Other; page 50000 Card {{ }} {}",
+                main.replace('@', ty)
+            );
+            assert!(codes_of_two_workspace_apps(&other, &main).is_empty(), "{main}");
         }
     }
 }

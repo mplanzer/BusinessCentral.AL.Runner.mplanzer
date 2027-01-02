@@ -545,6 +545,41 @@ fn a_member_of_both_apps_with_an_object_that_is_not_loaded_is_refused() {
     }
 }
 
+/// The same where no interface reaches both members: nothing compares them, so the family is served.
+#[test]
+fn an_object_that_is_not_loaded_in_siblings_of_both_apps_is_served() {
+    let dep = "interface RA { procedure M(P: Record Customer); } interface RB { } interface FL extends RA, RB { }";
+    let main = "interface L { procedure M(P: Record Customer); } interface L2 { } interface K extends FL, L2 { } interface Z extends L, L2 { } \
+        codeunit 1 I implements K { procedure M(P: Record Customer) begin end; } \
+        codeunit 3 U { procedure Run() var V: Interface K; I: Codeunit I; begin V := I; end; }";
+    for kind in OTHER_APP_KINDS {
+        let l = dep_apps(dep, main, kind);
+        assert!(
+            !reasons(&l).iter().any(|r| r.contains("spans another app")),
+            "{:?}",
+            reasons(&l)
+        );
+    }
+}
+
+/// Each app has a page of one name, in two namespaces: two members (`a_page_of_one_name_in_each_app_is_two_types`), so the
+/// family is not refused.
+#[test]
+fn a_member_with_a_page_of_one_name_in_each_app_is_served() {
+    let dep = "namespace Other; page 60000 Card { } interface A { procedure MA(P: Page Card); } interface B { } interface FL extends A, B { }";
+    let main = "namespace Main; using Other; page 50000 Card { } interface X extends FL { procedure MA(P: Page Card); } \
+        codeunit 1 I implements X { procedure MA(P: Page Card) begin end; procedure MA(P: Page Other.Card) begin end; } \
+        codeunit 3 U { procedure Run() var V: Interface X; I: Codeunit I; begin V := I; end; }";
+    for kind in OTHER_APP_KINDS {
+        let l = dep_apps(dep, main, kind);
+        assert!(
+            !reasons(&l).iter().any(|r| r.contains("spans another app")),
+            "{:?}",
+            reasons(&l)
+        );
+    }
+}
+
 /// The same where no interface reaches both members, so that no error stops the compile: only siblings join the two.
 #[test]
 fn a_page_member_in_siblings_of_both_apps_is_refused() {

@@ -57,6 +57,7 @@ page 70502 "FRK List"
                 field("No."; Rec."No.") { ApplicationArea = All; }
                 field(Value; Rec.Value) { ApplicationArea = All; }
                 field(Note; Rec.Note) { ApplicationArea = All; }
+                field("Same Value"; Rec."Same Value") { ApplicationArea = All; }
                 field(Checked; Rec.Value)
                 {
                     ApplicationArea = All;
@@ -146,6 +147,7 @@ page 70503 "FRK Served"
                 field("No."; Rec."No.") { ApplicationArea = All; }
                 field(Value; Rec.Value) { ApplicationArea = All; }
                 field(Note; Rec.Note) { ApplicationArea = All; }
+                field("Same Value"; Rec."Same Value") { ApplicationArea = All; }
             }
         }
     }
@@ -210,6 +212,7 @@ page 70506 "FRK Current"
                 field("No."; Rec."No.") { ApplicationArea = All; }
                 field(Value; Rec.Value) { ApplicationArea = All; }
                 field(Note; Rec.Note) { ApplicationArea = All; }
+                field("Same Value"; Rec."Same Value") { ApplicationArea = All; }
                 field(Checked; Rec.Value)
                 {
                     ApplicationArea = All;
@@ -322,6 +325,7 @@ page 70508 "FRK Part"
                 field("No."; Rec."No.") { ApplicationArea = All; }
                 field(Value; Rec.Value) { ApplicationArea = All; }
                 field(Note; Rec.Note) { ApplicationArea = All; }
+                field("Same Value"; Rec."Same Value") { ApplicationArea = All; }
                 field(Checked; Rec.Value)
                 {
                     ApplicationArea = All;
@@ -567,6 +571,36 @@ codeunit 70507 "FRK Tests"
         Observer.Expect('2 GoToKey A', 'Yes A/new/||');
         Observer.Expect('3 Next', 'Yes B/old/|A new/modified new;|');
         Observer.Expect('4 Previous', 'Yes A/new/modified new|A new/modified new;|');
+        Observer.Verify();
+    end;
+
+    [Test]
+    procedure FirstRow_List_GoToKeyLowercase_ThenNext()
+    var
+        Rows: TestPage "FRK List";
+    begin
+        Initialize();
+        Rows.OpenEdit();
+        Rows.Value.SetValue('new');
+        Observer.Observe('1 SetValue', Rows."No.".Value() + '/' + Rows.Value.Value() + '/' + Rows.Note.Value() + Stored());
+        Observer.Observe('2 GoToKey a', Format(Rows.GoToKey('a')) + ' ' + Rows."No.".Value() + '/' + Rows.Value.Value() + '/' + Rows.Note.Value() + Stored());
+        Observer.Observe('3 Next', Format(Rows.Next()) + ' ' + Rows."No.".Value() + '/' + Rows.Value.Value() + '/' + Rows.Note.Value() + Stored());
+        Observer.Expect('1 SetValue', 'A/new/||');
+        Observer.Expect('2 GoToKey a', 'No A/new/modified new|A new/modified new;|');
+        Observer.Expect('3 Next', 'Yes B/old/|A new/modified new;|');
+        Observer.Verify();
+    end;
+
+    [Test]
+    procedure FirstRow_List_ActionModifiesRec_RowNotEdited()
+    var
+        Rows: TestPage "FRK List";
+    begin
+        Initialize();
+        Rows.OpenEdit();
+        Rows.ModifyRec.Invoke();
+        Observer.Observe('1 ModifyRec', Rows."No.".Value() + '/' + Rows.Value.Value() + '/' + Rows.Note.Value() + Stored());
+        Observer.Expect('1 ModifyRec', 'A/old/by action|A old/by action;|');
         Observer.Verify();
     end;
 
@@ -1089,6 +1123,19 @@ codeunit 70507 "FRK Tests"
         Observer.Expect('1 SetValue', 'A/new/||');
         Observer.Expect('2 First', 'Yes A/new/||');
         Observer.Expect('3 ModifyRec', 'A/new/by action|A new/by action;|');
+        Observer.Verify();
+    end;
+
+    [Test]
+    procedure FirstRow_Served_ActionModifiesRec_RowNotEdited()
+    var
+        Rows: TestPage "FRK Served";
+    begin
+        Initialize();
+        Rows.OpenEdit();
+        Rows.ModifyRec.Invoke();
+        Observer.Observe('1 ModifyRec', Rows."No.".Value() + '/' + Rows.Value.Value() + '/' + Rows.Note.Value() + Stored());
+        Observer.Expect('1 ModifyRec', 'A/old/by action|A old/by action;|');
         Observer.Verify();
     end;
 

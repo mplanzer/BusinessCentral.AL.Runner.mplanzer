@@ -3,6 +3,7 @@ FRK Tests::FirstRow_Current_First_ThenAssistEdit	ASSUMED list-first-row-keeps-ed
 FRK Tests::FirstRow_Current_First_ThenRunObject	ASSUMED list-action-after-saved-edit,list-first-row-keeps-edit
 FRK Tests::FirstRow_Current_Previous_ThenAction	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_Current_Previous_ThenNext	ASSUMED list-first-row-keeps-edit
+FRK Tests::FirstRow_List_ActionModifiesRec_RowNotEdited	ASSUMED list-action-after-saved-edit
 FRK Tests::FirstRow_List_First_ThenClose	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_List_First_ThenNext	ASSUMED list-first-row-keeps-edit,list-row-saved-on-leave-shown
 FRK Tests::FirstRow_List_First_ThenRunObject	ASSUMED list-first-row-keeps-edit
@@ -18,7 +19,7 @@ FRK Tests::FirstRow_List_Previous_RowDeleted_Last	ASSUMED list-first-row-keeps-e
 FRK Tests::FirstRow_List_Previous_RowDeleted_Next	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_List_Previous_RowInsertedBefore	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_List_Previous_ThenAction	ASSUMED list-first-row-keeps-edit
-FRK Tests::FirstRow_List_Previous_ThenActionModifiesRec	ASSUMED list-first-row-keeps-edit
+FRK Tests::FirstRow_List_Previous_ThenActionModifiesRec	ASSUMED list-action-after-saved-edit,list-first-row-keeps-edit
 FRK Tests::FirstRow_List_Previous_ThenAssistEdit	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_List_Previous_ThenClose	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_List_Previous_ThenFilter	ASSUMED list-first-row-keeps-edit
@@ -37,6 +38,7 @@ FRK Tests::FirstRow_Part_First_ThenAssistEdit	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_Part_GoToRecord_ThenNext	ASSUMED list-first-row-keeps-edit
 FRK Tests::FirstRow_Part_Previous_ThenNext	ASSUMED list-first-row-keeps-edit,list-row-saved-on-leave-shown
 FRK Tests::FirstRow_Part_StoredValueValidated_Previous_ThenPageVariable	ASSUMED list-first-row-keeps-edit
-FRK Tests::FirstRow_Served_First_ThenActionModifiesRec	ASSUMED list-first-row-keeps-edit
+FRK Tests::FirstRow_Served_ActionModifiesRec_RowNotEdited	ASSUMED list-action-after-saved-edit
+FRK Tests::FirstRow_Served_First_ThenActionModifiesRec	ASSUMED list-action-after-saved-edit,list-first-row-keeps-edit
 FRK Tests::FirstRow_Served_GoToRecord_ThenNext	ASSUMED list-first-row-keeps-edit
-FRK Tests::FirstRow_Served_Previous_ThenNext	ASSUMED list-first-row-keeps-edit
+FRK Tests::FirstRow_Served_Previous_ThenNext	ASSUMED list-first-row-keeps-edit,list-row-saved-on-leave-shown

@@ -139,6 +139,7 @@ impl RowBlock {
         self.above_unread = false;
         self.saved_on_leave.clear();
         self.order_read_again = false;
+        self.edit_kept = None;
     }
 
     /// Puts rows a read brought above the rows held, which stay as they are.
@@ -151,11 +152,13 @@ impl RowBlock {
     pub fn set_rows_around_held(&mut self, rows: Vec<WindowRow>) {
         let saved = std::mem::take(&mut self.saved_on_leave);
         let order_read_again = self.order_read_again;
+        let edit_kept = self.edit_kept.take();
         self.set_rows(rows);
         self.saved_on_leave = saved;
         let rows = &self.rows;
         self.saved_on_leave.retain(|s| rows.at(&s.key).is_some());
         self.order_read_again = order_read_again;
+        self.edit_kept = edit_kept;
     }
 
     /// A move saved the row at `at`: the block holds it as `stored`, showing `shown`.
@@ -245,6 +248,7 @@ impl RowBlock {
         self.above_unread = false;
         self.saved_on_leave.clear();
         self.order_read_again = false;
+        self.edit_kept = None;
     }
 
     /// Whether no row is held and no read showed anything about the view.

@@ -21,19 +21,12 @@ impl Session {
 
     /// GoToKey and GoToRecord go to the first row and walk down from there, so onto the edited first row itself they do what First
     /// does. Onto any other row, also the edited one, they leave the row and save it.
-    pub(super) fn goes_to_edited_first_row(&mut self, st: &St, key: &[Value]) -> Result<bool, Signal> {
+    pub(super) fn goes_to_edited_first_row(&mut self, st: &St, want: &[Value]) -> Result<bool, Signal> {
         if !Self::holds_edited_row(st) {
             return Ok(false);
         }
-        let rec = self.page_rec(st);
-        let table = self.table(&rec)?;
-        let current = self.row_key(&rec)?;
-        let same = key.len() == current.len()
-            && table.keys[0].iter().zip(key).zip(&current).all(|((&f, want), now)| {
-                ops::convert(want.clone(), &table.fields[f].ty)
-                    .is_ok_and(|want| Self::same_key(std::slice::from_ref(&want), std::slice::from_ref(now)))
-            });
-        Ok(same && self.keep_first_row_edit(st)?)
+        let current = self.row_key(&self.page_rec(st))?;
+        Ok(Self::same_key(&current, want) && self.keep_first_row_edit(st)?)
     }
 
     fn holds_edited_row(st: &St) -> bool {

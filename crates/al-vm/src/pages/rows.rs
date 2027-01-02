@@ -2127,6 +2127,36 @@ impl Session {
         r
     }
 
+    /// The primary key GoToKey looks for; `None` when the values are no key of any row.
+    fn go_to_key_wanted(&mut self, st: &St, key: &[Value]) -> Result<Option<Vec<Value>>, Signal> {
+        let rec = self.page_rec(st);
+        let table = self.table(&rec)?;
+        // A lowercase text is no key of a Code field: the client compares as typed (corpus:"LT P82 TestPage":
+        // Navigation_GoToKey `lowercase` = No for 'n2' against N2). A row that is not found, as for any other missing key.
+        let lowercase_code = table.keys[0].iter().enumerate().any(|(n, &f)| {
+            matches!(&table.fields[f].ty, RtType::Code(_))
+                && matches!(key.get(n), Some(Value::Text(t)) if *t != t.to_uppercase())
+        });
+        if lowercase_code {
+            return Ok(None);
+        }
+        let want: Result<Vec<Value>, Signal> = table.keys[0]
+            .iter()
+            .enumerate()
+            .map(|(n, &f)| match key.get(n) {
+                Some(v) => ops::convert(v.clone(), &table.fields[f].ty),
+                None => Ok(self.default_value(&table.fields[f].ty)),
+            })
+            .collect();
+        // A value that is no value of the key's type is no key of any row (corpus:"LT P82 TestPage"/Navigation_GoToKey
+        // `wrong-type`: GoToKey(1) over a Code key raises the row error).
+        match want {
+            Ok(want) => Ok(Some(want)),
+            Err(Signal::Error(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     fn page_go_to_key_inner(&mut self, st: &St, key: &mut [Value]) -> Result<Value, Signal> {
         if !self.has_source(st) {
             return unsupported("GoToKey on a page without a source table");
@@ -2146,7 +2176,10 @@ impl Session {
         if self.marked_view_go_to_shown(st, key)? {
             return Ok(Value::Boolean(true));
         }
-        if self.goes_to_edited_first_row(st, key)? {
+        let want = self.go_to_key_wanted(st, key)?;
+        if let Some(want) = &want
+            && self.goes_to_edited_first_row(st, want)?
+        {
             return Ok(Value::Boolean(true));
         }
         let off_new_line = self.off_new_line_pinned(st, PageMethod::GoToKey)?;
@@ -2159,29 +2192,8 @@ impl Session {
         st.borrow_mut().take_after_new();
         let rec = self.page_rec(st);
         let table = self.table(&rec)?;
-        // A lowercase text is no key of a Code field: the client compares as typed (corpus:"LT P82 TestPage":
-        // Navigation_GoToKey `lowercase` = No for 'n2' against N2). A row that is not found, as for any other missing key.
-        let lowercase_code = table.keys[0].iter().enumerate().any(|(n, &f)| {
-            matches!(&table.fields[f].ty, RtType::Code(_))
-                && matches!(key.get(n), Some(Value::Text(t)) if *t != t.to_uppercase())
-        });
-        if lowercase_code {
+        let Some(want) = want else {
             return self.go_to_key_miss(st, &from, None, result_used);
-        }
-        let want: Result<Vec<Value>, Signal> = table.keys[0]
-            .iter()
-            .enumerate()
-            .map(|(n, &f)| match key.get(n) {
-                Some(v) => ops::convert(v.clone(), &table.fields[f].ty),
-                None => Ok(self.default_value(&table.fields[f].ty)),
-            })
-            .collect();
-        // A value that is no value of the key's type is no key of any row (corpus:"LT P82 TestPage"/Navigation_GoToKey
-        // `wrong-type`: GoToKey(1) over a Code key raises the row error).
-        let want = match want {
-            Ok(w) => w,
-            Err(Signal::Error(_)) => return self.go_to_key_miss(st, &from, None, result_used),
-            Err(e) => return Err(e),
         };
         if let Some(shown) = self.shown_row_after_swallowed_part_save(st, &want)? {
             return if shown {

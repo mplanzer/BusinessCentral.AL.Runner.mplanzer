@@ -1,6 +1,6 @@
 //! al-runner issue 13049: a namespace segment the AL compiler does not take as a name. Every expectation is the first
 //! diagnostic the AL compilers of every supported major gave for that shape (the same code and place on all). The pins are
-//! corpus must-not-compile 6600-6613, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
+//! corpus must-not-compile 6600-6614, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
 
 use super::*;
 use crate::alcodes::{keyword_member_names, keyword_namespace_names};

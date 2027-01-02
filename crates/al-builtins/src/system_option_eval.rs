@@ -116,6 +116,7 @@ const FIELD_CLASS: &[Member] = &[
     ("KeyFieldReference", 3, false),
 ];
 
+/// The members 0 to 12 by number: corpus:"W1 Handler Tests"/ActionMembers_Ordinals.
 /// The ordinals, the hidden names and their order are BC's: corpus "DTY Action Values Tests", Evaluate_Numbers_GiveTheMember and
 /// Members_VariantToInteger_IsTheirNumber (assumption `action-option-values`).
 const ACTION: &[Member] = &[

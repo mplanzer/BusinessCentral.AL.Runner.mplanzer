@@ -718,6 +718,7 @@ impl Session {
             message: al_builtins::metadata_not_found::metadata_not_found_text("Query", id),
             code: "MetadataNotFound".into(),
             stackless: Some(Assumption::QuerySaveMissingId),
+            origin: al_builtins::native::ErrorOrigin::SameText,
             read_hits: al_builtins::assumptions::HitBits::EMPTY.with(Assumption::QuerySaveMissingId),
             ..Default::default()
         });

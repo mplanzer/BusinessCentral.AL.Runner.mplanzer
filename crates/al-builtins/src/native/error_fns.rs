@@ -30,7 +30,8 @@ pub(super) fn get_last_error_text_without_customer_content(
     refuse_unpinned_text(&e, "GetLastErrorText(true)")?;
     if let Some(a) = e.stackless {
         // RecordRef.Get of a RecordId of no table or of a blank RecordId: the text (`ErrorOrigin::SameText`), where main
-        // refused (corpus PR 1877, RecordRefGetNoTableForms.al:92-1010).
+        // refused (corpus PR 1877, RecordRefGetNoTableForms.al:92-1010), and a static save of a missing query number
+        // (Query_StaticXml_MissingId_ResultUsed_TextWithoutCustomerContent, assumption `query-save-missing-id`).
         crate::assumptions::assume(a);
     }
     if e.message.is_empty() {

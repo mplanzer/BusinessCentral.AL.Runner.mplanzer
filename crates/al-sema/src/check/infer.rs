@@ -503,7 +503,7 @@ impl<'a> Checker<'a> {
         // the call binds answers it: in a table extension `self_obj` is the extended table, which does not declare it.
         if let Some(&Res::Proc { object, offset }) = self.res_at(sc, rhs)
             && let in_with = self.with_of(sc, rhs)
-            && self.reaches_try_function(sc, object, offset, in_with)
+            && self.reaches_try_function(sc, object, offset)
             // Into another type only the object's own function is measured (case 6223).
             && (*target == Ty::Boolean || object == sc.oi && !in_with)
         {
@@ -535,8 +535,9 @@ impl<'a> Checker<'a> {
     /// also in a `with` statement: corpus-pr3160:"ERR TryExt Tests" (assumption `table-extension-try-result-assigned`
     /// until both are in the pin). A function of the table itself compiled
     /// before, so it needs no answer here. Not measured, so AL0122 from None stays: an extension of another app (issue
-    /// 12318), the code of the table itself, and in a `with` statement the record of another table or a `local` procedure.
-    fn reaches_try_function(&self, sc: &Scope, object: usize, offset: usize, in_with: bool) -> bool {
+    /// 12318), the code of the table itself, and in a `with` statement the record of another table. A `with` statement
+    /// passes over a `local` one (`with_access.rs`): the caller's own then runs on the current record.
+    fn reaches_try_function(&self, sc: &Scope, object: usize, offset: usize) -> bool {
         let declared_in = self.ws.object_ast(object);
         let Some(routine) = declared_in
             .routines()
@@ -545,7 +546,7 @@ impl<'a> Checker<'a> {
             return false;
         };
         if object == sc.oi {
-            return !(in_with && routine.is_local());
+            return true;
         }
         let (caller, declaring) = (&self.ws.objects[sc.oi], &self.ws.objects[object]);
         caller.kind == ObjKind::TableExtension

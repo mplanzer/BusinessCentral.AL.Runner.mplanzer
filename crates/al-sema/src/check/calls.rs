@@ -174,6 +174,9 @@ impl<'a> Checker<'a> {
             let fit = counted.iter().filter(|f| **f).count();
             (fit, fit == counted.len(), converts)
         };
+        // A `with` statement left out an overload the code cannot access that takes these arguments.
+        let passed_over = (self.passed_over.overloads_at(sc.file, node).iter())
+            .any(|c| c.min <= argc && argc <= c.max && fit_of(c).1);
         let best_of = |hidden: bool| {
             let mut best: Option<(&Cand, usize)> = None;
             for c in cands
@@ -286,6 +289,9 @@ impl<'a> Checker<'a> {
                     && matches!(args[0], Ty::Duration)
                 {
                     ret = Ty::BigInteger;
+                }
+                if passed_over {
+                    self.passed_over.note(sc.file, node);
                 }
                 self.record_with(sc, node, target, with);
                 ret
@@ -934,7 +940,7 @@ impl<'a> Checker<'a> {
         {
             return Some(E::TypeName(Ty::Builtin(n.into())));
         }
-        None
+        self.hidden_with_member(sc, node, &n)
     }
 
     /// Static methods reachable through a type name.

@@ -1,0 +1,16 @@
+WithHiddenProcedure => {
+    id: "with-hidden-procedure",
+    assumed: "In with R do, where R is a record, a procedure of R that the code could not call as R.Name() is no member: the name means what it means next in order, a name of the record of an outer with, then the calling object's own procedure, variable or field (which reads and writes the current record, not R), then a built-in method of R or a system function of that name. Hidden is every local procedure of the table and its extensions, also the one the calling table or extension declares itself and also where R is a record of that same table; a protected procedure, in the code of an object other than the table and its extensions; and an internal procedure of another app without internalsVisibleTo for the calling app. A public procedure, a protected one in the code of the table's extensions and an internal one of the same app stay members. Of overloads only the hidden ones are left out. The same holds for a call with and without parentheses, as a statement, condition or argument, for a temporary record, an array element and a function result as the subject, and in tables, table extensions, codeunits, pages and reports. with Rec do in the table or extension that declares the procedure gives the same result either way and is no assumed step. Not served: a name that only a hidden procedure has (AL0161 on BC) keeps the call of the hidden procedure, and a with on an object that is no record keeps its refusal.",
+    tests: "None.",
+    probe: "Corpus PR 3316: tests/al-language/language/statements/control-statements/WithStatementAmbiguous.al (plain procedures) and tests/al-language/errors/tryfunction/TryFunctionInExtension.al (TryFunctions). The other shapes are standalone cells on a local BC, kept with their values in tests/neighbors/13050-with-hidden-procedure.",
+    awaiting: Awaiting {
+        issues: &[13050],
+        cases: &[
+            r#"corpus-pr3316:"LT WithAmb"/With_LocalProcedureOfCallingTable_RunsOnCurrentRecord"#,
+            r#"corpus-pr3316:"LT WithAmb"/With_LocalProcedureOfCallingTableExtension_RunsOnCurrentRecord"#,
+            r#"corpus-pr3316:"LT WithAmb"/With_HiddenProcedureOfOtherTable_CallsTheCallersProcedure"#,
+            r#"corpus-pr3316:"ERR TryExt Tests"/TableExt_LocalTry_AssignedInWith_UsesTheCurrentRecord"#,
+        ],
+        since: "2027-01-02",
+    },
+}

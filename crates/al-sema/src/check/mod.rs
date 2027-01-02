@@ -13,7 +13,7 @@
 //! `demand.rs` and `demand/` (demand-driven compile), `tdd.rs` and `tdd_decl.rs` (`--tdd`), `recordref_record_arg.rs`
 //! (a RecordRef as a run call's record), `joker_compound.rs` (compound assignment of a FieldRef value), `builtin_args.rs` (builtin arguments the AL compiler
 //! rejects: AL0130, AL0133), `assign_call.rs` (`X.M := v` that is a call), `unused_return.rs` (AL0192), `fold_overflow.rs` (AL0371),
-//! `with_region.rs` (the `with` statement), `tests.rs`.
+//! `with_region.rs` (the `with` statement), `with_access.rs` (which procedures of its record it supplies), `tests.rs`.
 
 use crate::members::{MemberTable, ProcSig};
 use crate::types::Ty;
@@ -280,13 +280,16 @@ impl Res {
         }
     }
 
-    /// The unprobed assumption the resolution rests on, if any.
-    pub fn assumption(&self) -> Option<al_builtins::assumptions::Assumption> {
-        match self {
-            Res::Assumed { assumption, .. } => Some(*assumption),
-            Res::With { inner, .. } | Res::AssignCall(inner) => inner.assumption(),
+    /// The unprobed assumptions the resolution rests on.
+    pub fn assumptions(&self) -> impl Iterator<Item = al_builtins::assumptions::Assumption> + '_ {
+        let steps = std::iter::successors(Some(self), |r| match r {
+            Res::With { inner, .. } | Res::Assumed { inner, .. } | Res::AssignCall(inner) => Some(&**inner),
             _ => None,
-        }
+        });
+        steps.filter_map(|r| match r {
+            Res::Assumed { assumption, .. } => Some(*assumption),
+            _ => None,
+        })
     }
 }
 
@@ -1224,6 +1227,8 @@ pub(crate) struct Checker<'a> {
     kept_demand: Option<demand::KeptDemand>,
     /// What the walk over the outermost `with` statement found so far, when that statement gets a region.
     with_draft: Option<with_region::WithDraft>,
+    /// The names that mean no procedure of the `with` record because it is hidden from the code.
+    passed_over: with_access::PassedOver,
     /// The page variables that a `with` statement around the code names as `CurrPage.X`.
     currpage_subjects: Vec<String>,
 }
@@ -1655,6 +1660,7 @@ pub mod tdd_decl;
 mod tests;
 mod unused_return;
 mod variant_args;
+mod with_access;
 pub(crate) mod with_region;
 
 pub(crate) use self::fit::*;

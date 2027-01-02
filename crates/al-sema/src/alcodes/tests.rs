@@ -2306,7 +2306,9 @@ fn al0122_result_of_a_try_function_of_a_table_extension() {
     assert_eq!(of(&[&public, &integer]), vec![public_integer]);
     let table_try = "table 50000 T { fields { field(1; K; Integer) { } } [TryFunction] procedure TryIt() begin end; }";
     assert!(messages(&format!("{table_try} {integer}")).is_empty());
-    // A `with` statement over a record of the same table; a `local` procedure and another table are not measured there.
+    // A `with` statement over a record of the same table; the record of another table is not served there. The caller's own
+    // `local` one runs on the current record
+    // (corpus-pr3316:"ERR TryExt Tests"/TableExt_LocalTry_AssignedInWith_UsesTheCurrentRecord).
     let with = |modifier: &str, table: &str| {
         extension(
             50001,
@@ -2316,7 +2318,7 @@ fn al0122_result_of_a_try_function_of_a_table_extension() {
         )
     };
     assert!(of(&[&with("", "T")]).is_empty());
-    assert_eq!(of(&[&with("local", "T")]), none_message);
+    assert!(of(&[&with("local", "T")]).is_empty());
     let other = "table 50009 O { fields { field(1; K; Integer) { } } } tableextension 50009 OE extends O { [TryFunction] procedure TryIt() begin end; }";
     assert_eq!(of(&[&with("", "O"), other]), none_message);
     // Not measured either: a public one of an extension in another app. The table's own function compiled before.

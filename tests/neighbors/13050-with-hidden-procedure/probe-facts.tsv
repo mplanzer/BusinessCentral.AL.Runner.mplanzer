@@ -1,0 +1,39 @@
+# axis	value	cell
+access of the procedure	local	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_NoParentheses_RunsOnCurrentRecord
+access of the procedure	protected	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_ProtectedOfExtension_CallsOwn
+access of the procedure	internal, same app	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_InternalOfSameApp_IsMember
+access of the procedure	internal, other app without a grant	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_InternalOfOtherApp_CallsOwn
+access of the procedure	public	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Nested_OuterPublic_RunsOnOuterRecord
+object that declares the procedure	table of the record	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_NoParentheses_CallsOwn
+object that declares the procedure	its extension	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_LocalOfExtension_CallsOwn
+object that declares the procedure	the calling table	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_NoParentheses_RunsOnCurrentRecord
+object that declares the procedure	another extension beside the caller	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Extension_LocalOfOtherExtension_CallsOwn
+caller	table	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_NoParentheses_RunsOnCurrentRecord
+caller	table extension	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Extension_LocalOfOtherExtension_CallsOwn
+caller	codeunit	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_NoParentheses_CallsOwn
+caller	page	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_CallsOwn
+caller	report	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Report_CallsOwn
+code	procedure	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_AsArgument_RunsOnCurrentRecord
+code	table trigger	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_InTableTrigger_RunsOnCurrentRecord
+code	OnRun with TableNo	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_OnRunWithTableNo_CallsOwn
+code	data item trigger	corpus-pr3316:"LT WithHid Tests"/With_Hidden_ReportDataItemTrigger_CallsOwn
+form of the call	without parentheses	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_NoParentheses_CallsOwn
+form of the call	argument	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_AsArgument_RunsOnCurrentRecord
+form of the call	condition	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_InCondition_RunsOnCurrentRecord
+form of the call	statement	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_Statement_CallsOwn
+form of the call	with a parameter	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_WithParameter_CallsOwn
+subject	record variable	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_NoParentheses_CallsOwn
+subject	temporary record	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_Temporary_RunsOnCurrentRecord
+subject	array element	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_ArrayElement_RunsOnCurrentRecord
+subject	function result	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_FunctionResult_RunsOnCurrentRecord
+subject	Rec	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_WithRec_RunsOnCurrentRecord
+what has the name next	own procedure	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_NoParentheses_CallsOwn
+what has the name next	outer with	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Nested_OuterPublic_RunsOnOuterRecord
+what has the name next	implicit record	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_ImplicitRecordFirst
+what has the name next	global variable	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_GlobalVariable_IsRead
+what has the name next	local variable	corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_LocalVariable_IsRead
+what has the name next	own field	corpus-pr3316:"LT WithHid Tests"/With_Hidden_OtherTable_OwnField_IsRead
+what has the name next	built-in of the record	corpus-pr3316:"LT WithHid Tests"/With_Hidden_OtherTable_NamedLikeBuiltIn_IsTheBuiltIn
+what has the name next	system function	corpus-pr3316:"LT WithHid Tests"/With_Hidden_OtherTable_SystemFunction_IsCalled
+what has the name next	public overload	corpus-pr3316:"LT WithHid Tests"/With_Hidden_SameTable_PublicOverloadBesideLocalOne_IsMember
+what has the name next	nothing	NOT MEASURED does not compile (must-not-compile 6405 of corpus PR 3316), so there is no run to measure

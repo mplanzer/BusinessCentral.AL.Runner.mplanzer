@@ -38,6 +38,7 @@ impl<'a> Checker<'a> {
             keep_demand: false,
             kept_demand: None,
             with_draft: None,
+            passed_over: Default::default(),
             currpage_subjects: Vec::new(),
         }
     }
@@ -78,6 +79,7 @@ impl<'a> Checker<'a> {
         if let Res::Proc { object, offset } = r.inner() {
             self.calls.push((*object, *offset));
         }
+        let r = self.passed_over.mark(sc.file, node, r);
         let range = node.text_range();
         self.resolutions
             .insert((sc.file, range.start().into(), range.end().into()), r);

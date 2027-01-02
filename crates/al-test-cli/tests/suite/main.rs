@@ -396,6 +396,7 @@ mod validate_view_refresh_8698;
 mod values_allowed_setvalue;
 mod view_object_constant_unique;
 mod with_any_subject;
+mod with_hidden_procedure;
 mod with_recordref_subject;
 mod with_statement;
 mod worksheet_validate_temp_part;

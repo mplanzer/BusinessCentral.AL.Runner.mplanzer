@@ -114,6 +114,18 @@ pub(crate) struct With {
     /// The start offset of the statement.
     at: usize,
     source: Source,
+    /// The subject is `Rec` or `this` in the code of a table or table extension.
+    current_record: bool,
+}
+
+impl With {
+    pub(super) fn subject_type(&self) -> &Ty {
+        &self.ty
+    }
+
+    pub(super) fn is_current_record(&self) -> bool {
+        self.current_record
+    }
 }
 
 /// What the subject of a `with` statement is.
@@ -419,29 +431,41 @@ impl<'a> Checker<'a> {
     /// statement whose subject has it. With `called` only a member that can be called counts.
     pub(crate) fn with_name(&mut self, sc: &Scope, node: &SyntaxNode, n: &str, called: bool) -> Option<E> {
         for w in sc.withs.clone().iter().rev() {
-            let Some(mut e) = self.with_member(sc, w, n) else {
+            let Some(mut e) = self.with_member(sc, w, node, n) else {
                 continue;
             };
             match &mut e {
-                E::Callable(cs) => cs.iter_mut().for_each(|c| c.with_off = Some(w.at)),
+                E::Callable(cs) => self.supplied_by(w, node, cs),
                 _ if called => continue,
-                _ => {}
+                _ => self.supplied_by(w, node, &mut []),
             }
             if !called && let Some(r) = self.field_res(sc, &w.ty, n) {
                 self.record_with(sc, node, r, Some(w.at));
             }
-            if let Some(draft) = &mut self.with_draft {
-                draft.supplied.insert(node.text_range().start().into(), w.at);
-            }
             return Some(e);
         }
-        None
+        self.implicit_record_after_with(sc, node, n)
+    }
+
+    /// Notes that statement `w` supplies the name at `node`, where it means the candidates `cs`.
+    pub(super) fn supplied_by(&mut self, w: &With, node: &SyntaxNode, cs: &mut [Cand]) {
+        cs.iter_mut().for_each(|c| c.with_off = Some(w.at));
+        if let Some(draft) = &mut self.with_draft {
+            draft.supplied.insert(node.text_range().start().into(), w.at);
+        }
+    }
+
+    /// The outermost statement gets no region: its body has a shape that is not served there.
+    pub(super) fn no_region(&mut self) {
+        if let Some(draft) = &mut self.with_draft {
+            draft.unserved = true;
+        }
     }
 
     /// Member `name` of the subject of `with`. The data items, elements and controls of an object are no members of a
     /// variable of it (corpus-pr3073:"WOBFlow"/F06_QueryBuiltins, corpus-pr3073:"WOBNames"/N13_QueryColumnVsGlobal),
     /// except the columns of a query.
-    fn with_member(&mut self, sc: &Scope, with: &With, name: &str) -> Option<E> {
+    fn with_member(&mut self, sc: &Scope, with: &With, node: &SyntaxNode, name: &str) -> Option<E> {
         if with.source == Source::Class {
             let members = self.static_members(&with.ty, name)?;
             // A type name with a method that only a value has was not measured.
@@ -463,7 +487,10 @@ impl<'a> Checker<'a> {
             )
         })?;
         match e {
-            E::Callable(cs) => self.without_local_procedures(sc, with, name, cs).map(E::Callable),
+            E::Callable(cs) => {
+                let cs = self.accessible_in_with(sc, with, node, cs)?;
+                self.without_local_procedures(sc, with, name, cs).map(E::Callable)
+            }
             e => self.control_member(sc, &with.ty, name, e),
         }
     }
@@ -625,7 +652,14 @@ impl<'a> Checker<'a> {
         let found = self.diags.len();
         if known {
             let at = usize::from(node.text_range().start());
-            sc.withs.push(With { ty: t, at, source });
+            let current_record = matches!(self.ws.objects[sc.oi].kind, ObjKind::Table | ObjKind::TableExtension)
+                && matches!(self.res_at(sc, &subject), Some(Res::Global(name)) if name == "rec");
+            sc.withs.push(With {
+                ty: t,
+                at,
+                source,
+                current_record,
+            });
         }
         body.iter().for_each(|b| self.walk(sc, b));
         if known {
@@ -758,6 +792,7 @@ impl<'a> Checker<'a> {
         let types = std::mem::take(&mut self.types);
         let resolutions = std::mem::take(&mut self.resolutions);
         let written = self.diags.len();
+        self.passed_over.copy_to(sc.file, &region.origins);
         self.walk(sc, &body);
         region.types = std::mem::replace(&mut self.types, types);
         region.resolutions = std::mem::replace(&mut self.resolutions, resolutions);

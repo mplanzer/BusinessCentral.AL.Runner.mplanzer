@@ -167,6 +167,7 @@ closed_check! {
     saved_before_run_object: !*saved_before_run_object,
     set_value_held: !*set_value_held,
     set_value_changed: !*set_value_changed,
+    set_value_validated: !*set_value_validated,
     set_value_changed_rec: !*set_value_changed_rec,
     inserted_row_unsaved: !*inserted_row_unsaved,
     modify_vetoed: modify_vetoed.is_none(),

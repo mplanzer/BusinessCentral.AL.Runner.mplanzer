@@ -106,6 +106,8 @@ impl Session {
         if self.pinned_document_view(st, start, change) {
             return Ok(false);
         }
+        // On a list too, where the edit was saved before the action (corpus branch first-row-keeps-edit,
+        // FirstRow_List_Previous_ThenActionModifiesRec).
         if matches!(change, RowChange::Written) && self.is_list(st) && start.in_store && !st.borrow().dirty {
             assume(Assumption::ListActionAfterSavedEdit);
             return Ok(false);

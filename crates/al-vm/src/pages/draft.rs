@@ -823,6 +823,7 @@ impl Session {
             let mut s = st.borrow_mut();
             let held = std::mem::take(&mut s.set_value_held);
             let changed = std::mem::take(&mut s.set_value_changed);
+            s.set_value_validated = false;
             let inserted = std::mem::take(&mut s.inserted_row_unsaved);
             kept || inserted || (held && s.running_action.is_some()) || (changed && s.part_call_saving.is_some())
         };

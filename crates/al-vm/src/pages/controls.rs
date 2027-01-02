@@ -78,7 +78,9 @@ impl Session {
         if r.is_ok() && st.borrow().dirty && !st.borrow().draft {
             let changed = (dirty_before && st.borrow().set_value_changed)
                 || row_before.is_some_and(|before| !Self::same_values(&before, &self.page_rec(st).borrow().fields));
+            let validated = page_of(&engine, st).controls[idx].trigger("onvalidate").is_some();
             let mut s = st.borrow_mut();
+            s.set_value_validated = validated || (dirty_before && s.set_value_validated);
             s.set_value_held = true;
             s.set_value_changed = changed;
         }

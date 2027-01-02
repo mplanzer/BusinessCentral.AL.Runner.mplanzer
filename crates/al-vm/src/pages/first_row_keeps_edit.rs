@@ -1,6 +1,8 @@
-//! Previous and First on the first row of a list whose edit is not saved yet: BC saves nothing, runs no trigger and leaves the
-//! row as it is shown; the edit waits for the next move off the row, a page action or Close. Entry point:
-//! `stays_on_edited_first_row` (by `page_move`).
+//! The first row of a list holds an edit of the test, and a move stays on it: Previous, First, GoToRecord and GoToKey of that row
+//! save nothing, run no trigger and leave the row as it is shown; the next move off the row, a page action or Close saves it, also
+//! when the stored value was typed again in between (corpus-pr2895:"SRS Tests"/EditedFirstRow_List_Previous_SavesNothing,
+//! corpus-pr2895:"SRS Tests"/EditedFirstRow_List_First_SavesNothing, assumption list-first-row-keeps-edit). Entry points:
+//! `stays_on_edited_first_row` (by `page_move`), `goes_to_edited_first_row` (by `page_go_to_key`), `takes_kept_edit` (by the save).
 
 use super::*;
 use al_builtins::assumptions::{Assumption, assume};
@@ -46,9 +48,19 @@ impl Session {
             && s.trigger_errors.is_empty()
     }
 
+    /// A SetValue of the value shown on a control without OnValidate is no edit
+    /// (corpus branch first-row-keeps-edit, FirstRow_List_StoredValueOnly_Previous_Close).
+    fn edited_by_client(&self, st: &St) -> bool {
+        let s = st.borrow();
+        s.set_value_changed
+            || s.set_value_validated
+            || !Self::same_values(&self.page_rec(st).borrow().fields, &self.page_xrec_fields(st))
+    }
+
     /// Whether the cursor stands on the first row of the view and the row holds an edit: the edit is kept from here on.
     fn keep_first_row_edit(&mut self, st: &St) -> Result<bool, Signal> {
         if !Self::holds_edited_row(st)
+            || !self.edited_by_client(st)
             || !self.is_list(st)
             || Self::shows_marked_view(st)
             || self.tree_indentation(st).is_some()

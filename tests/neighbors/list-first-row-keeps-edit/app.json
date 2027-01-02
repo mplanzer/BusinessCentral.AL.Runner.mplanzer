@@ -1,0 +1,17 @@
+{
+  "id": "35578162-7ecf-5f18-87fe-e8e61ac00de1",
+  "name": "Neighbors list first row keeps edit",
+  "publisher": "al-runner neighbors",
+  "version": "1.0.0.0",
+  "platform": "27.0.0.0",
+  "application": "27.0.0.0",
+  "runtime": "16.0",
+  "target": "Cloud",
+  "idRanges": [
+    {
+      "from": 70500,
+      "to": 70699
+    }
+  ],
+  "dependencies": []
+}

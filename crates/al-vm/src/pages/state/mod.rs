@@ -855,6 +855,8 @@ pub struct PageState {
     /// With `set_value_held`: one of those SetValue changed the row, also when a later one set it back
     /// (`part_call_stores_pending.rs` `holds_stored_values`).
     pub set_value_changed: bool,
+    /// With `set_value_held`: one of those SetValue ran the OnValidate of its control (`first_row_keeps_edit.rs`).
+    pub set_value_validated: bool,
     /// While the row is dirty: a SetValue changed a value of Rec since the row was read (`Session::note_set_value`).
     pub set_value_changed_rec: bool,
     /// While the row is dirty: an expression control's SetValue inserted it, so the next save modifies it (`expr_set_value.rs`).

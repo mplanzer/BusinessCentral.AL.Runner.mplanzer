@@ -166,7 +166,9 @@ impl RowBlock {
             std::mem::replace(&mut row.shown, shown),
         );
         let key = row.key.clone();
-        if self.saved_at(at).is_none() {
+        if let Some(saved) = (self.saved_on_leave.iter_mut()).find(|s| same_key(&s.key, &key)) {
+            saved.read_again = false;
+        } else {
             self.saved_on_leave.push(SavedRow {
                 key,
                 stored,

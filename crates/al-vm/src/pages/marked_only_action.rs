@@ -953,6 +953,9 @@ impl Session {
         triggers_before: u64,
         from: Option<Vec<Value>>,
     ) -> Result<(), Signal> {
+        if st.borrow().window.edit_kept.is_some() {
+            return Ok(());
+        }
         let stayed = match from {
             Some(from) => Self::same_key(&self.row_key(&self.page_rec(st))?, &from),
             None => false,

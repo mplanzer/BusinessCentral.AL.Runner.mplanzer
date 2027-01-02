@@ -691,7 +691,6 @@ impl Session {
         if name == PageMethod::GoToKey
             && moved
             && st.borrow().open
-            && st.borrow().window.edit_kept.is_none()
             && !Self::shows_marked_view(st)
             && self.is_list(st)
             && self.declares(st, "onaftergetrecord")

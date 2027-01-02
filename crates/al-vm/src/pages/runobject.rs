@@ -128,7 +128,7 @@ impl Session {
         // (corpus:"Probe RunObject Contracts"/RunObject_PageTargetThatWrote_HostIsReadAgain, corpus:"Probe RunObject Contracts"/WriteThroughCard, corpus:"Probe RunObject Contracts"/RunObject_CodeunitTarget_HostIsReadAgain_EvenWhenItWroteNothing).
         self.reread_host_row(st, true)?;
         if saved && self.is_list(st) && self.parts_without_row_triggers(st) {
-            // The factbox of a list shows the saved row.
+            // The factbox of a list shows the saved row (corpus branch first-row-keeps-edit, FirstRow_Current_First_ThenRunObject).
             al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::ListActionAfterSavedEdit);
             self.sync_parts(st)?;
         }

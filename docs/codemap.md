@@ -190,6 +190,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `ext_validate_order.rs`: Table extension trigger order. Entry: `Session::ext_lists`.
 - `pages/` (190 files): Page test client (ADR-012). Entry: `page_call`.
 - `pages/action_save.rs`: Client saves around a page action. Entry: `client_saves_after_action`.
+- `pages/first_row_keeps_edit.rs`: The first row of a list holds an edit and a move stays on it: saved when the row is left. Entry: `stays_on_edited_first_row`.
 - `pages/close_without_row.rs`: Page close without a row. Entry: `close_without_row`.
 - `pages/closed_on_no_row.rs`: Modal page closed on no row. Entry: `select_after_close_on_no_row`.
 - `pages/forced_close_events.rs`: Forced close events. Entry: `run_forced_close_code`.

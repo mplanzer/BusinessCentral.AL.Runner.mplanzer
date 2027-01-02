@@ -28,10 +28,10 @@ pub(super) fn get_last_error_text_without_customer_content(
     e.text_hits = e.text_hits.without(worded);
     e.mark_read();
     refuse_unpinned_text(&e, "GetLastErrorText(true)")?;
-    if e.stackless {
+    if let Some(a) = e.stackless {
         // RecordRef.Get of a RecordId of no table or of a blank RecordId: the text (`ErrorOrigin::SameText`), where main
         // refused (corpus PR 1877, RecordRefGetNoTableForms.al:92-1010).
-        crate::assumptions::assume(crate::assumptions::Assumption::RecordRefGetRecordIdNoTableError);
+        crate::assumptions::assume(a);
     }
     if e.message.is_empty() {
         return Ok(Value::Text(String::new().into()));
@@ -184,8 +184,8 @@ pub(super) fn get_last_error_call_stack(
 ) -> Result<Value, Signal> {
     let e = ctx.last_error().for_unmeasured_reader();
     e.mark_read_beside_text();
-    if e.stackless {
-        crate::assumptions::assume(crate::assumptions::Assumption::RecordRefGetRecordIdNoTableError);
+    if let Some(a) = e.stackless {
+        crate::assumptions::assume(a);
         return Ok(Value::Text(String::new().into()));
     }
     if e.call_stack.is_empty() && !(e.message.is_empty() && e.code.is_empty()) {

@@ -111,9 +111,9 @@ impl Session {
     /// static save is refused.
     fn query_save_denied(run: QueryReader, checked: Result<(), Signal>) -> Result<(), Signal> {
         match checked {
-            Err(Signal::Error(_)) if run.static_save => unsupported(
-                "a static Query.SaveAsCsv or Query.SaveAsXml of a query the permission set denies (its error is not pinned)",
-            ),
+            Err(Signal::Error(_)) if run.static_save => {
+                unsupported("a static save of a query the permission set denies (its error is not pinned)")
+            }
             other => other,
         }
     }

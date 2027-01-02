@@ -1,4 +1,4 @@
-//! A static `Query.SaveAsCsv(Number, OutStream)` and `Query.SaveAsXml(Number, OutStream)` under a restricted set check the
+//! A static `Query.SaveAsCsv(Number, OutStream)`, `Query.SaveAsXml(Number, OutStream)` and `Query.SaveAsJson(Number, OutStream)` under a restricted set check the
 //! query of that number, not the query of the last instance call in the session (al-runner issue 7612). The check is the one
 //! `Query.Open` takes (corpus:"LT Y24 Perm Execute"/Y24_P20_ExecuteTableDataOnly, Query Execute denied). A granted query saves; what a denied one raises in
 //! SaveAs is not pinned, so that is refused.
@@ -25,6 +25,9 @@ codeunit 50000 T { Subtype = Test; TestPermissions = Disabled;
   [Test] procedure XmlOfDeniedAfterGranted() var Row: Record "Q Row" temporary; Q: Query "Granted Q"; OutS: OutStream; begin
     Restrict(); Q.Open(); Q.Close(); Row.Data.CreateOutStream(OutS);
     asserterror Query.SaveAsXml(Query::"Denied Q", OutS); Error(GetLastErrorCode()); end;
+  [Test] procedure JsonOfDenied() var Row: Record "Q Row" temporary; OutS: OutStream; begin
+    Restrict(); Row.Data.CreateOutStream(OutS);
+    asserterror Query.SaveAsJson(Query::"Denied Q", OutS); Error(GetLastErrorCode()); end;
   [Test] procedure CsvOfGranted() var Row: Record "Q Row" temporary; OutS: OutStream; begin
     Restrict(); Row.Data.CreateOutStream(OutS);
     if Query.SaveAsCsv(Query::"Granted Q", OutS) then Error('saved'); Error('not saved'); end;
@@ -40,7 +43,12 @@ fn static_save_as_checks_the_query_of_its_number() {
             .unwrap_or_else(|| panic!("{name} in {o:?}"))
             .1
     };
-    for name in ["CsvOfDeniedFirst", "CsvOfDeniedAfterGranted", "XmlOfDeniedAfterGranted"] {
+    for name in [
+        "CsvOfDeniedFirst",
+        "CsvOfDeniedAfterGranted",
+        "XmlOfDeniedAfterGranted",
+        "JsonOfDenied",
+    ] {
         match get(name) {
             Outcome::NotRun(why) => assert!(why.contains("the permission set denies"), "{name}: {why}"),
             other => panic!("{name}: {other:?}"),
@@ -57,13 +65,15 @@ codeunit 50000 T { Subtype = Test;
     Row.Data.CreateOutStream(OutS); if Query.SaveAsCsv(50102, OutS) then Error('saved'); Error('not saved'); end;
   [Test] procedure XmlOfShell() var Row: Record "Q Row" temporary; OutS: OutStream; begin
     Row.Data.CreateOutStream(OutS); if Query.SaveAsXml(50102, OutS) then Error('saved'); Error('not saved'); end;
+  [Test] procedure JsonOfShell() var Row: Record "Q Row" temporary; OutS: OutStream; begin
+    Row.Data.CreateOutStream(OutS); if Query.SaveAsJson(50102, OutS) then Error('saved'); Error('not saved'); end;
   [Test] procedure CsvOfUnknown() var Row: Record "Q Row" temporary; OutS: OutStream; begin
     Row.Data.CreateOutStream(OutS); if Query.SaveAsCsv(50199, OutS) then Error('saved'); Error('not saved'); end;
 }
 "#;
 
-/// A query of a dependency app that was not compiled is refused (BC finds it); an unknown id keeps main's No
-/// (corpus:"LT XpT Query Save"/SaveAsCsv_UnknownQueryId) unless the run skipped a dependency app.
+/// A query of a dependency app that was not compiled is refused (BC finds it); an unknown id answers No with the answer used
+/// (corpus:"LT P105 XmlQry Tests"/P105_SaveAsCsv_Stream_UnknownId) unless the run skipped a dependency app.
 #[test]
 fn static_save_as_of_an_uncompiled_or_skipped_query_refuses() {
     let shell = |p: &mut al_ir::Program| {
@@ -72,7 +82,7 @@ fn static_save_as_of_an_uncompiled_or_skipped_query_refuses() {
     };
     let o = outcomes_edited(SHELL_SRC, shell, Vec::new());
     let get = |o: &[(String, Outcome)], name: &str| o.iter().find(|(n, _)| n == name).expect(name).1.clone();
-    for name in ["CsvOfShell", "XmlOfShell"] {
+    for name in ["CsvOfShell", "XmlOfShell", "JsonOfShell"] {
         match get(&o, name) {
             Outcome::NotRun(why) => assert!(why.contains("was not compiled"), "{name}: {why}"),
             other => panic!("{name}: {other:?}"),

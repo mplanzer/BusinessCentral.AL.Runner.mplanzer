@@ -917,12 +917,12 @@ impl Session {
         assume(Assumption::EvaluateRecordIdUnknownTableNumber);
         assume(Assumption::RecordRefGetRecordIdNoTableError);
         if self.ret_used {
-            let message = al_builtins::metadata_not_found::metadata_not_found_text(i64::from(n));
+            let message = al_builtins::metadata_not_found::metadata_not_found_text("Table", i64::from(n));
             self.set_last_error_of_builtin(al_builtins::native::AlError {
                 exception_message: Some(message.replace('\\', "\r\n")),
                 message,
                 code: "MetadataNotFound".into(),
-                stackless: true,
+                stackless: Some(Assumption::RecordRefGetRecordIdNoTableError),
                 origin: al_builtins::native::ErrorOrigin::SameText,
                 exception: ExceptionKind::MetadataNotFound,
                 ..Default::default()

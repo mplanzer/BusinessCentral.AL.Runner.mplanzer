@@ -27,10 +27,11 @@ pub struct AlError {
     /// `started_open.rs` `caught_not_opened`).
     pub earlier: Option<Box<AlError>>,
     /// BC gives the error no AL call stack: `GetLastErrorCallStack` answers `''` (every other reader keeps the frames the VM
-    /// adds). Set only at measured raise sites: `RecordRef.Get` of a RecordId of no table and of a blank RecordId
+    /// adds), by the assumption it rests on. Set only at measured raise sites: a static save of a query number no query has with
+    /// its result used (al-vm `queries.rs` `query_save_missing`), and `RecordRef.Get` of a RecordId of no table and of a blank RecordId
     /// (format-evaluate/RecordRefGetNoTableLastError.al:119-355, RecordRefGetNoTableForms.al:92-1010, corpus PR 1877). Its
-    /// readers, `GetLastErrorCallStack` and `GetLastErrorText(true)`, mark assumption `recordref-get-record-id-no-table-error`.
-    pub stackless: bool,
+    /// readers, `GetLastErrorCallStack` and `GetLastErrorText(true)`, mark the assumption.
+    pub stackless: Option<crate::assumptions::Assumption>,
     /// The assumptions whose answer is the text, code or frames of this error where the rest of the call kept main's answer:
     /// each reader of the last error marks them (`AlError::mark_read`), so a test that reads only the call's result stays
     /// clean. Set only for the error an empty-stream `ImportStream` with its result used leaves (`media.rs` `empty_import`),

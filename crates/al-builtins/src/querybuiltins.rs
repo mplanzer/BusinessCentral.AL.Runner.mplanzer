@@ -30,4 +30,5 @@ query_methods! {
     "Query.SaveAsCsv#2" => "SaveAsCsv",
     "Query.SaveAsCsv#4" => "SaveAsCsvStatic",
     "Query.SaveAsXml#4" => "SaveAsXmlStatic",
+    "Query.SaveAsJson#2" => "SaveAsJsonStatic",
 }

@@ -340,11 +340,8 @@ impl Session {
         args: &mut [Value],
     ) -> Result<Value, Signal> {
         self.note_other_tx_call();
-        if method == "SaveAsCsvStatic" {
-            return self.query_save_csv_static(args);
-        }
-        if method == "SaveAsXmlStatic" {
-            return self.query_save_xml_static_op(args);
+        if let Some(save) = method.strip_suffix("Static") {
+            return self.query_save_static(save, args);
         }
         let qs: Qs = match recv {
             Some(Value::Query(q)) => q.clone(),
@@ -650,7 +647,7 @@ impl Session {
         self.query_save_answer(failed)
     }
 
-    /// The query object of a static `Query.SaveAsXml` or `Query.SaveAsCsv` with the id `id`: `Some` for a compiled query,
+    /// The query object of the static save `method` with the id `id`: `Some` for a compiled query,
     /// `None` for an id no loaded app declares. A query of a dependency app that was not compiled, and an id that may belong
     /// to a dependency app the run skipped, are refused: BC finds that query, writes its file and answers Yes.
     fn query_static_object(&self, method: &str, id: i64) -> Result<Option<usize>, Signal> {
@@ -676,52 +673,55 @@ impl Session {
         Ok(None)
     }
 
-    /// `Query.SaveAsXml(Number, OutStream)`. Of a query: the file of the instance call with no filters, and Yes
-    /// (corpus:"LT SM QryXml Content"/SaveAsXml_Static_Content). Of an id no query has: No, and
-    /// nothing raises (corpus:"LT P105 XmlQry Tests"/P105_SaveAsXml_Stream_NameFilter, corpus:"LT P105 XmlQry Tests"/P105_SaveAsXml_Stream_UnknownId). With the answer dropped that raises MetadataNotFound
-    /// (corpus:"LT CG Query Leads"/SaveAs_UnknownQueryId_Errors), served from the callers corpus PR 1716 measures (`Session::missing_object_of_run`)
-    /// and refused from every other.
-    fn query_save_xml_static_op(&mut self, args: &[Value]) -> Result<Value, Signal> {
-        let Some(Value::Integer(id)) = args.first() else {
-            return unsupported("Query.SaveAsXml with an id that is not an integer");
+    /// The static `Query.SaveAsXml`, `SaveAsJson` and `SaveAsCsv` (`method`) of a query number. Of a query: the file of the
+    /// query variable with no filters, and Yes (corpus:"LT SM QryXml Content"/SaveAsXml_Static_Content; SaveAsJson: assumption
+    /// `query-static-save-as-json`). Of a number no query has: [`Session::query_save_missing`].
+    fn query_save_static(&mut self, method: &str, args: &[Value]) -> Result<Value, Signal> {
+        let id = match args.first() {
+            Some(Value::Integer(n)) => i64::from(*n),
+            other => return unsupported(format!("Query.{method} with {}", other.describe())),
         };
-        let Some(object) = self.query_static_object("SaveAsXml", i64::from(*id))? else {
-            if !self.ret_used {
-                let run = crate::missing_object::RunById::QuerySaveAsXml;
-                return Err(self.missing_object_of_run(run, i64::from(*id), args.len()));
-            }
-            return Ok(Value::Boolean(false));
+        let Some(object) = self.query_static_object(method, id)? else {
+            return self.query_save_missing(method, id, args.len());
         };
         let engine = self.engine.clone();
         let def = engine.program.objects[object].query.as_ref().expect("a query object");
         engine.tables.mark(object);
         for a in &def.assumes {
-            al_builtins::assumptions::assume(*a);
+            assume(*a);
         }
-        self.refuse_query_read_while_deferred(def, "SaveAsXml")?;
+        self.refuse_query_read_while_deferred(def, method)?;
         let qs = Self::static_save_variable(object);
-        self.query_save_as_with(QueryReader::static_save(object), def, &qs, "SaveAsXml", args.get(1))
+        let reader = QueryReader::static_save(object);
+        if method == "SaveAsCsv" {
+            return self.query_save_csv(reader, def, &qs, &args[1..]);
+        }
+        if method == "SaveAsJson" {
+            assume(Assumption::QueryStaticSaveAsJson);
+        }
+        self.query_save_as_with(reader, def, &qs, method, args.get(1))
     }
 
-    /// `Query.SaveAsCsv(Number, OutStream)`: the query of that id with no filters. An id no query has writes nothing and
-    /// raises nothing (corpus:"LT XpT Query Save"/SaveAsCsv_UnknownQueryId).
-    fn query_save_csv_static(&mut self, args: &[Value]) -> Result<Value, Signal> {
-        let id = match args.first() {
-            Some(Value::Integer(n)) => *n,
-            other => return unsupported(format!("Query.SaveAsCsv with {}", other.describe())),
-        };
-        let Some(object) = self.query_static_object("SaveAsCsv", i64::from(id))? else {
-            return Ok(Value::Boolean(false));
-        };
-        let engine = self.engine.clone();
-        let def = engine.program.objects[object].query.as_ref().expect("a query object");
-        engine.tables.mark(object);
-        for a in &def.assumes {
-            al_builtins::assumptions::assume(*a);
+    /// A static save of the number `id` that no query has. It writes nothing and looks at no other argument. With the answer
+    /// used: No, and nothing raises (corpus:"LT P105 XmlQry Tests"/P105_SaveAsXml_Stream_UnknownId, P105_SaveAsCsv_Stream_UnknownId;
+    /// SaveAsJson: assumption `query-save-missing-id`), and the last error is BC's MetadataNotFound of the query without a call
+    /// stack (same assumption, marked by its readers). With the answer dropped: the missing-object error
+    /// ([`Session::missing_query_of_save`]).
+    fn query_save_missing(&mut self, method: &str, id: i64, args: usize) -> Result<Value, Signal> {
+        if !self.ret_used {
+            return Err(self.missing_query_of_save(method, id, args));
         }
-        self.refuse_query_read_while_deferred(def, "SaveAsCsv")?;
-        let qs = Self::static_save_variable(object);
-        self.query_save_csv(QueryReader::static_save(object), def, &qs, &args[1..])
+        if method == "SaveAsJson" {
+            assume(Assumption::QuerySaveMissingId);
+        }
+        self.set_last_error_of_builtin(AlError {
+            message: al_builtins::metadata_not_found::metadata_not_found_text("Query", id),
+            code: "MetadataNotFound".into(),
+            stackless: Some(Assumption::QuerySaveMissingId),
+            read_hits: al_builtins::assumptions::HitBits::EMPTY.with(Assumption::QuerySaveMissingId),
+            ..Default::default()
+        });
+        Ok(Value::Boolean(false))
     }
 
     /// A read of query `def` by `method` (Open, Read, SaveAsXml, SaveAsJson or SaveAsCsv, of an instance or static) while an

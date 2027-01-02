@@ -195,6 +195,26 @@ impl Session {
         }
     }
 
+    /// The missing-object error of a static save of query `id`, which no app declares, with its answer dropped; `method` is the
+    /// save and `args` its argument count. SaveAsXml: [`Session::missing_object_of_run`]. SaveAsCsv and SaveAsJson raise the same
+    /// error, whatever the format arguments are: pinned for the number and the OutStream in a try function of the test codeunit
+    /// (corpus:"LT CG Query Leads"/SaveAs_UnknownQueryId_Errors), elsewhere assumption `query-save-missing-id`. From a caller no
+    /// cell measures only the code is known, and a read of the text refuses.
+    pub(crate) fn missing_query_of_save(&self, method: &str, id: i64, args: usize) -> Signal {
+        if method == "SaveAsXml" {
+            return self.missing_object_of_run(RunById::QuerySaveAsXml, id, args);
+        }
+        let pinned = args == 2 && self.pinned_named_caller("Query");
+        if !pinned {
+            al_builtins::assumptions::assume(Assumption::QuerySaveMissingId);
+        }
+        match self.named_caller() {
+            Some(caller) if pinned => self.missing_object_from("Query", id, caller),
+            Some(caller) => self.assumed_caller(self.missing_object_from("Query", id, caller)),
+            None => self.unknown_caller("Query", id),
+        }
+    }
+
     /// `sig` with the mark of assumption `missing-object-caller` on its text: only a read of the text depends on the caller.
     fn assumed_caller(&self, mut sig: Signal) -> Signal {
         if let Signal::Error(e) = &mut sig {
@@ -460,7 +480,8 @@ impl Session {
     ///   Execute_InvalidIds) and `Page.RunModal` (corpus:"LT P70 RunModal Field"/RunModal_UnknownPageId);
     /// - a try function of the test codeunit, below the test method and only its own procedures: a table
     ///   (recordref-fieldref/recordref/RecordRefOpenSystemTables.al, corpus:"LT RecordRef Open System"/RecordRef_Open_SystemTables_ByNumber),
-    ///   a report, a page and an XmlPort (corpus:"W5 Missing Object Tests"/MissingReport_Page_XmlPort).
+    ///   a report, a page and an XmlPort (corpus:"W5 Missing Object Tests"/MissingReport_Page_XmlPort), and a query
+    ///   (corpus:"LT CG Query Leads"/SaveAs_UnknownQueryId_Errors).
     fn pinned_named_caller(&self, kind: &str) -> bool {
         let base = self.test_frame_base();
         if self.in_test_method_itself() {
@@ -473,7 +494,7 @@ impl Session {
             && self.is_test_method(self.frames[base], self.call_stack[base].routine)
             && (base + 1..calling).all(|i| attributes(i).is_empty())
             && matches!(attributes(calling), [a] if a.name.eq_ignore_ascii_case("TryFunction"))
-            && matches!(kind, "Table" | "Report" | "Page" | "XmlPort")
+            && matches!(kind, "Table" | "Report" | "Page" | "XmlPort" | "Query")
     }
 
     /// The missing-object error of `RecordRef.Get(R)` as a statement, where R is a RecordId of table `n` that no table has
@@ -523,7 +544,7 @@ impl Session {
             None => (self.missing_object("Table", n), ExceptionKind::Unknown),
         };
         if let Signal::Error(e) = &mut sig {
-            e.stackless = true;
+            e.stackless = Some(Assumption::RecordRefGetRecordIdNoTableError);
             e.origin = al_builtins::native::ErrorOrigin::SameText;
             e.exception = exception;
         }
@@ -639,7 +660,7 @@ impl Session {
         }
         Signal::Error(Box::new(al_builtins::native::unpinned_text_error(
             "AL:MetadataNotFound",
-            "the caller the missing-object error names for a page opened at no try depth by a frame no cell measures",
+            "the caller the missing-object error names for a page opened at no try depth or a query saved by a frame no cell measures",
         )))
     }
 

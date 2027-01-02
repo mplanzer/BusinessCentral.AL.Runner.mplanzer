@@ -15,16 +15,9 @@ use al_ir::PageType::{
     self, Card, ConfirmationDialog, Document, List, ListPlus, NavigatePage, StandardDialog, Worksheet,
 };
 
-/// The argument of a close trigger asked with `action`.
+/// The argument of a close trigger asked with `action`: a member of `Action`, also one AL cannot name (`Preview`, `Print`).
 pub(in crate::pages) fn action_value(action: &str) -> Value {
-    use al_builtins::{sysenum::CLOSE_ACTION_MEMBERS, value::ACTION_MEMBERS};
-    let named: &[&str] = match action {
-        "Preview" | "Print" => &CLOSE_ACTION_MEMBERS,
-        _ => &ACTION_MEMBERS,
-    };
-    let members: std::sync::Arc<[String]> = named.iter().map(|m| m.to_string()).collect();
-    let ordinal = named.iter().position(|m| *m == action).unwrap_or(0) as i32;
-    Value::Option(ordinal, members)
+    al_builtins::system_option_eval::action(action)
 }
 
 /// What the last run left of a Page variable's form (`PageState::variable_form`; closed.rs: `variable_form: untouched(variable_form)`).

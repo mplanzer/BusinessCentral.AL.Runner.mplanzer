@@ -194,10 +194,10 @@ fn format_with_places(
     if matches!(v, Value::DateFormula(_)) {
         crate::format::date_formula_length(length).map_err(fail)?;
     }
-    if matches!(v, Value::Option(o, m) if crate::sysenum::is_close_action_value(*o, m)) {
-        return Err(format!(
-            "Format of the CloseAction Preview or Print with '{template}' (not pinned)"
-        ));
+    if let Value::Option(o, members) = v
+        && crate::sysenum::is_action(members)
+    {
+        return action::format(*o, members, length, template);
     }
     // `<Text>` alone on a TextBuilder is its text, padded on the right to the length like a plain Format (corpus:"LT TxC TB Text Interop"/Format_TextBuilder_LengthAndFormatString
     // `text_string`, `length8_text_string`). Other codes on it are not pinned.

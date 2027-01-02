@@ -16,9 +16,9 @@ use rust_decimal::Decimal;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// The members of the system option `Action`, in docs order (none of the corpus reads an
-/// ordinal: docs/probes-needed.md).
-pub const ACTION_MEMBERS: [&str; 9] = [
+/// The members of the system option `Action` at their numbers, which a Variant or a FieldRef hands on
+/// (`system_option_eval::ACTION`). The two empty places and the numbers after the last are members AL cannot name.
+pub const ACTION_MEMBERS: [&str; 11] = [
     "None",
     "OK",
     "Cancel",
@@ -26,6 +26,8 @@ pub const ACTION_MEMBERS: [&str; 9] = [
     "LookupCancel",
     "Yes",
     "No",
+    "",
+    "",
     "RunObject",
     "RunSystem",
 ];

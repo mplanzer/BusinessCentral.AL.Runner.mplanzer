@@ -527,6 +527,41 @@ fn a_page_member_in_both_apps_is_refused_where_main_refused_it() {
     }
 }
 
+/// A member whose type names an object that is not loaded: whether both apps mean one object is not known.
+#[test]
+fn a_member_of_both_apps_with_an_object_that_is_not_loaded_is_refused() {
+    for ty in ["Record Customer", "List of [Codeunit Helper]"] {
+        let dep = format!("interface A {{ procedure MA(P: {ty}); }} interface B {{ }} interface FL extends A, B {{ }}");
+        let main = format!(
+            "interface X extends FL {{ procedure MA(P: {ty}); }} codeunit 1 I implements X {{ procedure MA(P: {ty}) begin end; }} \
+             codeunit 3 U {{ procedure Run() var V: Interface X; I: Codeunit I; begin V := I; end; }}"
+        );
+        let l = dep_apps(&dep, &main, crate::workspace::AppKind::Dependency);
+        assert!(
+            reasons(&l).iter().any(|r| r.contains("spans another app")),
+            "{ty}: {:?}",
+            reasons(&l)
+        );
+    }
+}
+
+/// The same where no interface reaches both members, so that no error stops the compile: only siblings join the two.
+#[test]
+fn a_page_member_in_siblings_of_both_apps_is_refused() {
+    let dep = "page 60000 Card { } interface RA { procedure M(P: Page Card); } interface RB { } interface FL extends RA, RB { }";
+    let main = "interface L { procedure M(P: Page Card); } interface L2 { } interface K extends FL, L2 { } interface Z extends L, L2 { } \
+        codeunit 1 I implements K { procedure M(P: Page Card) begin end; } \
+        codeunit 3 U { procedure Run() var V: Interface K; I: Codeunit I; P: Page Card; begin V := I; V.M(P); end; }";
+    for kind in OTHER_APP_KINDS {
+        let l = dep_apps(dep, main, kind);
+        assert!(
+            reasons(&l).iter().any(|r| r.contains("spans another app")),
+            "{:?}",
+            reasons(&l)
+        );
+    }
+}
+
 /// `ListOfOtherApp_EnumOfOtherApp` measures an enum of the other app that lists one interface and that nothing extends. An
 /// enumextension (here of this app, with a codeunit of this app) and a second listed interface are refused.
 #[test]

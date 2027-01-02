@@ -58,10 +58,19 @@ struct Sig {
     name: String,
     declared_as: String,
     params: Vec<String>,
-    /// The parameter types as the file writes them.
+    /// The parameters with their types as the file writes them.
     written: Vec<String>,
     /// A parameter is a page or an array of pages.
     takes_page: bool,
+    /// A parameter type names an object that is not loaded.
+    not_loaded: bool,
+}
+
+impl Sig {
+    /// Whether two apps compare the member as it is written (`repeats`).
+    fn as_written(&self) -> bool {
+        self.takes_page || self.not_loaded
+    }
 }
 
 fn type_key(t: Option<ast::TypeRef>) -> String {
@@ -79,12 +88,13 @@ fn type_key(t: Option<ast::TypeRef>) -> String {
 
 /// The parameter type `t`, written in `file`, as the compiler compares it: an object type by the object it names
 /// (by name, by number, in any case: cases 3931, 3932, 3934), `List`, `Dictionary` and `array` by their element types, any
-/// other type as its text (case 3930). An object that `file` does not see is known only inside its app.
-fn param_key(ws: &Workspace, file: usize, t: &ast::TypeRef) -> String {
+/// other type as its text (case 3930). An object that `file` does not see is known only inside its app, and sets
+/// `not_loaded`.
+fn param_key(ws: &Workspace, file: usize, t: &ast::TypeRef, not_loaded: &mut bool) -> String {
     let name = t.type_name().to_lowercase();
     let args = t.type_args();
     if !args.is_empty() {
-        let args: Vec<String> = args.iter().map(|a| param_key(ws, file, a)).collect();
+        let args: Vec<String> = args.iter().map(|a| param_key(ws, file, a, not_loaded)).collect();
         let sizes: Vec<String> = t.size_args().iter().map(u32::to_string).collect();
         return format!("{name}[{}] of {}", sizes.join(", "), args.join(", "));
     }
@@ -98,7 +108,10 @@ fn param_key(ws: &Workspace, file: usize, t: &ast::TypeRef) -> String {
     let text = type_key(Some(t.clone()));
     match kind.map(|k| ws.resolve_ref(file, k, &t.object_name_parts())) {
         Some(Resolution::Found(o)) => format!("{name} {o}{}", if t.is_temporary() { " temporary" } else { "" }),
-        Some(_) => format!("{text} in app {}", ws.files[file].app),
+        Some(_) => {
+            *not_loaded = true;
+            format!("{text} in app {}", ws.files[file].app)
+        }
         None => text,
     }
 }
@@ -114,21 +127,25 @@ fn signatures(ws: &Workspace, i: usize) -> Vec<Sig> {
         .into_iter()
         .map(|r| {
             let types: Vec<(bool, Option<ast::TypeRef>)> = r.params().map(|p| (p.is_var(), p.type_ref())).collect();
+            let var = |is_var: bool| if is_var { "var:" } else { "" };
+            let mut not_loaded = false;
+            let mut key = |t: &ast::TypeRef| param_key(ws, file, t, &mut not_loaded);
             Sig {
                 name: r.name().to_lowercase(),
                 declared_as: r.name(),
                 params: types
                     .iter()
-                    .map(|(var, t)| {
-                        let key = t.as_ref().map(|t| param_key(ws, file, t)).unwrap_or_default();
-                        format!("{}{key}", if *var { "var:" } else { "" })
-                    })
+                    .map(|(v, t)| format!("{}{}", var(*v), t.as_ref().map(&mut key).unwrap_or_default()))
                     .collect(),
-                written: types.iter().map(|(_, t)| type_key(t.clone())).collect(),
+                written: types
+                    .iter()
+                    .map(|(v, t)| format!("{}{}", var(*v), type_key(t.clone())))
+                    .collect(),
                 takes_page: types.iter().flat_map(|(_, t)| t).any(|t| {
                     let element = t.type_args().pop();
                     element.as_ref().unwrap_or(t).type_name().eq_ignore_ascii_case("page")
                 }),
+                not_loaded,
             }
         })
         .collect()
@@ -211,27 +228,39 @@ fn interface(ws: &Workspace, oi: usize, obj: &ast::Object, out: &mut Vec<Diagnos
     same_in_two_bases(ws, oi, &direct, &closure, at, out);
 }
 
-/// Whether interface `j` declares member `a` of interface `i` again: the same name and parameter types. `None` where the
-/// compiler's verdict is not known: the member has a `Page` parameter, the two are of two apps, and either an interface of
-/// `family` is of a dependency app or the types are written in two ways. AL 18.1 reports AL0868 there or not by what else the
-/// file holds, and no AL0867 (header of the probe of assumption `interface-list-of-other-app`), so neither is reported. Two
-/// workspace apps that write the page alike keep the errors they had before that probe.
-fn repeats(ws: &Workspace, family: &[usize], (i, a): (usize, &Sig), j: usize) -> Option<bool> {
-    let Some(b) = signatures(ws, j).into_iter().find(|b| same_signature(a, b)) else {
-        return Some(false);
-    };
+/// Whether interface `j` declares member `a` of interface `i` again, as far as it is reported: the same name and parameter
+/// types. Where the two are of two apps, two kinds of types are not compared by object:
+/// - a page: AL 18.1 reports AL0868 there or not by what else the file holds, and no AL0867 (header of the probe of assumption
+///   `interface-list-of-other-app`);
+/// - an object that is not loaded.
+///
+/// With an interface of a dependency app in `family` such a member is not reported. Without one it is compared as written.
+fn repeats(ws: &Workspace, family: &[usize], (i, a): (usize, &Sig), j: usize) -> bool {
     let two_apps = ws.objects[i].app != ws.objects[j].app;
-    let known = !a.takes_page || !two_apps || a.written == b.written && !family.iter().any(|&k| ws.is_dependency(k));
-    known.then_some(true)
+    signatures(ws, j)
+        .iter()
+        .any(|b| match two_apps && (a.as_written() || b.as_written()) {
+            true => same_text(a, b) && !family.iter().any(|&k| ws.is_dependency(k)),
+            false => same_signature(a, b),
+        })
 }
 
-/// Whether two interfaces of `family`, one the base of the other or not, declare one member with an unknown verdict (`repeats`).
+fn same_text(a: &Sig, b: &Sig) -> bool {
+    a.name == b.name && a.written == b.written
+}
+
+/// Whether interfaces of two apps in `family`, one the base of the other or not, declare one member with a page
+/// or an object that is not loaded: the compiler's verdict is not known (`repeats`).
 pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool {
     family.iter().any(|&i| {
-        signatures(ws, i)
-            .iter()
-            .filter(|a| a.takes_page)
-            .any(|a| family.iter().any(|&j| repeats(ws, family, (i, a), j).is_none()))
+        signatures(ws, i).iter().filter(|a| a.as_written()).any(|a| {
+            let other_app = |&&j: &&usize| ws.objects[i].app != ws.objects[j].app;
+            family.iter().filter(other_app).any(|&j| {
+                signatures(ws, j)
+                    .iter()
+                    .any(|b| same_signature(a, b) || same_text(a, b))
+            })
+        })
     })
 }
 
@@ -240,9 +269,7 @@ pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool
 fn redeclared(ws: &Workspace, oi: usize, closure: &[usize], at: usize, out: &mut Vec<Diagnostic>) {
     let file = ws.objects[oi].file;
     for mine in signatures(ws, oi) {
-        let hit = closure
-            .iter()
-            .find(|&&b| repeats(ws, closure, (oi, &mine), b) == Some(true));
+        let hit = closure.iter().find(|&&b| repeats(ws, closure, (oi, &mine), b));
         if let Some(&b) = hit {
             push(
                 out,
@@ -280,7 +307,7 @@ fn same_in_two_bases(
                     e != d
                         && !bases_of_d.contains(&e)
                         && !ws.interface_bases(e).contains(&d)
-                        && repeats(ws, closure, (d, &s), e) == Some(true)
+                        && repeats(ws, closure, (d, &s), e)
                 })
                 .map(|e| (s, e))
         });

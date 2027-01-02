@@ -367,3 +367,32 @@ fn a_page_member_of_two_workspace_apps_is_reported_where_it_is_written_alike() {
         }
     }
 }
+
+/// The same with a type whose text is the same but not the object it names: a page per app, and an object that is not loaded.
+#[test]
+fn a_member_of_two_workspace_apps_is_compared_as_written_where_the_object_is_a_page_or_not_loaded() {
+    let pages = (
+        "namespace Other; page 60000 Card { } ",
+        "namespace Main; using Other; page 50000 Card { } ",
+    );
+    for ((in_other, in_main), ty) in [
+        (pages, "Page Card"),
+        (("", ""), "Page \"Customer Card\""),
+        (("", ""), "Record Customer"),
+        (("", ""), "List of [Codeunit \"Type Helper\"]"),
+    ] {
+        let other = format!("{in_other} interface RA {{ procedure M(P: {ty}); }} ");
+        for (main, expected) in [
+            ("interface X extends RA { procedure M(P: @); }", vec!["AL0867"]),
+            (
+                "interface L { procedure M(P: @); } interface X extends RA, L { }",
+                vec!["AL0868", "AL0868"],
+            ),
+        ] {
+            let main = format!("{in_main} {}", main.replace('@', ty));
+            let mut codes = codes_of_two_workspace_apps(&other, &main);
+            codes.retain(|c| ["AL0867", "AL0868"].contains(&c.as_str()));
+            assert_eq!(codes, expected, "{main}");
+        }
+    }
+}

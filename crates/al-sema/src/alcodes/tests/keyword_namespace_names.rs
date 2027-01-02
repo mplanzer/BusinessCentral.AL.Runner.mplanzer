@@ -1,8 +1,9 @@
 //! al-runner issue 13049: a namespace segment the AL compiler does not take as a name. Every expectation is the first
 //! diagnostic the AL compilers of every supported major gave for that shape (the same code and place on all). The pins are
-//! corpus must-not-compile 6600-6611, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
+//! corpus must-not-compile 6600-6613, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
 
 use super::*;
+use crate::alcodes::{keyword_member_names, keyword_namespace_names};
 
 /// The first diagnostic of this check's codes in the last of `files`: its code and the text it stands before.
 fn first(files: &[&str]) -> Option<(&'static str, String)> {
@@ -198,5 +199,81 @@ fn a_table_named_by_a_keyword_before_a_field() {
             None,
             "{shape} quoted"
         );
+    }
+}
+
+/// In the `modify` of an action in a report extension's request page the AL compilers read AccessByPermission and
+/// RunObject only: every other property compiles there, whatever its value names (corpus "LNG KwSegment Tests").
+#[test]
+fn a_modify_of_an_action_judges_only_the_properties_the_compiler_reads() {
+    let src = |area: &str, property: &str| {
+        format!("reportextension 50101 X extends R {{ requestpage {{ {area} {{ modify(A) {{ {property}; }} }} }} }}")
+    };
+    for (area, property, rejected) in [
+        ("actions", "SourceTable = A.Lookup.\"T\"", false),
+        ("actions", "TableRelation = A.Lookup.\"T\"", false),
+        ("actions", "IncludedPermissionSets = Lookup.\"P\"", false),
+        ("actions", "RunObject = page A.Lookup.\"P\"", true),
+        ("actions", "AccessByPermission = tabledata A.Lookup.\"T\" = R", true),
+        ("layout", "TableRelation = A.Lookup.\"T\"", true),
+        ("layout", "DrillDownPageId = A.Lookup.\"P\"", true),
+    ] {
+        let src = src(area, property);
+        let want = rejected.then(|| ("AL0107", "Lookup.\"".to_string()));
+        assert_eq!(
+            first(&[OWN, &src]).map(|(c, at)| (c, at[..8].to_string())),
+            want,
+            "{src}"
+        );
+    }
+}
+
+/// Each word of each list, so that a word cannot leave a list unseen: a corpus case with every word matches by its first
+/// code only.
+#[test]
+fn every_word_of_each_list() {
+    let all: std::collections::BTreeSet<&str> = PARAM_NAME_KEYWORDS
+        .iter()
+        .chain(keyword_namespace_names::PROPERTY_KEYWORDS)
+        .chain(&keyword_member_names::MEMBER_KEYWORDS)
+        .copied()
+        .collect();
+    assert_eq!(
+        (
+            PARAM_NAME_KEYWORDS.len(),
+            keyword_namespace_names::PROPERTY_KEYWORDS.len(),
+            all.len()
+        ),
+        (24, 15, 55)
+    );
+    for word in all {
+        for (src, rejected) in [
+            (
+                "namespace A.§; codeunit 50101 X { }",
+                PARAM_NAME_KEYWORDS.contains(&word),
+            ),
+            (
+                "codeunit 50101 X { var R: Record A.§.\"T\"; }",
+                PARAM_NAME_KEYWORDS.contains(&word),
+            ),
+            (
+                "page 50101 X { SourceTable = A.§.\"T\"; }",
+                keyword_namespace_names::PROPERTY_KEYWORDS.contains(&word),
+            ),
+            (
+                "table 50101 X { fields { field(1; A; Code[20]) { TableRelation = if (A = const('A')) §.Code; } } }",
+                keyword_namespace_names::PROPERTY_KEYWORDS.contains(&word),
+            ),
+            (
+                "codeunit 50101 X { [EventSubscriber(ObjectType::Table, Database::A.§.\"T\", OnAfterInsertEvent, '', false, false)] local procedure P() begin end; }",
+                keyword_member_names::MEMBER_KEYWORDS.contains(&word),
+            ),
+        ] {
+            assert_eq!(
+                first(&[OWN, &src.replace('§', word)]).is_some(),
+                rejected,
+                "{word}: {src}"
+            );
+        }
     }
 }

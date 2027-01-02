@@ -9,7 +9,8 @@
 //!   `implements` and `customizes`, the object argument of the sections of [`ARGUMENTS`], a table field's enum. AL0107 for
 //!   the same words; a quoted segment compiles.
 //! - A property that names an object ([`PROPERTIES`]): AL0107 for the 15 words of [`PROPERTY_KEYWORDS`]; a quoted segment
-//!   compiles.
+//!   compiles. On an owner that cannot have the property, or cannot change it
+//!   in a `modify`, the compiler can name the property instead (AL0124, AL0246); the code does not compile either way.
 //! - The publisher of an `[EventSubscriber]` (`Database::Ns.X."T"`): AL0107 for the words rejected as a member in code
 //!   ([`MEMBER_KEYWORDS`]); a quoted segment compiles.
 //!
@@ -21,8 +22,8 @@
 //!
 //! Measured with the AL compilers of every supported major, which agree: the 176 words of the compiler's keyword table,
 //! each as the only, first, middle and last segment, unquoted and quoted, in about 125 places. Must-not-compile
-//! 6600-6611, 6620-6647 and 6650-6673 of the corpus branch `13049-namespace-keywords` have every word in every place, and
-//! one word at every position; until they are pinned the rule is assumption `keyword-namespace-names`, and
+//! 6600-6613, 6620-6647 and 6650-6673 of the corpus branch `13049-namespace-keywords` have every rejected word in every
+//! place, and one word at every position; until they are pinned the rule is assumption `keyword-namespace-names`, and
 //! `keyword-namespace-names-other-positions` has the combinations without a case.
 //! alc's recovery after the first diagnostic is not reproduced: one diagnostic per name, and one per
 //! quoted segment of a `namespace` or `using` line.
@@ -39,7 +40,7 @@ const _: Assumption = Assumption::KeywordNamespaceNames;
 const _: Assumption = Assumption::KeywordNamespaceNamesOtherPositions;
 
 /// The words rejected as a segment in a property's object name.
-const PROPERTY_KEYWORDS: &[&str] = &[
+pub(super) const PROPERTY_KEYWORDS: &[&str] = &[
     "ascending",
     "const",
     "descending",
@@ -226,7 +227,10 @@ fn argument(kind: ObjKind, section: &ast::Section, found: &mut Vec<Found>) {
 /// (`where(..)`, `if (..)`) hold field names and values and are not judged.
 fn property(p: &ast::Property, found: &mut Vec<Found>) {
     let property = p.name().to_ascii_lowercase();
-    if !PROPERTIES.contains(&property.as_str()) {
+    // In the `modify` of an action the compilers read these two properties only; a report extension's request page with
+    // another one there compiles, whatever its value names.
+    let read = matches!(property.as_str(), "accessbypermission" | "runobject") || !in_action_modify(p);
+    if !PROPERTIES.contains(&property.as_str()) || !read {
         return;
     }
     let Some(value) = p.syntax().children().find(|n| n.kind() == SyntaxKind::PropertyValue) else {
@@ -261,6 +265,13 @@ fn property(p: &ast::Property, found: &mut Vec<Found>) {
         }
         from = i + 1;
     }
+}
+
+/// Whether `p` stands in a `modify` of an `actions` section.
+fn in_action_modify(p: &ast::Property) -> bool {
+    let sections = p.syntax().ancestors().filter_map(ast::Section::cast);
+    let names: Vec<String> = sections.take(2).map(|s| s.name().to_ascii_lowercase()).collect();
+    names == ["modify", "actions"]
 }
 
 /// The diagnostic of the first segment of `toks` (a name and what stands around it) that is one of `words`: a word

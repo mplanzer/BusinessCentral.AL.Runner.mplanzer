@@ -2639,6 +2639,7 @@ fn out_write_text(c: &mut dyn Ctx, r: Option<&mut Value>, a: &mut [Value]) -> NR
     } else {
         let (b, enc, event) = text_out_buf(r)?;
         if event && crate::stream_write_len::differs_on_event_stream(a) {
+            crate::stream_write_len::event_text_known(a, enc)?;
             crate::assumptions::assume(crate::assumptions::Assumption::ReportEventStreamEncoding);
         }
         (b, enc)

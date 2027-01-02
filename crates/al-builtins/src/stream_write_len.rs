@@ -193,6 +193,23 @@ pub(crate) fn differs_on_event_stream(a: &[Value]) -> bool {
     }
 }
 
+/// Refuses `WriteText` to a report event stream of a character whose byte there is not known: one the code page lacks, which BC
+/// may write as another character (`Write` has those measured in [`write_best_fit`], `WriteText` writes them unmapped).
+pub(crate) fn event_text_known(a: &[Value], enc: Encoding) -> Result<(), Signal> {
+    let Some(t) = a.first().and_then(crate::native::text_of) else {
+        return Ok(());
+    };
+    // `§`, U+0301 and half of a surrogate pair have their own rule in `WriteText`.
+    let text = halves_written(&t, enc)
+        .replace(['\u{A7}', '\u{301}'], "")
+        .replace(CALL_STACK_MARK, "");
+    let fit = write_best_fit(enc, &text);
+    if enc.encode(&fit) == enc.encode(&text) && enc.write_text_pinned(&fit) {
+        return Ok(());
+    }
+    unsupported("OutStream.WriteText to the stream of a report event of a character its code page lacks (not pinned)")
+}
+
 /// The part of a text a write takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Cut<'t> {

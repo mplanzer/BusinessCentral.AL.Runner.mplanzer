@@ -131,8 +131,8 @@ impl Session {
             if !self.is_list(st) {
                 self.sync_parts(st)?;
             } else if st.borrow().parts.len() == 1 {
-                // The factbox of a list shows the saved row (corpus branch first-row-keeps-edit,
-                // FirstRow_Current_First_ThenRunObject).
+                // The factbox of a list shows the saved row
+                // (corpus-pr3365:"SRS First Tests"/FirstRow_Current_First_ThenRunObject).
                 al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::ListActionAfterSavedEdit);
                 self.sync_parts(st)?;
             }

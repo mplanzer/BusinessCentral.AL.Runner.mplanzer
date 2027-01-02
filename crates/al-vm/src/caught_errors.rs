@@ -104,6 +104,7 @@ impl Session {
         self.runner_log_trapped(by);
         // Whoever catches it, the page open's read denial is no longer on its way out.
         self.pages.read_denial = None;
+        self.pages.close_error_raised_last = None;
         self.refuse_live_failed_rename()?;
         let new = match self.bg_catch_keeps_last_error() {
             true => None,

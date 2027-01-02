@@ -9,6 +9,7 @@
 //! Assumption `overload-conversion-order`. It is marked only where the choice differs from the one the other rules make
 //! (`pick`, `enum_overload.rs`). Undecided, so those rules stand: a tie (BC reports AL0196 for one argument), overloads
 //! that cross (one earlier here, another there), and every type or constant without a measured order.
+use super::overload_access::Reach;
 use super::*;
 use crate::members::ProcParam;
 
@@ -45,6 +46,7 @@ impl<'a> Checker<'a> {
     pub(crate) fn overload_by_order<'c>(
         &self,
         sc: &Scope,
+        node: &SyntaxNode,
         cands: &[&'c Cand],
         args: &[Ty],
         undecided: &[usize],
@@ -75,6 +77,14 @@ impl<'a> Checker<'a> {
                     Place::Not => places[k] = None,
                     Place::Unknown => return None,
                 }
+            }
+        }
+        // Last, because it reads the declaring objects.
+        for (c, at) in cands.iter().zip(&mut places) {
+            match self.overload_reach(sc, node, c) {
+                Reach::Open => {}
+                Reach::Hidden => *at = None,
+                Reach::Unknown => return None,
             }
         }
         let wins = |a: &[u8], b: &[u8]| a != b && a.iter().zip(b).all(|(x, y)| x <= y);
@@ -109,6 +119,7 @@ impl<'a> Checker<'a> {
                     EnumFit::No => Place::Not,
                     _ => Place::Unknown,
                 },
+                (Ty::Enum(_), Ty::Object(ObjKind::Interface, _)) => Place::Unknown,
                 // A `var` Option takes an option with other members too.
                 (a, t) if std::mem::discriminant(a) == std::mem::discriminant(t) => level(arg, form, &p.ty),
                 (a, t) if scalar(a) && (scalar(t) || not_scalar(t)) => Place::Not,
@@ -124,13 +135,21 @@ impl<'a> Checker<'a> {
             },
             // An enum the front end cannot resolve has no order.
             (Ty::Enum(n), _) if self.resolve_quiet(sc.file, ObjKind::Enum, n).is_none() => Place::Unknown,
+            // An interface the enum implements (corpus-pr3354:"LANG Overload Order Tests"/Overload_EnumThatImplementsAnInterface).
+            (Ty::Enum(_), Ty::Object(ObjKind::Interface, n)) => {
+                match self.resolve_quiet(sc.file, ObjKind::Interface, n) {
+                    Some(_) if self.implements_param(sc.file, arg, &c.param_tys[i]) => Place::At(3),
+                    Some(_) => Place::Not,
+                    None => Place::Unknown,
+                }
+            }
             _ => level(arg, form, &p.ty),
         }
     }
 }
 
-/// The place of the by-value parameter type `t` in the order of an argument of type `arg`, measured for every pair and
-/// every three of these types (corpus-pr3354:"LANG Overload Order Tests").
+/// The place of the by-value parameter type `t` in the order of an argument of type `arg`, measured for every pair
+/// of these types (corpus-pr3354:"LANG Overload Order Tests"); the compilers agree for every three of them.
 fn level(arg: &Ty, form: ArgForm, t: &Ty) -> Place {
     use Place::{At, Maybe, Not, Unknown};
     let member = form == ArgForm::Member;
@@ -208,11 +227,11 @@ fn level(arg: &Ty, form: ArgForm, t: &Ty) -> Place {
         },
         (Ty::Enum(_), _) => match t {
             Ty::Integer => At(1),
-            Ty::Variant => At(3),
-            Ty::Option(_) => At(4),
+            Ty::Variant => At(4),
+            Ty::Option(_) => At(5),
             Ty::Decimal | Ty::Char | Ty::Byte | Ty::Duration => Not,
             // BC 27 and 28 do not convert it to a BigInteger, BC 29 does.
-            Ty::BigInteger => Maybe(4),
+            Ty::BigInteger => Maybe(5),
             _ => Unknown,
         },
         _ => Unknown,

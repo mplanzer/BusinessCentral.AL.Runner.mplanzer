@@ -90,8 +90,10 @@ codeunit 95710 "Neighbor OIO Tests"
     procedure HolderInterface()
     var
         O: Option A,B;
+        Holder: Interface "Neighbor OIO Holder";
     begin
-        Check(GetHolder().OfInterface(O), 'Integer');
+        Holder := GetHolder();
+        Check(Holder.OfInterface(O), 'Integer');
     end;
 
     [Test]
@@ -188,6 +190,84 @@ codeunit 95710 "Neighbor OIO Tests"
     end;
 
     [Test]
+    procedure LocalOfAnotherObject()
+    var
+        Host: Codeunit "Neighbor OIO Host";
+        O: Option A,B;
+    begin
+        Check(Host.WithLocal(O), 'public');
+    end;
+
+    [Test]
+    procedure LocalOfAnotherObjectExactType()
+    var
+        Host: Codeunit "Neighbor OIO Host";
+        I: Integer;
+    begin
+        Check(Host.WithLocal(I), 'public');
+    end;
+
+    [Test]
+    procedure LocalOfAnotherObjectMember()
+    var
+        Host: Codeunit "Neighbor OIO Host";
+        O: Option A,B;
+    begin
+        Check(Host.WithLocal(O::B), 'public');
+    end;
+
+    [Test]
+    procedure InternalOfTheSameApp()
+    var
+        Host: Codeunit "Neighbor OIO Host";
+        O: Option A,B;
+    begin
+        Check(Host.WithInternal(O), 'internal');
+    end;
+
+    [Test]
+    procedure LocalOfATable()
+    var
+        Row: Record "Neighbor OIO Row";
+        O: Option A,B;
+    begin
+        Check(Row.WithLocal(O), 'public');
+    end;
+
+    [Test]
+    procedure ProtectedOfATable()
+    var
+        Row: Record "Neighbor OIO Row";
+        O: Option A,B;
+    begin
+        Check(Row.WithProtected(O), 'public');
+    end;
+
+    [Test]
+    procedure ProtectedInAnExtension()
+    var
+        Row: Record "Neighbor OIO Row";
+    begin
+        Check(Row.ExtensionWithProtected(), 'protected');
+    end;
+
+    [Test]
+    procedure EnumToItsInterfaceOrVariant()
+    var
+        K: Enum "Neighbor OIO Kind";
+    begin
+        Check(VariantOrInterface(K), 'Interface');
+    end;
+
+    [Test]
+    procedure EnumToItsInterfaceOrDecimal()
+    var
+        K: Enum "Neighbor OIO Kind";
+    begin
+        Check(DecimalOrInterface(K), 'Interface');
+    end;
+
+    [Test]
     procedure CallAsStatement()
     var
         Host: Codeunit "Neighbor OIO Host";
@@ -202,6 +282,26 @@ codeunit 95710 "Neighbor OIO Tests"
         Host: Codeunit "Neighbor OIO Host";
     begin
         exit(Host);
+    end;
+
+    procedure VariantOrInterface(P: Variant): Text
+    begin
+        exit('Variant');
+    end;
+
+    procedure VariantOrInterface(P: Interface "Neighbor OIO Holder"): Text
+    begin
+        exit('Interface');
+    end;
+
+    procedure DecimalOrInterface(P: Decimal): Text
+    begin
+        exit('Decimal');
+    end;
+
+    procedure DecimalOrInterface(P: Interface "Neighbor OIO Holder"): Text
+    begin
+        exit('Interface');
     end;
 
     procedure OptionOrInteger(P: Option C,D): Text
@@ -384,6 +484,15 @@ codeunit 95711 "Neighbor OIO Undecided"
         Error('Ran %1', OptionOrInteger(A));
     end;
 
+    // A with statement: not measured
+    [Test]
+    procedure LocalNamedInAWith()
+    var
+        Row: Record "Neighbor OIO Row";
+    begin
+        Error('Ran %1', Row.InWith());
+    end;
+
     procedure OptionOrInteger(P: Option C,D): Text
     begin
         exit('Option');
@@ -436,6 +545,24 @@ codeunit 95712 "Neighbor OIO Refused Before"
         K: Enum "Neighbor OIO Kind";
     begin
         Check(OptionOrInteger(K), 'Integer');
+    end;
+
+    [Test]
+    procedure EnumToItsInterfaceOrInteger()
+    var
+        K: Enum "Neighbor OIO Kind";
+    begin
+        Check(InterfaceOrInteger(K), 'Integer');
+    end;
+
+    procedure InterfaceOrInteger(P: Interface "Neighbor OIO Holder"): Text
+    begin
+        exit('Interface');
+    end;
+
+    procedure InterfaceOrInteger(P: Integer): Text
+    begin
+        exit('Integer');
     end;
 
     procedure OptionOrInteger(P: Option C,D): Text

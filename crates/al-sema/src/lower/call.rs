@@ -543,6 +543,7 @@ impl Lowerer<'_> {
             .filter(|r| !crate::check::is_this_keyword(r));
         match self.prepare_call_resolution(node, receiver_node.as_ref(), args)? {
             Some(Res::Proc { object, offset }) if self.ws.objects[object].kind == ObjKind::Interface => {
+                self.mark_overload_order(node);
                 self.interface_call(object, offset, receiver_node.as_ref(), args)
             }
             Some(Res::Proc { object, offset }) => {
@@ -1324,11 +1325,18 @@ impl Lowerer<'_> {
         if here("AR1009").is_some() {
             self.assume(al_builtins::assumptions::Assumption::EnumOverloadOwnType);
         }
-        // The overload the conversion order chose where the other rules choose another (`check/overload_order.rs`).
-        if here("AR1011").is_some() {
+        self.mark_overload_order(node);
+        self.twin_call_refusal(object, offset)
+    }
+
+    /// Marks a call whose overload the conversion order chose where the other rules choose another
+    /// (`check/overload_order.rs`).
+    fn mark_overload_order(&mut self, node: &SyntaxNode) {
+        let (app, path) = (self.ws.files[self.file].app, &self.ws.files[self.file].path);
+        let at = self.file_offset(node);
+        if self.checked.diagnostic_at(app, path, at, &["AR1011"]).is_some() {
             self.assume(al_builtins::assumptions::Assumption::OverloadConversionOrder);
         }
-        self.twin_call_refusal(object, offset)
     }
 
     /// `IsNull` or `Clear` of one argument that `call` lowers apart, or `None`.

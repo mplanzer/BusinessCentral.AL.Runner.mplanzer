@@ -98,7 +98,7 @@ impl<'a> Checker<'a> {
     /// Whether an enum or codeunit argument implements the interface a procedure parameter is declared as: it then takes
     /// that overload over a `var Record` one (corpus:"LT SC Overload Rec Intf"/RecordVersusInterface_ArgumentKinds,
     /// `enum plain`, `enum special`, `codeunit variable`).
-    fn implements_param(&self, file: usize, arg: &Ty, param: &str) -> bool {
+    pub(super) fn implements_param(&self, file: usize, arg: &Ty, param: &str) -> bool {
         let (kind, name) = match arg {
             Ty::Enum(n) => (ObjKind::Enum, n),
             Ty::Object(ObjKind::Codeunit, n) => (ObjKind::Codeunit, n),
@@ -225,7 +225,7 @@ impl<'a> Checker<'a> {
             .filter(|c| !is_hidden(c) && c.min <= argc && argc <= c.max)
             .collect();
         let others: Vec<usize> = field_only.iter().chain(&variant_args).copied().collect();
-        let ordered = self.overload_by_order(sc, &arity, args, &others, &forms);
+        let ordered = self.overload_by_order(sc, node, &arity, args, &others, &forms);
         let usual = best.map(|(c, _)| c);
         let best = match self.overload_verdict(sc, node, name, usual, &full, ordered, args) {
             Some(c) => Some((c, usize::MAX)),

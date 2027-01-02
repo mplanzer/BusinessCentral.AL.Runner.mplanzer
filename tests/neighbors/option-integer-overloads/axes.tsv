@@ -1,4 +1,4 @@
-# gate: al-sema/src/check/overload_order.rs, overload_by_order, place, level
+# gate: al-sema/src/check/overload_order.rs, overload_by_order, place, level; overload_access.rs, overload_reach
 argument kind	cells	Option value|option member|Integer|Integer literal|BigInteger|Decimal|Char|Byte|Enum|Enum with AssignmentCompatibility
 parameter type	cells	Option|Integer|BigInteger|Decimal|Variant|Enum|Enum with AssignmentCompatibility|Char|Byte|Duration|Text|Code|Boolean|20 other types
 spelling of an Option argument	rule
@@ -10,3 +10,8 @@ parameter count	rule	1|2|5
 literal size against Byte	rule	0|255|256
 literal size against Char	rule	0|256|32767|32768|65535
 crossing overloads	cells	none crosses
+access of an overload	cells	public|local|protected|internal of the same app
+receiver of a restricted overload	cells	bare name|this|Rec|variable
+caller of a restricted overload	rule
+declaring object of a restricted overload	rule
+interface parameter for an enum	rule

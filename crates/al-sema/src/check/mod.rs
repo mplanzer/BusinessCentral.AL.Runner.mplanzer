@@ -9,7 +9,7 @@
 //!
 //! Files: `mod.rs` (this), `object.rs` (the statement walk), `infer.rs` (expression types), `calls.rs` (overloads,
 //! AL0666), `member.rs`, `protected_member.rs`, `fit.rs` (argument fit), `conv.rs` (the implicit-conversion matrix),
-//! `field_enum.rs`, `enum_overload.rs`, `overload_order.rs`, `blank_member.rs`, `variant_args.rs`, `diag_index.rs`, `posmap.rs`,
+//! `field_enum.rs`, `enum_overload.rs`, `overload_order.rs`, `overload_access.rs`, `blank_member.rs`, `variant_args.rs`, `diag_index.rs`, `posmap.rs`,
 //! `demand.rs` and `demand/` (demand-driven compile), `tdd.rs` and `tdd_decl.rs` (`--tdd`), `recordref_record_arg.rs`
 //! (a RecordRef as a run call's record), `joker_compound.rs` (compound assignment of a FieldRef value), `builtin_args.rs` (builtin arguments the AL compiler
 //! rejects: AL0130, AL0133), `assign_call.rs` (`X.M := v` that is a call), `unused_return.rs` (AL0192), `fold_overflow.rs` (AL0371),
@@ -1636,6 +1636,7 @@ mod compile_parity_tests;
 mod conv;
 mod diag_index;
 mod enum_overload;
+mod overload_access;
 mod overload_order;
 pub(crate) use overload_order::ArgForm;
 mod field_enum;

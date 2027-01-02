@@ -1,10 +1,16 @@
 // The shapes next to the conversion order of overloads (al-sema check/overload_order.rs).
-enum 95700 "Neighbor OIO Kind"
+enum 95700 "Neighbor OIO Kind" implements "Neighbor OIO Holder"
 {
     Extensible = true;
 
-    value(0; A) { }
-    value(1; B) { }
+    value(0; A)
+    {
+        Implementation = "Neighbor OIO Holder" = "Neighbor OIO Host";
+    }
+    value(1; B)
+    {
+        Implementation = "Neighbor OIO Holder" = "Neighbor OIO Host";
+    }
 }
 
 table 95700 "Neighbor OIO Row"
@@ -24,6 +30,35 @@ table 95700 "Neighbor OIO Row"
     {
         key(PK; "No.") { }
     }
+
+    procedure WithLocal(P: Option C,D): Text
+    begin
+        exit('public');
+    end;
+
+    local procedure WithLocal(P: Integer): Text
+    begin
+        exit('local');
+    end;
+
+    procedure WithProtected(P: Option C,D): Text
+    begin
+        exit('public');
+    end;
+
+    protected procedure WithProtected(P: Integer): Text
+    begin
+        exit('protected');
+    end;
+
+    procedure InWith(): Text
+    var
+        Other: Record "Neighbor OIO Row";
+        O: Option A,B;
+    begin
+        with Other do
+            exit(WithLocal(O));
+    end;
 
     procedure OfTable(P: Option C,D): Text
     begin
@@ -62,6 +97,26 @@ codeunit 95700 "Neighbor OIO Host" implements "Neighbor OIO Holder"
     var
         Log: Text;
 
+    procedure WithLocal(P: Option C,D): Text
+    begin
+        exit('public');
+    end;
+
+    local procedure WithLocal(P: Integer): Text
+    begin
+        exit('local');
+    end;
+
+    procedure WithInternal(P: Option C,D): Text
+    begin
+        exit('public');
+    end;
+
+    internal procedure WithInternal(P: Integer): Text
+    begin
+        exit('internal');
+    end;
+
     procedure OfInterface(P: Option C,D): Text
     begin
         exit('Option');
@@ -95,5 +150,15 @@ codeunit 95700 "Neighbor OIO Host" implements "Neighbor OIO Holder"
     procedure LastNote(): Text
     begin
         exit(Log);
+    end;
+}
+
+tableextension 95700 "Neighbor OIO Row Ext" extends "Neighbor OIO Row"
+{
+    procedure ExtensionWithProtected(): Text
+    var
+        O: Option A,B;
+    begin
+        exit(WithProtected(O));
     end;
 }

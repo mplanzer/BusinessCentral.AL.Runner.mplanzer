@@ -58,3 +58,21 @@ literal size against Char	32768	corpus-pr3354:"LANG Overload Order Tests"/Overlo
 literal size against Char	65535	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
 crossing overloads	none crosses	corpus-pr3354:"LANG Overload Order Tests"/Overload_TwoParameters
 crossing overloads	crosses	NOT MEASURED the main result stays
+access of an overload	public	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+access of an overload	local	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+access of an overload	protected	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+access of an overload	internal of the same app	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+access of an overload	internal of another app	NOT MEASURED the main result stays
+receiver of a restricted overload	bare name	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+receiver of a restricted overload	this	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+receiver of a restricted overload	Rec	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+receiver of a restricted overload	variable	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+receiver of a restricted overload	with statement	NOT MEASURED the main result stays
+caller of a restricted overload	own object	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+caller of a restricted overload	extension	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+caller of a restricted overload	another object	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+declaring object of a restricted overload	codeunit	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+declaring object of a restricted overload	table	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+declaring object of a restricted overload	page	corpus-pr3354:"LANG Overload Order Tests"/Overload_RestrictedOverload_EveryCaller
+interface parameter for an enum	implemented by the enum	corpus-pr3354:"LANG Overload Order Tests"/Overload_EnumThatImplementsAnInterface
+interface parameter for an enum	not implemented by the enum	corpus-pr3354:"LANG Overload Order Tests"/Overload_EnumThatImplementsAnInterface

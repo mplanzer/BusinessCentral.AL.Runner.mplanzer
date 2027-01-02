@@ -838,7 +838,7 @@ impl Session {
         let was_running = st.borrow_mut().running_action.replace(idx);
         self.hidden_ask_action_starts(st);
         let outer_log = st.borrow_mut().log_before_action.replace(self.tx.write_log_mark());
-        let reordered = self.on_row_a_save_may_have_moved(st)?;
+        st.borrow_mut().window.action_saved_rec = false;
         let r = self.moved_rec_action_around(st, idx);
         st.borrow_mut().log_before_action = outer_log;
         st.borrow_mut().view_before_action = outer_view;
@@ -846,17 +846,9 @@ impl Session {
             // The part read the rows the action left (`land_empty_tree_part_after_action`).
             Ok(v) if std::mem::take(&mut st.borrow_mut().empty_tree_part_landed) => Ok(v),
             Ok(_) if empty_tree_part_in_key && self.view_row_count(st)? > 0 => self.refuse_empty_tree_part_action(),
-            Ok(v) if reordered && st.borrow().window.every_saved_row_read_again() => {
-                // The action's refresh read the row in its new place. The rows are not held as stored
-                // (`hold_rows_an_action_inserted`): a later move or GoToRecord reads them from the view, and so finds a row the
-                // action inserted, with its FlowFields (neighbor `OtherKey_ActionInsertsARow_GoToRecord`). The mark is raised
-                // by the call of the action (`saved_row_read_by`).
-                al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::ListRowSavedOnLeaveShown);
-                st.borrow_mut().window.from_start = false;
-                self.drop_window_of_the_old_view(st, view_before).map(|()| v)
-            }
             Ok(v) => (self.settle_rows_after_action(st, view_before))
                 .and_then(|()| self.saved_rows_after_action(st))
+                .and_then(|()| self.read_order_again(st))
                 .map(|()| v),
             e => e,
         };

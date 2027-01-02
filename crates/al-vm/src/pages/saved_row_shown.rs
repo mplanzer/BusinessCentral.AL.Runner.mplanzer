@@ -31,20 +31,11 @@ impl Session {
     /// that OnModifyRecord answered false for without storing it stays as it was read.
     pub(super) fn note_row_saved_on_leave(&mut self, st: &St, how: PageMethod) -> Result<(), Signal> {
         // A view of marked rows has its own rule (`marked_row_saved`). BC gives the saved row of a tree another place.
-        if !self.is_list(st)
-            || self.declares_or_ext_declares(st, "onaftergetcurrrecord")
-            || Self::shows_marked_view(st)
-            || self.tree_indentation(st).is_some()
-        {
+        if !self.is_list(st) || Self::shows_marked_view(st) || self.tree_indentation(st).is_some() {
             return Ok(());
         }
         let rec = self.page_rec(st);
-        // Not served: in another key, the rows OnFindRecord and OnNextRecord give after the save moved the row.
-        if rec.borrow().key != 0 && (self.declares(st, "onfindrecord") || self.declares(st, "onnextrecord")) {
-            return Ok(());
-        }
-        let key = self.row_key(&rec)?;
-        let Some(at) = st.borrow().window.at(&key) else {
+        let Some(at) = self.place_in_order_read(st)? else {
             return Ok(());
         };
         // First on the first row does not leave it: BC saves nothing (`first_row_keeps_edit.rs`). In the shapes that module does
@@ -56,6 +47,11 @@ impl Session {
             return Ok(());
         };
         if !self.same_stored_fields(&rec, &stored, &rec.borrow().fields)? {
+            return Ok(());
+        }
+        let before = st.borrow().window[at].stored.clone();
+        self.note_order_kept(st, at, &before, &stored)?;
+        if self.declares_or_ext_declares(st, "onaftergetcurrrecord") {
             return Ok(());
         }
         let saved = rec.borrow().fields.to_vec();
@@ -125,27 +121,12 @@ impl Session {
         let held = {
             let s = st.borrow();
             let at = s.window.at(key).filter(|&at| s.window.saved_at(at).is_some());
-            at.and_then(|at| Some((at, s.window[at].shown.clone(), s.window.saved_at(at)?.shown.clone())))
+            at.map(|at| s.window[at].shown.clone())
         };
-        let Some((at, held, before)) = held else {
+        let Some(held) = held else {
             return Ok(false);
         };
-        st.borrow_mut().window.last_lands_on(at);
         let rec = self.page_rec(st);
-        // In another key the client has read the row again in its new place: it shows the row just read, and `Last` read it
-        // with OnAfterGetRecord in a view of more rows than one load (corpus-pr3294:"SRS Again Tests"/SavedRow_OtherKey_21Rows_FirstRow_LastPrevious).
-        if st.borrow().window.order_read_again && rec.borrow().key != 0 {
-            if st.borrow().window.last_runs && self.view_row_count(st)? > load_size() as i32 {
-                assume(Assumption::ListRowSavedOnLeaveShown);
-                self.populate_current(st)?;
-                let shown = rec.borrow().fields.to_vec();
-                st.borrow_mut().window.row_read(at, shown);
-            } else if !Self::same_values(&held, &before) {
-                self.assume_saved_row(st);
-            }
-            self.set_xrec(st);
-            return Ok(true);
-        }
         let passed = (st.borrow().window.goes_to.as_ref()).is_some_and(|want| !Self::same_key(want, key));
         if !passed && !Self::same_values(&held, &rec.borrow().fields) {
             self.assume_saved_row(st);
@@ -155,56 +136,19 @@ impl Session {
         Ok(true)
     }
 
-    /// Whether the cursor stands on the first row of the rows the client holds, and a move saved that row.
-    fn on_saved_first_row(&self, st: &St) -> Result<bool, Signal> {
-        let s = st.borrow();
-        if s.cursor != Cursor::Row || s.draft || !s.window.from_start || s.window.saved_at(0).is_none() {
-            return Ok(false);
-        }
-        Ok(Self::same_key(&s.window[0].key, &self.row_key(&self.page_rec(st))?))
-    }
-
-    /// Previous on the first row of a view in another key than the primary key, which a move saved: the client holds the rows
-    /// in the order it read them, so no row is above it, also when the save gave the row a later place, until the client
-    /// reads the rows again (corpus-pr3294:"SRS Again Tests"/SavedRow_OtherKey_FirstRow_StaysFirst,
-    /// /SavedRow_OtherKey_FirstRow_Action_TakesItsNewPlace, /EditedRow_OtherKey_FirstRow_Previous_StaysFirst).
-    pub(super) fn previous_on_saved_first_row(&self, st: &St) -> Result<bool, Signal> {
-        if self.page_rec(st).borrow().key == 0 || st.borrow().window.order_read_again || !self.on_saved_first_row(st)? {
-            return Ok(false);
-        }
-        assume(Assumption::ListRowSavedOnLeaveShown);
-        Ok(true)
-    }
-
-    /// Whether the cursor stands on a row that a move saved in a view in another key than the primary key: the save may have
-    /// given the row another place in the view. The rows around it after a page action are read by the next move
-    /// (corpus-pr3294:"SRS Again Tests"/SavedRow_OtherKey_FirstRow_Action_TakesItsNewPlace `above`).
-    pub(super) fn on_row_a_save_may_have_moved(&self, st: &St) -> Result<bool, Signal> {
-        if !self.has_source(st) || st.borrow().cursor != Cursor::Row || st.borrow().window.saved_rows().is_empty() {
-            return Ok(false);
-        }
-        let rec = self.page_rec(st);
-        if rec.borrow().key == 0 {
-            return Ok(false);
-        }
-        let key = self.row_key(&rec)?;
-        let s = st.borrow();
-        Ok(s.window.at(&key).is_some_and(|at| s.window.saved_at(at).is_some()))
-    }
-
     /// A page action ran, after which BC reads the rows again: a row a move saved and other code changed since shows the
     /// stored row. The row the page stands on is read with OnAfterGetRecord unless the action's refresh read it, and its FlowFields
     /// are calculated. Another row of a page with OnAfterGetRecord is held as the refresh read it
     /// (`saved_row_read_again`); one the refresh did not read, or in a view in another key, where the save may have moved it, goes back to what
     /// the client held before the save.
     pub(super) fn saved_rows_after_action(&mut self, st: &St) -> Result<(), Signal> {
-        st.borrow_mut().window.order_read_again = true;
+        let keeps_rows = st.borrow().window.action_saved_rec;
         let rows = st.borrow().window.saved_rows();
         if rows.is_empty() || !st.borrow().open {
             return Ok(());
         }
         let rec = self.page_rec(st);
-        let other_key = rec.borrow().key != 0;
+        let moved = st.borrow().window.order_kept;
         let current = {
             let s = st.borrow();
             let on_row = s.cursor == Cursor::Row && !s.draft && !s.dirty;
@@ -219,7 +163,7 @@ impl Session {
             };
             let is_current = current.as_ref().is_some_and(|key| Self::same_key(key, &row.key));
             let read_again = (st.borrow().window.saved_at(at)).is_some_and(|saved| saved.read_again);
-            if !is_current && (read_again || !other_key) && Self::same_values(&stored, &row.stored) {
+            if !is_current && (read_again || !moved || keeps_rows) && Self::same_values(&stored, &row.stored) {
                 continue;
             }
             let shown = if is_current {
@@ -230,13 +174,16 @@ impl Session {
                 }
                 self.calc_current_flowfields(st)?;
                 rec.borrow().fields.to_vec()
-            } else if self.declares(st, "onaftergetrecord") || other_key {
+            } else if self.declares(st, "onaftergetrecord") || moved {
                 st.borrow_mut().window.forget_save(at);
                 continue;
             } else {
                 self.with_flowfields(st, stored.clone())?
             };
             st.borrow_mut().window.hold_saved(at, stored, shown);
+        }
+        if current.is_some() {
+            self.calc_current_flowfields(st)?;
         }
         Ok(())
     }
@@ -274,7 +221,7 @@ impl Session {
     }
 
     /// `fields` with the FlowFields the page shows calculated.
-    fn with_flowfields(&mut self, st: &St, fields: Vec<Value>) -> Result<Vec<Value>, Signal> {
+    pub(super) fn with_flowfields(&mut self, st: &St, fields: Vec<Value>) -> Result<Vec<Value>, Signal> {
         let rec = self.page_rec(st);
         let before = std::mem::replace(&mut rec.borrow_mut().fields, fields.into());
         let calculated = self.calc_row_flowfields(st);

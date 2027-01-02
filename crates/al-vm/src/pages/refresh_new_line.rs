@@ -442,6 +442,7 @@ impl Session {
     /// OnValidate records it (`ControlOnValidate::saves`, read by `found_row_cell`).
     pub(super) fn note_currpage_save(&self, st: &St, save_record: bool, save: bool) {
         use crate::pages::state::CurrPageSave;
+        st.borrow_mut().window.action_saved_rec = save_record;
         // A close after a save is not measured (`close_in_action.rs`).
         if save && let Some(shown) = &mut st.borrow_mut().action_shown_row {
             shown.saved = true;

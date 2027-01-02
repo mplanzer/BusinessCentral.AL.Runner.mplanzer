@@ -1239,7 +1239,10 @@ impl Session {
                         rec.borrow_mut().fields = w.shown.into();
                         self.set_xrec_fields(st, w.stored);
                     }
-                    None => self.set_xrec(st),
+                    None => {
+                        self.calc_row_flowfields(st)?;
+                        self.set_xrec(st);
+                    }
                 }
             }
         } else {
@@ -1271,13 +1274,6 @@ impl Session {
 
     /// Moves the cursor; the Boolean the move methods return.
     pub(super) fn page_move(&mut self, st: &St, how: PageMethod) -> Result<Value, Signal> {
-        st.borrow_mut().window.last_runs = how == PageMethod::Last;
-        let r = self.page_move_that_runs(st, how);
-        st.borrow_mut().window.last_runs = false;
-        r
-    }
-
-    fn page_move_that_runs(&mut self, st: &St, how: PageMethod) -> Result<Value, Signal> {
         let result_used = self.pages.result_used;
         if !(how == PageMethod::Next || how == PageMethod::Previous && st.borrow().cursor == Cursor::NewLine) {
             st.borrow_mut().refreshed_after_gone_move = false;
@@ -1360,6 +1356,9 @@ impl Session {
         let holds_row = saves_row && !Self::on_line_new_started(st);
         let anchor = st.borrow_mut().take_after_new();
         let writes = self.write_mark();
+        if holds_row {
+            self.read_on_before_the_save(st, how)?;
+        }
         let (left, origin) = self.traced(st, |s| s.leave_row(st, how));
         let left = match (left, origin.as_deref()) {
             // corpus testpage/CcPageLeads.al:598-608 TriggerError_OnModifyRecord: Next() raises nothing. What it
@@ -1995,8 +1994,8 @@ impl Session {
         if let Some(answer) = self.filter_line_move(st, how)? {
             return Ok(answer);
         }
-        if how == PageMethod::Previous && self.previous_on_saved_first_row(st)? {
-            return Ok(false);
+        if let Some(moved) = self.move_in_order_read(st, how)? {
+            return Ok(moved);
         }
         if let Some(r) = self.move_in_client_rows(st, how)? {
             return Ok(r);

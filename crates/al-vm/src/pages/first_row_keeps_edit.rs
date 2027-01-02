@@ -60,13 +60,8 @@ impl Session {
         {
             return Ok(false);
         }
-        // In another key the row may have another place since its last save.
-        if st.borrow().window.order_read_again && self.page_rec(st).borrow().key != 0 {
-            return Ok(false);
-        }
-        let rec = self.page_rec(st);
-        let key = self.row_key(&rec)?;
-        if st.borrow().window.at(&key) != Some(0) {
+        let key = self.row_key(&self.page_rec(st))?;
+        if self.place_in_order_read(st)? != Some(0) {
             return Ok(false);
         }
         if !self.window_starts_at_first_row(st, &key)? {
@@ -82,7 +77,7 @@ impl Session {
     /// can the window of a list served by OnFindRecord, which starts at the row of its last read.
     fn window_starts_at_first_row(&mut self, st: &St, key: &[Value]) -> Result<bool, Signal> {
         let held = (st.borrow().window.edit_kept.as_deref()).is_some_and(|kept| Self::same_key(kept, key));
-        if held || st.borrow().window.from_start && !self.declares(st, "onfindrecord") {
+        if held || st.borrow().window.order_kept || st.borrow().window.from_start && !self.declares(st, "onfindrecord") {
             return Ok(true);
         }
         let rec = self.page_rec(st);

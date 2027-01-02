@@ -95,14 +95,18 @@ pub struct RowBlock {
     /// The rows a move saved, held as the save stored them (`saved_row_shown.rs`). Every new set of rows clears it, and so
     /// does a read of the row (`row_read`).
     saved_on_leave: Vec<SavedRow>,
-    /// The client has read the rows again since the block was loaded (a page action, or `Last`), so a row whose save moved
-    /// it in the view no longer has the place it has in the block. Every new set of rows clears it.
-    pub order_read_again: bool,
+    /// A move saved a row that has another place in the view now, and the client still holds the rows in the order it read them
+    /// (`order_read.rs`). Every new set of rows clears it.
+    pub order_kept: bool,
+    /// Where the last move in that order landed: a row the save moved can be held twice.
+    pub landed_at: Option<usize>,
+    /// The keys of the rows put into the block without their row trigger.
+    pub filled: Vec<Vec<Value>>,
+    /// The action that runs, or ran last, called CurrPage.SaveRecord after any CurrPage.Update.
+    pub action_saved_rec: bool,
     /// The cursor came back to a row a move saved, and neither the test nor page code has read it yet
     /// (`saved_row_read_by`).
     pub saved_row_unread: bool,
-    /// `Last` is running.
-    pub last_runs: bool,
     /// The key the GoToKey or GoToRecord that is running goes to.
     pub goes_to: Option<Vec<Value>>,
 }
@@ -138,7 +142,9 @@ impl RowBlock {
         self.dropped = 0;
         self.above_unread = false;
         self.saved_on_leave.clear();
-        self.order_read_again = false;
+        self.order_kept = false;
+        self.landed_at = None;
+        self.filled.clear();
         self.edit_kept = None;
     }
 
@@ -151,14 +157,14 @@ impl RowBlock {
     /// Replaces the rows with `rows`, which hold every row held so far as it was, and rows a read brought beside them.
     pub fn set_rows_around_held(&mut self, rows: Vec<WindowRow>) {
         let saved = std::mem::take(&mut self.saved_on_leave);
-        let order_read_again = self.order_read_again;
         let edit_kept = self.edit_kept.take();
+        let order_kept = self.order_kept;
         self.set_rows(rows);
         self.saved_on_leave = saved;
         let rows = &self.rows;
         self.saved_on_leave.retain(|s| rows.at(&s.key).is_some());
-        self.order_read_again = order_read_again;
         self.edit_kept = edit_kept;
+        self.order_kept = order_kept;
     }
 
     /// A move saved the row at `at`: the block holds it as `stored`, showing `shown`.
@@ -179,12 +185,6 @@ impl RowBlock {
                 read_again: false,
             });
         }
-    }
-
-    /// The cursor lands on the row at `at`, by `Last` when `last_runs`: a row that is not the last one held has another place in
-    /// the view now.
-    pub fn last_lands_on(&mut self, at: usize) {
-        self.order_read_again |= self.last_runs && at + 1 < self.rows.len();
     }
 
     /// The row at `at`, when the block holds it as a move saved it.
@@ -216,11 +216,6 @@ impl RowBlock {
         }
     }
 
-    /// Whether the refresh after an action read every row again that a move saved, also when none is held any more.
-    pub fn every_saved_row_read_again(&self) -> bool {
-        self.saved_on_leave.iter().all(|s| s.read_again)
-    }
-
     /// The row at `at` goes back to what the client held before a move saved it: a move that lands on it compares it with the
     /// stored row, as for any row held.
     pub fn forget_save(&mut self, at: usize) {
@@ -247,7 +242,9 @@ impl RowBlock {
         self.rows.clear();
         self.above_unread = false;
         self.saved_on_leave.clear();
-        self.order_read_again = false;
+        self.order_kept = false;
+        self.landed_at = None;
+        self.filled.clear();
         self.edit_kept = None;
     }
 
@@ -287,6 +284,11 @@ impl RowBlock {
     pub fn note_later_load(&mut self, open: bool) {
         self.end_shown |= !open;
         self.end_left_open = open;
+    }
+
+    /// Whether the block ends with the last row the view had when it was read.
+    pub fn end_known(&self) -> bool {
+        self.eof || !self.holds_a_load() || self.end_shown && !self.end_left_open
     }
 
     /// The last row a fill read, when nothing told yet whether the view goes on after it. A fill of exactly one load that

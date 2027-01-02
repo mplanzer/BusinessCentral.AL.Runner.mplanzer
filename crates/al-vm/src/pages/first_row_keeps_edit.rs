@@ -42,7 +42,7 @@ impl Session {
     }
 
     /// A SetValue of the value shown on a control without OnValidate is no edit
-    /// (corpus branch first-row-keeps-edit, FirstRow_List_StoredValueOnly_Previous_Close).
+    /// (corpus-pr3365:"SRS First Tests"/FirstRow_List_StoredValueOnly_Previous_Close).
     fn edited_by_client(&self, st: &St) -> bool {
         let s = st.borrow();
         s.set_value_changed

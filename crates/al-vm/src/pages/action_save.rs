@@ -106,8 +106,8 @@ impl Session {
         if self.pinned_document_view(st, start, change) {
             return Ok(false);
         }
-        // On a list too, also one with OnModifyRecord and also a row nobody edited (corpus branch first-row-keeps-edit,
-        // FirstRow_List_Previous_ThenActionModifiesRec, FirstRow_List_ActionModifiesRec_RowNotEdited).
+        // On a list too, also one with OnModifyRecord and also a row nobody edited
+        // (corpus-pr3365:"SRS First Tests"/FirstRow_List_Previous_ThenActionModifiesRec and FirstRow_List_ActionModifiesRec_RowNotEdited).
         if matches!(change, RowChange::Written) && self.is_list(st) && start.in_store && !st.borrow().dirty {
             assume(Assumption::ListActionAfterSavedEdit);
             return Ok(false);

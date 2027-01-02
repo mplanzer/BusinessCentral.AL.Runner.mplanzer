@@ -234,13 +234,13 @@ impl Session {
 
     /// `TestPage.Close()` of a list the built-in View switched reads the row the client stands on, as the View did
     /// (Remembers_OpenEdit_Day30_VP1C `C:[R29;]`), and nothing when that row was read last (Remembers_OpenEdit_Day1_VP1C `C:[]`).
+    /// Where nothing sees the read, there is none to run.
     pub(super) fn switched_list_reads_at_close(&mut self, st: &St, test_close: bool) -> Result<(), Signal> {
         let switched = matches!(st.borrow().list_view, ListViewSwitch::InView | ListViewSwitch::EditBack);
-        if test_close && switched {
-            self.read_cursor_row_first(st)
-        } else {
-            Ok(())
+        if !test_close || !switched || self.switch_read_unseen(st)? {
+            return Ok(());
         }
+        self.read_cursor_row_first(st)
     }
 
     /// The server call of the View or Edit on the list `st`: BC first reads the row the client stands on when the

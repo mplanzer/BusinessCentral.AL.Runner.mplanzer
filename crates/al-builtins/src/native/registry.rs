@@ -54,6 +54,15 @@ pub(super) const REGISTRY: &[(&str, NativeFn)] = &[
     ("Record.SetRangeVariantFieldRefValue#1", |c, r, a| {
         c.record_setrange_variant_fieldref_value(r, a)
     }),
+    ("Record.SetRangeFieldRefValueVariant#1", |c, r, a| {
+        c.record_setrange_fieldref_value_variant(r, a)
+    }),
+    ("Record.SetFilterVariantFieldRefValue#1", |c, r, a| {
+        c.record_setfilter_variant_fieldref_value(r, a)
+    }),
+    ("Record.SetFilterFieldRefValueVariant#1", |c, r, a| {
+        c.record_setfilter_fieldref_value_variant(r, a)
+    }),
     ("Record.SetFilterVariant#1", |c, r, a| c.record_setfilter_variant(r, a)),
     ("Record.SetRangeText#1", |c, r, a| c.record_setrange_text(r, a)),
     ("Record.SetFilterText#1", |c, r, a| c.record_setfilter_text(r, a)),

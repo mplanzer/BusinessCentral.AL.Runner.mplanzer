@@ -12,16 +12,28 @@ use al_builtins::value::{RtType, Value};
 use al_data::TableDef;
 use std::cmp::Ordering;
 
-/// The first number of the system fields (SystemId, SystemCreatedAt, ...): no cell has one.
+/// The first number of the system fields (SystemId, SystemCreatedAt, ...): no pin has one.
 const FIRST_SYSTEM_FIELD: u32 = 2_000_000_000;
+
+/// SystemRowVersion, the last of the system fields a cell has.
+const SYSTEM_ROW_VERSION: u32 = 2_000_000_005;
+
+/// How a call gives its value to a field.
+#[derive(Clone, Copy)]
+pub(crate) struct Given {
+    /// Whether the value is written as a Variant, `None` when the caller cannot tell; only a Guid field reads it.
+    pub(crate) variant: Option<bool>,
+    /// A pin measures this cell in this call and state ([`Session::write_is_pinned`], `Session::other_type_filter`).
+    pub(crate) clean: bool,
+    /// A call of a FieldRef, not one of a Record.
+    pub(crate) on_field_ref: bool,
+}
 
 impl Session {
     /// What the value `v` gives in the field at `pos` of `t`: BC's conversion or its error. A cell or call without
-    /// a pin (not `clean`) runs through the assumption `fieldref-other-type-value`, in the scope its probe measures:
-    /// GlobalLanguage 1033 and a field that is no system field. The record's state (temporary, filter group, key field,
+    /// a pin (not `given.clean`) runs through the assumption `fieldref-other-type-value`, in the scope its probes measure
+    /// ([`Session::other_type_scope`]). The record's state (temporary, filter group, key field,
     /// FlowField, FlowFilter, field of a table extension, stored row) changes no cell (the probe's `State_*` tests).
-    /// `variant`: whether the value is written as a Variant, `None` when the caller cannot tell; only a Guid field reads it.
-    /// `clean`: a pin measures this cell in this call and state ([`Session::write_is_pinned`], `Session::other_type_filter`).
     /// `before`: the conversion the call had before the table. A cell with the same answer carries no mark: the table changed nothing.
     /// It gives `None` where the call was refused.
     /// `None`: a cell nobody measured, and the caller goes on as before.
@@ -30,25 +42,45 @@ impl Session {
         t: &TableDef,
         pos: usize,
         v: &Value,
-        variant: Option<bool>,
-        clean: bool,
+        given: Given,
         before: impl FnOnce() -> Option<Result<Value, Signal>>,
     ) -> Option<Result<Value, Signal>> {
         let f = t.fields.get(pos)?;
         let from28 = self.has(al_version::Gate::FieldRefTextNumberEvaluateErrorFrom28);
         let read = f.ty == RtType::Guid && (matches!(v, Value::Text(_) | Value::Code(_)) || !from28);
-        let variant = match variant {
+        let variant = match given.variant {
             None if read => return None,
             known => known.unwrap_or(true),
         };
         let converted = fieldref_convert::into_field(v, &f.ty, variant, from28, self)?;
-        if !clean && !before().is_some_and(|b| same_answer(&converted, &b)) {
-            if self.global_language() != 1033 || f.id >= FIRST_SYSTEM_FIELD {
+        if !given.clean && !before().is_some_and(|b| same_answer(&converted, &b)) {
+            if !self.other_type_scope(f.id, given.on_field_ref) {
                 return None;
             }
             assume(Assumption::FieldRefOtherTypeValue);
         }
         Some(converted)
+    }
+
+    /// Whether the probes measure a value of another type given to the field `id`: under GlobalLanguage 1033 in every field and in
+    /// the system fields (corpus-branch:"REC FRef Convert System Tests"), under 1031 through a FieldRef alone and in no
+    /// system field (corpus-branch:"REC FRef Convert German Tests").
+    pub(crate) fn other_type_scope(&self, id: u32, on_field_ref: bool) -> bool {
+        match self.global_language() {
+            1033 => id <= SYSTEM_ROW_VERSION,
+            1031 => {
+                on_field_ref && id < FIRST_SYSTEM_FIELD && al_builtins::format::global_language_in_force(self, 1031)
+            }
+            _ => false,
+        }
+    }
+
+    /// The error a write of `v` into the SystemRowVersion field raises where the table `converted` raises another
+    /// (`fieldref_convert::row_version_write_error`).
+    pub(crate) fn row_version_error(&self, id: u32, v: &Value, converted: &Result<Value, Signal>) -> Option<Signal> {
+        (id == SYSTEM_ROW_VERSION && converted.is_err())
+            .then(|| fieldref_convert::row_version_write_error(v))
+            .flatten()
     }
 
     /// Whether a pin measures the write of `v` into the field at `pos` of `rec`, `validate` for `FieldRef.Validate` and

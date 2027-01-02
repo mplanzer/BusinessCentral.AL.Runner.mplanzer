@@ -2,6 +2,7 @@
 
 use crate::Session;
 use crate::blob_transfer::{BlobMove, Holder};
+use crate::fieldref_value_into::Given;
 use al_builtins::describe::Describe;
 use al_builtins::fieldref_convert;
 use al_builtins::fieldref_variant_cells::{WrittenArg, text_into_temporal_field};
@@ -148,8 +149,13 @@ impl Session {
             from28,
         };
         let unmeasured = fieldref_convert::unmeasured_write(v, ty, write, self);
-        // A text that names a member has no measured cell: `FieldRef.Value :=` raises, `Validate` and an Enum field convert by the name.
-        if named {
+        // A text that names a member is measured under GlobalLanguage 1031, and in an Option field for the names
+        // `fieldref_option_text` leaves open (corpus-branch:"REC FRef Convert Object Tests" `Member_*`), a name that is a number in
+        // no field. Any other one: `FieldRef.Value :=` raises, `Validate` and an Enum field convert by the name.
+        let on_field_ref = written != Some(WrittenArg::RecordVariant);
+        let number = matches!(v, Value::Text(s) | Value::Code(s) if s.as_str().trim().parse::<i64>().is_ok());
+        let measured_name = on_field_ref && (self.global_language() == 1031 || matches!(ty, RtType::Option(_)));
+        if named && (number || !measured_name) {
             return Ok(unmeasured);
         }
         let variant = matches!(written, Some(WrittenArg::FieldRefVariant | WrittenArg::RecordVariant));
@@ -162,7 +168,15 @@ impl Session {
             return Ok(Some(r));
         }
         let before = || Some(unmeasured.clone().unwrap_or_else(|| ops::convert(v.clone(), ty)));
-        let converted = self.other_type_value(t, pos, v, Some(variant), clean, before);
+        let given = Given {
+            variant: Some(variant),
+            clean,
+            on_field_ref,
+        };
+        let converted = self.other_type_value(t, pos, v, given, before).map(|converted| {
+            self.row_version_error(t.fields[pos].id, v, &converted)
+                .map_or(converted, Err)
+        });
         Ok(converted.or(unmeasured))
     }
 }

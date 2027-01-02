@@ -410,6 +410,30 @@ impl al_builtins::native::Ctx for Session {
         let written = Some(crate::setrange_convert::Written::VariantFieldRefValue);
         self.al_record(al_builtins::record_op::RecordOp::SetRange, rec, args, written)
     }
+    fn record_setrange_fieldref_value_variant(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        let written = Some(crate::setrange_convert::Written::FieldRefValueVariant);
+        self.al_record(al_builtins::record_op::RecordOp::SetRange, rec, args, written)
+    }
+    fn record_setfilter_variant_fieldref_value(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        let written = Some(crate::setrange_convert::Written::VariantFieldRefValue);
+        self.al_record(al_builtins::record_op::RecordOp::SetFilter, rec, args, written)
+    }
+    fn record_setfilter_fieldref_value_variant(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        let written = Some(crate::setrange_convert::Written::FieldRefValueVariant);
+        self.al_record(al_builtins::record_op::RecordOp::SetFilter, rec, args, written)
+    }
     fn record_setfilter_variant(&mut self, rec: Option<&mut Value>, args: &mut [Value]) -> Result<Value, Signal> {
         let written = Some(crate::setrange_convert::Written::Variant);
         self.al_record(al_builtins::record_op::RecordOp::SetFilter, rec, args, written)

@@ -5,7 +5,7 @@
 //! the probe of the assumption `fieldref-other-type-value` has those languages and fields.
 
 use super::{Converted, MS_PER_DAY, NS, error, error_text, whole_into};
-use crate::fieldref_variant_cells::{guid_value_error, nav_of, temporal_value_error, text_evaluate_error};
+use crate::fieldref_variant_cells::{Wording, guid_value_error, nav_of, temporal_value_error, text_evaluate_error};
 use crate::format::FormatCtx;
 use crate::native::Signal;
 use crate::value::{RtType, Value};
@@ -46,7 +46,7 @@ pub fn unmeasured_write(v: &Value, t: &RtType, w: Write, ctx: &dyn FormatCtx) ->
                 s.as_str()
             ))
         } else {
-            text_evaluate_error(s.as_str(), t, w.from28)?
+            text_evaluate_error(s.as_str(), t, w.from28, Wording::English)?
         })),
         _ => crate::fieldref_value_text::variant_into_text_field(v, t, ctx),
     })
@@ -59,6 +59,7 @@ fn by_kind(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Option<C
             "NavVariant",
             &error_text(v, from28, ctx)?,
             from28,
+            Wording::English,
         ))),
         RtType::Date | RtType::Time | RtType::DateTime => into_temporal(v, t, from28, ctx),
         _ => into_number(v, t, from28, ctx),
@@ -82,7 +83,7 @@ fn into_number(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Opti
         Value::DateTime(x) if *x <= 0 => None,
         Value::DateTime(_) | Value::Guid(_) => Some(Err(super::no_number_error(v, t, from28, ctx)?)),
         Value::Text(s) | Value::Code(s) if no_number(s.as_str()) => {
-            Some(Err(text_evaluate_error(s.as_str(), t, from28)?))
+            Some(Err(text_evaluate_error(s.as_str(), t, from28, Wording::English)?))
         }
         _ => {
             let n = number_of(v)?;
@@ -120,6 +121,7 @@ fn into_temporal(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Op
             &error_text(v, from28, ctx)?,
             t,
             from28,
+            Wording::English,
         ))),
     }
 }

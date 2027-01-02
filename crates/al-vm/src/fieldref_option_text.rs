@@ -56,7 +56,13 @@ impl Session {
             self.engine.target.as_ref(),
             al_version::member_text_into_option_evaluate_error(self.engine.target.as_ref()),
         );
-        Ok(al_builtins::fieldref_variant_cells::text_evaluate_error(s, ty, from28).map(Err))
+        Ok(al_builtins::fieldref_variant_cells::text_evaluate_error(
+            s,
+            ty,
+            from28,
+            al_builtins::fieldref_variant_cells::Wording::English,
+        )
+        .map(Err))
     }
 
     /// Whether the corpus pins the error of `s`, a text that names a member: on an Option field with captions and a blank first

@@ -7,6 +7,61 @@ use crate::value::{RtType, Value};
 
 const NS: &str = "Microsoft.Dynamics.Nav.Runtime.";
 
+/// The language an error of a value of another type is worded in: GlobalLanguage 1033, or 1031 as
+/// corpus-branch:"REC FRef Convert German Tests" measures it. The texts of .NET itself (an overflow, a text that is too long) are
+/// the same in both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wording {
+    English,
+    German,
+}
+
+impl Wording {
+    /// The wording of the session `ctx`: German under 1031, English in every other language, whose callers go no further with it.
+    pub fn of(ctx: &dyn FormatCtx) -> Self {
+        if ctx.language() == 1031 {
+            Wording::German
+        } else {
+            Wording::English
+        }
+    }
+
+    pub(crate) fn pick(self, english: String, german: String) -> String {
+        match self {
+            Wording::English => english,
+            Wording::German => german,
+        }
+    }
+
+    /// The text `text` that is no value of the type `name`.
+    fn evaluate(self, text: &str, name: &str) -> String {
+        self.pick(
+            format!("The value \"{text}\" can't be evaluated into type {name}."),
+            format!("Der Wert „{text}“ kann nicht in Typ {name} ausgewertet werden."),
+        )
+    }
+
+    /// A value of the .NET type `nav` that has no conversion to the .NET type `to`, before BC 28 and in a SystemRowVersion field.
+    pub(crate) fn no_conversion(self, nav: &str, to: &str) -> Signal {
+        error(
+            self.pick(
+                format!("Unable to convert from {NS}{nav} to {to}."),
+                format!("Die Konvertierung von {NS}{nav} in {to} ist nicht möglich."),
+            ),
+            "Conversion",
+        )
+    }
+
+    /// A text that is no Guid, written as a Text.
+    pub(crate) fn no_guid(self) -> Signal {
+        let german = "Ungültiges Format der GUID-Zeichenfolge. Das richtige Format der GUID-Zeichenfolge ist: CDEF7890-ABCD-0123-1234-567890ABCDEF, wobei 0-9 und A-F Ziffern in hexadezimaler Schreibweise darstellen.";
+        match self {
+            Wording::English => crate::native::invalid_guid_format::<()>().unwrap_err(),
+            Wording::German => error(german.into(), "InvalidGuidFormat"),
+        }
+    }
+}
+
 fn error(message: String, code: &str) -> Signal {
     Signal::Error(Box::new(AlError {
         message,
@@ -17,10 +72,14 @@ fn error(message: String, code: &str) -> Signal {
 
 /// The Evaluate error of a text that is no Date (corpus:"LT Y67 FV Tests"/Validate_Into_D_A#'biginteger' `biginteger`;
 /// fieldref-value-convert in `fieldref_value_temporal::fieldref_value_into_temporal`).
-pub(crate) fn date_settings_error(f: &str) -> String {
-    format!(
+pub(crate) fn date_settings_error(f: &str, wording: Wording) -> String {
+    let german = format!(
+        "Das Format Date „{f}“ stimmt nicht mit den Datumseinstellungen Ihres Geräts überein.\\\\Stellen Sie sicher, dass Tag, Monat und Jahr die richtige Reihenfolge aufweisen und das richtige Trennzeichen verwendet wird (z. b. - oder /). Alternativ können Sie das Format „jjjj-mm-tt“ verwenden."
+    );
+    let english = format!(
         "The format of the Date '{f}' does not match your device's date settings.\\\\Make sure that the day, month, and year are in the correct order and use the correct separator (such as - or /). Alternatively, you can always use the format 'yyyy-mm-dd'."
-    )
+    );
+    wording.pick(english, german)
 }
 
 /// The target types this module answers for, with the name an Evaluate error and a `Nav<Type>` text give them.
@@ -64,18 +123,19 @@ pub fn nav_of(v: &Value) -> Option<&'static str> {
 /// The error of the text `s`, which is no number, put into a field of type `t` (Integer, BigInteger, Decimal, Boolean, Option,
 /// Duration): from BC 28 (`from28`) its Evaluate error, code Evaluate:Format; before, `The type Nav<Type> is unknown.`, code
 /// NotSupportedType (corpus:"LT Y67 FV Tests" `text abc`; also al-vm `setrange_convert`). `None` for another type.
-pub fn text_evaluate_error(s: &str, t: &RtType, from28: bool) -> Option<Signal> {
+pub fn text_evaluate_error(s: &str, t: &RtType, from28: bool, wording: Wording) -> Option<Signal> {
     if matches!(t, RtType::Date | RtType::Time | RtType::DateTime | RtType::Guid) {
         return None;
     }
     let (eval_name, nav_name) = target_names(t)?;
     Some(if from28 {
-        error(
-            format!("The value \"{s}\" can't be evaluated into type {eval_name}."),
-            "Evaluate:Format",
-        )
+        error(wording.evaluate(s, eval_name), "Evaluate:Format")
     } else {
-        error(format!("The type Nav{nav_name} is unknown."), "NotSupportedType")
+        let message = wording.pick(
+            format!("The type Nav{nav_name} is unknown."),
+            format!("Typ Nav{nav_name} ist unbekannt."),
+        );
+        error(message, "NotSupportedType")
     })
 }
 
@@ -83,17 +143,14 @@ pub fn text_evaluate_error(s: &str, t: &RtType, from28: bool) -> Option<Signal> 
 /// `t`: from BC 28 (`from28`) the Evaluate error of the text, code Evaluate:Conversion; before, `Unable to convert from
 /// Microsoft.Dynamics.Nav.Runtime.<nav> to System.DateTime.`, code Conversion, for all three types
 /// (`fieldref_value_temporal::fieldref_value_into_temporal`, al-vm `setrange_convert`).
-pub fn temporal_value_error(nav: &str, text: &str, t: &RtType, from28: bool) -> Signal {
+pub fn temporal_value_error(nav: &str, text: &str, t: &RtType, from28: bool, wording: Wording) -> Signal {
     if !from28 {
-        return error(
-            format!("Unable to convert from {NS}{nav} to System.DateTime."),
-            "Conversion",
-        );
+        return wording.no_conversion(nav, "System.DateTime");
     }
     let message = match t {
-        RtType::Date => date_settings_error(text),
-        RtType::Time => format!("The value \"{text}\" can't be evaluated into type Time."),
-        _ => format!("The value \"{text}\" can't be evaluated into type DateTime."),
+        RtType::Date => date_settings_error(text, wording),
+        RtType::Time => wording.evaluate(text, "Time"),
+        _ => wording.evaluate(text, "DateTime"),
     };
     error(message, "Evaluate:Conversion")
 }
@@ -121,24 +178,22 @@ pub fn text_into_temporal_field(
     } else {
         "NavText"
     };
-    Some(Err(temporal_value_error(nav, s.as_str(), t, from28)))
+    Some(Err(temporal_value_error(nav, s.as_str(), t, from28, Wording::English)))
 }
 
 /// The error of a value of the .NET type `nav` (`NavVariant` for one written as a Variant) that is no Guid, `text` its Format
 /// text, put into a Guid field: from BC 28 (`from28`) the Evaluate error, code Evaluate:Argument; before, the conversion error
 /// naming `nav`, code Argument (corpus:"LT Y67 FV Tests" Validate_Into_G_B; al-vm `setrange_convert`,
 /// [`typed_boolean_into_field`]).
-pub fn guid_value_error(nav: &str, text: &str, from28: bool) -> Signal {
+pub fn guid_value_error(nav: &str, text: &str, from28: bool, wording: Wording) -> Signal {
     if from28 {
-        error(
-            format!("The value \"{text}\" can't be evaluated into type GUID."),
-            "Evaluate:Argument",
-        )
+        error(wording.evaluate(text, "GUID"), "Evaluate:Argument")
     } else {
-        error(
+        let message = wording.pick(
             format!("Invalid Conversion. Source: {nav}, Destination: NavGuid."),
-            "Argument",
-        )
+            format!("Ungültige Konvertierung. Quelle: {nav}, Ziel: NavGuid."),
+        );
+        error(message, "Argument")
     }
 }
 
@@ -175,8 +230,14 @@ pub fn typed_boolean_into_field(b: bool, t: &RtType, from28: bool) -> Option<Res
         RtType::Integer | RtType::BigInteger | RtType::Decimal | RtType::Option(_) => {
             crate::fieldref_convert::whole_into(i64::from(b), t).map(Ok)
         }
-        RtType::Date => Some(Err(temporal_value_error("NavBoolean", text, t, from28))),
-        RtType::Guid => Some(Err(guid_value_error("NavBoolean", text, from28))),
+        RtType::Date => Some(Err(temporal_value_error(
+            "NavBoolean",
+            text,
+            t,
+            from28,
+            Wording::English,
+        ))),
+        RtType::Guid => Some(Err(guid_value_error("NavBoolean", text, from28, Wording::English))),
         _ => None,
     }
 }

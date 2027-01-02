@@ -20,7 +20,7 @@ mod unmeasured_write;
 pub use unmeasured_write::{Write, unmeasured_write};
 
 use crate::conv::variant_scalars::temporal_number;
-use crate::fieldref_variant_cells::{guid_value_error, nav_of, temporal_value_error, text_evaluate_error};
+use crate::fieldref_variant_cells::{Wording, guid_value_error, temporal_value_error, text_evaluate_error};
 use crate::format::FormatCtx;
 use crate::library_kind::LibraryKind;
 use crate::native::{AlError, Signal};
@@ -54,9 +54,40 @@ pub fn into_field(v: &Value, t: &RtType, variant: bool, from28: bool, ctx: &dyn 
         | RtType::Boolean => into_number(v, t, from28, ctx),
         RtType::Date | RtType::Time | RtType::DateTime => into_temporal(v, t, from28, ctx),
         RtType::Guid => into_guid(v, variant, from28, ctx),
+        RtType::Text(_) | RtType::Code(_) if is_object(v) => {
+            Some(crate::ops::convert(Value::Text(format_text(v, ctx)?.into()), t))
+        }
         RtType::Text(_) | RtType::Code(_) if !matches!(v, Value::Text(_) | Value::Code(_)) => {
             crate::fieldref_value_text::variant_into_text_field(v, t, ctx)
         }
+        _ => None,
+    }
+}
+
+/// A DateFormula or a RecordId: no number, date or Guid, only its Format text (corpus-branch:"REC FRef Convert Object Tests").
+fn is_object(v: &Value) -> bool {
+    matches!(v, Value::DateFormula(_) | Value::Library(LibraryKind::RecordId, _))
+}
+
+/// The `Nav<Type>` of a source value, a DateFormula and a RecordId too.
+fn nav_of(v: &Value) -> Option<&'static str> {
+    match v {
+        Value::DateFormula(_) => Some("NavDateFormula"),
+        Value::Library(LibraryKind::RecordId, _) => Some("NavRecordId"),
+        _ => crate::fieldref_variant_cells::nav_of(v),
+    }
+}
+
+/// The error `FieldRef.Value` and `Validate` of a SystemRowVersion field raise for a value without a number, where a filter on
+/// the field raises the one of every BigInteger field (corpus-branch:"REC FRef Convert System Tests"). `None`: the same as there.
+pub fn row_version_write_error(v: &Value) -> Option<Signal> {
+    match v {
+        Value::Text(s) | Value::Code(s) => Some(error(
+            format!("The input string '{}' was not in a correct format.", s.as_str()),
+            "AL:Format",
+        )),
+        Value::Guid(_) => Some(Wording::English.no_conversion(nav_of(v)?, "System.Int32")),
+        _ if is_object(v) => Some(Wording::English.no_conversion(nav_of(v)?, "System.Int32")),
         _ => None,
     }
 }
@@ -87,6 +118,7 @@ pub fn pinned(v: &Value, t: &RtType) -> bool {
     let temporal = matches!(t, RtType::Date | RtType::Time | RtType::DateTime);
     match (v, t) {
         _ if own_type(v, t) => true,
+        _ if is_object(v) => false,
         (Value::Byte(_) | Value::Char(_), _) => false,
         _ if undefined(v) || matches!(v, Value::Date(_, true)) => false,
         (_, RtType::Text(_) | RtType::Code(_)) => true,
@@ -175,22 +207,24 @@ fn whole_of(v: &Value) -> Option<i64> {
 
 fn into_number(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Option<Converted> {
     match (v, t) {
-        (Value::Text(s) | Value::Code(s), _) => return text_into_number(s.as_str(), t, from28),
+        (Value::Text(s) | Value::Code(s), _) => return text_into_number(s.as_str(), t, from28, Wording::of(ctx)),
         (Value::Decimal(_), RtType::Decimal) => return None,
         (Value::Decimal(d), _) => {
             let whole = d.fract().is_zero().then(|| d.to_i64()).flatten();
             let to = if wide(t) { "System.Int64" } else { "System.Int32" };
             return Some(whole.and_then(|n| whole_into(n, t)).ok_or_else(|| {
-                error(
+                let message = Wording::of(ctx).pick(
                     format!("Overflow under conversion of {NS}Decimal18 value {d} to {to}."),
-                    "ConversionCast",
-                )
+                    format!("Überlauf bei der Konvertierung des Werts {d} von {NS}Decimal18 in {to}."),
+                );
+                error(message, "ConversionCast")
             }));
         }
         (Value::DateTime(x), RtType::BigInteger | RtType::Decimal | RtType::Duration) => {
             return whole_into(temporal_number(&Value::DateTime(*x)).unwrap_or(0), t).map(Ok);
         }
         // Into the fields that read an Integer a DateTime has no number, and a Guid has none in any field.
+        _ if is_object(v) => return Some(Err(no_number_error(v, t, from28, ctx)?)),
         (Value::DateTime(_) | Value::Guid(_), _) => return Some(Err(no_number_error(v, t, from28, ctx)?)),
         _ => {}
     }
@@ -198,21 +232,14 @@ fn into_number(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Opti
     Some(whole_into(n, t).ok_or_else(|| error("Arithmetic operation resulted in an overflow.".into(), "AL:Overflow")))
 }
 
-/// The error of a DateTime or a Guid in a number field: from BC 28 the Evaluate error of its Format text, code
+/// The error of a DateTime, a Guid, a DateFormula or a RecordId in a number field: from BC 28 the Evaluate error of its Format text, code
 /// Evaluate:Conversion; before, the conversion error of its .NET type (corpus:"LT Y67 FV Tests").
 fn no_number_error(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Option<Signal> {
+    let wording = Wording::of(ctx);
     if !from28 {
-        let nav = if matches!(v, Value::Guid(_)) {
-            "NavGuid"
-        } else {
-            "NavDateTime"
-        };
-        return Some(error(
-            format!("Unable to convert from {NS}{nav} to System.Int32."),
-            "Conversion",
-        ));
+        return Some(wording.no_conversion(nav_of(v)?, "System.Int32"));
     }
-    let Signal::Error(mut e) = text_evaluate_error(&format_text(v, ctx)?, t, true)? else {
+    let Signal::Error(mut e) = text_evaluate_error(&format_text(v, ctx)?, t, true, wording)? else {
         return None;
     };
     e.code = "Evaluate:Conversion".into();
@@ -221,9 +248,10 @@ fn no_number_error(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> 
 
 /// A Text or Code read as a number. An Integer, BigInteger, Option, Enum, Boolean and Duration field takes blanks around the
 /// number, one leading sign and digits; a Decimal field also [`decimal_text`]. A number out of range raises the .NET overflow.
-fn text_into_number(s: &str, t: &RtType, from28: bool) -> Option<Converted> {
-    let evaluate = || text_evaluate_error(s, t, from28).map(Err);
-    if !s.bytes().all(|b| matches!(b, b' '..=b'~')) {
+fn text_into_number(s: &str, t: &RtType, from28: bool, wording: Wording) -> Option<Converted> {
+    let evaluate = || text_evaluate_error(s, t, from28, wording).map(Err);
+    // A letter of any alphabet is no number (`Größe`); another character past ASCII may be a blank or a digit of .NET.
+    if !s.chars().all(|c| matches!(c, ' '..='~') || c.is_alphabetic()) {
         return None;
     }
     if matches!(t, RtType::Decimal) {
@@ -251,12 +279,13 @@ fn text_into_number(s: &str, t: &RtType, from28: bool) -> Option<Converted> {
 enum DecimalText {
     Number(Decimal),
     NoNumber,
-    /// A text of digits, signs and separators in an order nobody measured, or of more than 15 digits.
+    /// A text of digits, signs and separators in an order nobody measured, or with more digits than the measured ones.
     Unmeasured,
 }
 
-/// A text into a Decimal field, en-US: blanks around it, one sign before or after the number, digits with `,` between them (which
-/// says nothing: `1,5` is 15) and one `.` before, after or between the digits.
+/// A text into a Decimal field, en-US: blanks around it, one sign before or after the number, digits with `,` between or
+/// after them (which says nothing: `1,5` is 15, `5,` is 5) and one `.` before, after or between the digits; a `,` before the first
+/// digit or after the `.` is no number. A Decimal keeps 18 decimals (corpus-branch:"REC FRef Convert Object Tests" `Number_*`).
 fn decimal_text(s: &str) -> DecimalText {
     let s = s.trim_matches(' ');
     let (negative, body) = if let Some(rest) = s.strip_prefix(['+', '-']) {
@@ -273,24 +302,40 @@ fn decimal_text(s: &str) -> DecimalText {
     if fraction.contains('.') {
         return DecimalText::NoNumber;
     }
-    if whole.starts_with(',') || whole.ends_with(',') || whole.contains(",,") || fraction.contains(',') {
+    if whole.starts_with(',') || fraction.contains(',') {
+        return DecimalText::NoNumber;
+    }
+    if whole.contains(",,") || whole.ends_with(',') && body.contains('.') {
         return DecimalText::Unmeasured;
     }
-    let digits: String = body.chars().filter(|c| *c != ',').collect();
-    if digits.len() > 16 {
+    let whole: String = whole.chars().filter(|c| *c != ',').collect();
+    let whole = whole.trim_start_matches('0');
+    let fraction = fraction.trim_end_matches('0');
+    // Measured: 15 digits before the `.`, 17 in all, and 19 decimals of a number below 1 that are no tie.
+    let long = whole.len() + fraction.len() > 17;
+    if whole.len() > 15 || long && !(whole.is_empty() && fraction.len() <= 19 && !fraction.ends_with('5')) {
         return DecimalText::Unmeasured;
     }
-    let digits = format!("0{}", digits.trim_end_matches('.'));
-    match digits.parse::<Decimal>() {
-        Ok(d) if negative => DecimalText::Number(-d),
-        Ok(d) => DecimalText::Number(d),
+    match format!("0{whole}.{fraction}0").parse::<Decimal>() {
+        Ok(d) => {
+            let d = d.round_dp(18).normalize();
+            DecimalText::Number(if negative { -d } else { d })
+        }
         Err(_) => DecimalText::Unmeasured,
     }
 }
 
 /// Into a Date, Time or DateTime field: another date or time by the rule of its pair, every other value the error of its text.
 fn into_temporal(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Option<Converted> {
-    let not_valid = |what: &str, code: &str| Some(Err(error(format!("The {what} is not valid."), code)));
+    let wording = Wording::of(ctx);
+    let not_valid = |date: bool| {
+        let (english, german, code) = if date {
+            ("The date is not valid.", "Das Datum ist ungültig.", "DateInvalid")
+        } else {
+            ("The time is not valid.", "Die Zeit ist ungültig.", "InvalidTime")
+        };
+        Some(Err(error(wording.pick(english.into(), german.into()), code)))
+    };
     match (v, t) {
         (Value::Date(..), RtType::Date) | (Value::Time(_), RtType::Time) | (Value::DateTime(_), RtType::DateTime) => {
             None
@@ -304,38 +349,41 @@ fn into_temporal(v: &Value, t: &RtType, from28: bool, ctx: &dyn FormatCtx) -> Op
         (Value::Date(n, false), RtType::DateTime) => Some(Ok(Value::DateTime((i64::from(*n) - 1) * MS_PER_DAY + 1))),
         // A Time is that time on 0001-01-02. Midnight (stored as 1) gives other days in BC, which no rule explains yet.
         (Value::Time(x), RtType::DateTime) if *x > 0 => Some(Ok(Value::DateTime(*x + MS_PER_DAY))),
-        (Value::Time(x), RtType::Date) if *x > 0 => not_valid("date", "DateInvalid"),
-        (Value::DateTime(_), RtType::Date) => not_valid("date", "DateInvalid"),
-        (Value::Date(..) | Value::DateTime(_), RtType::Time) => not_valid("time", "InvalidTime"),
+        (Value::Time(x), RtType::Date) if *x > 0 => not_valid(true),
+        (Value::DateTime(_), RtType::Date) => not_valid(true),
+        (Value::Date(..) | Value::DateTime(_), RtType::Time) => not_valid(false),
         (Value::Date(..) | Value::Time(_), _) => None,
         _ => Some(Err(temporal_value_error(
             nav_of(v)?,
             &error_text(v, from28, ctx)?,
             t,
             from28,
+            wording,
         ))),
     }
 }
 
 /// Into a Guid field: a Text or Code written as such is read as a Guid; every other value raises the Evaluate error of its text.
 fn into_guid(v: &Value, variant: bool, from28: bool, ctx: &dyn FormatCtx) -> Option<Converted> {
+    let wording = Wording::of(ctx);
     match v {
         Value::Guid(_) => None,
         Value::Text(s) | Value::Code(s) if !variant => {
             let guid =
                 crate::ops::parse_guid(s.as_str()).or_else(|| crate::ops::parse_guid_without_hyphens(s.as_str()));
-            Some(guid.map_or_else(crate::native::invalid_guid_format, |g| Ok(Value::Guid(g))))
+            Some(guid.map_or_else(|| Err(wording.no_guid()), |g| Ok(Value::Guid(g))))
         }
+        // BC reads a DateFormula written as such as a Guid text, and no formula is one.
+        Value::DateFormula(_) if !variant => Some(Err(wording.no_guid())),
         _ => {
-            // Only the text before BC 28 names the type of the value; its name for a RecordId is not measured.
-            let nav = match (variant, from28) {
-                (true, _) => "NavVariant",
-                (false, true) if matches!(v, Value::Library(LibraryKind::RecordId, _)) => "NavRecordId",
-                // As before the table. BC raises the Guid format error; no corpus test has the cell yet.
-                (false, _) if matches!(v, Value::DateFormula(_)) => "NavVariant",
-                (false, _) => nav_of(v)?,
-            };
-            Some(Err(guid_value_error(nav, &error_text(v, from28, ctx)?, from28)))
+            // Only the text before BC 28 names the type of the value.
+            let nav = if variant { "NavVariant" } else { nav_of(v)? };
+            Some(Err(guid_value_error(
+                nav,
+                &error_text(v, from28, ctx)?,
+                from28,
+                wording,
+            )))
         }
     }
 }

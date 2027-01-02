@@ -31,7 +31,12 @@ impl Session {
         {
             let target = self.engine.target.as_ref();
             let from28 = inherited_in(target, al_version::recordref_rename_text_into_integer_evaluates(target));
-            if let Some(e) = al_builtins::fieldref_variant_cells::text_evaluate_error(s.as_str(), ty, from28) {
+            if let Some(e) = al_builtins::fieldref_variant_cells::text_evaluate_error(
+                s.as_str(),
+                ty,
+                from28,
+                al_builtins::fieldref_variant_cells::Wording::English,
+            ) {
                 assume(Assumption::LastErrorFlagRuntimeErrors);
                 let origin = if from28 {
                     ErrorOrigin::Redacted("The value \"<redacted>\" can't be evaluated into type Integer.".into())

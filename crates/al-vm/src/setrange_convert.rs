@@ -20,11 +20,12 @@
 mod no_number;
 
 use crate::Session;
+use crate::fieldref_value_into::Given;
 use crate::filter_text_arg::filter_text;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::describe::Describe;
 use al_builtins::fieldref_variant_cells::{
-    WrittenArg, guid_value_error, nav_of, temporal_value_error, text_evaluate_error,
+    Wording, WrittenArg, guid_value_error, nav_of, temporal_value_error, text_evaluate_error,
 };
 use al_builtins::filter_placeholders::named_values;
 use al_builtins::native::Signal;
@@ -41,14 +42,16 @@ const ENTRY: Assumption = Assumption::SetRangeOtherTypeConvert;
 pub(crate) enum Written {
     /// Every value typed.
     Typed,
-    /// Every value a Variant.
+    /// Every value a Variant; in a Record call also one beside a typed value of the field's type.
     Variant,
     /// A Variant and a typed value.
     Mixed,
-    /// One value, a `FieldRef.Value()` call.
+    /// One value, a `FieldRef.Value()` call; in a Record call also two of them, or one beside a typed value of the field's type.
     FieldRefValue,
     /// Two values: a Variant, then a `FieldRef.Value()` call.
     VariantFieldRefValue,
+    /// Two values: a `FieldRef.Value()` call, then a Variant.
+    FieldRefValueVariant,
     /// One value, a Label (`FieldRef.SetFilter` only).
     Label,
     /// One value, a Text, Code or Label (`Record.SetRange` and `Record.SetFilter` only).
@@ -222,6 +225,22 @@ struct CallKey {
     written: Written,
     values: usize,
     filter: Filter,
+}
+
+impl CellAt {
+    /// The call for its value `i` alone: of two values written in two ways, how that one is written.
+    fn of_value(self, i: usize) -> Self {
+        let written = match (self.written, i) {
+            (Some(Written::VariantFieldRefValue), 0) | (Some(Written::FieldRefValueVariant), 1) => {
+                Some(Written::Variant)
+            }
+            (Some(Written::VariantFieldRefValue), 1) | (Some(Written::FieldRefValueVariant), 0) => {
+                Some(Written::FieldRefValue)
+            }
+            (written, _) => written,
+        };
+        Self { written, ..self }
+    }
 }
 
 const fn key(call: Call, written: Written, values: usize, filter: Filter) -> CallKey {
@@ -684,7 +703,7 @@ impl Session {
                 // A number into a number field that fits it: the filter converts it, as before the table.
                 None if number_fits(v, &f.ty) => {}
                 None => {
-                    if let Some(converted) = self.other_type_filter(rec, &t, pos, v, at, table) {
+                    if let Some(converted) = self.other_type_filter(rec, &t, pos, v, at.of_value(i), table) {
                         *v = converted?;
                     }
                 }
@@ -712,7 +731,7 @@ impl Session {
                     | Cell::Unmeasured
                     | Cell::Refused(_)),
                 ) => {
-                    if let Some(converted) = self.other_type_filter(rec, &t, pos, v, at, table) {
+                    if let Some(converted) = self.other_type_filter(rec, &t, pos, v, at.of_value(i), table) {
                         *v = converted?;
                         continue;
                     }
@@ -732,14 +751,22 @@ impl Session {
         Ok(())
     }
 
-    /// Whether the table of [`Session::other_type_filter`] is measured for the call on the field `id`: under GlobalLanguage 1033
-    /// (the errors follow the language), on no system field, in a Record call with Variants alone, and not in `Record.SetFilter` in
+    /// Whether the table of [`Session::other_type_filter`] is measured for the call on the field `id`: in the languages and fields of
+    /// [`Session::other_type_scope`], in a Record call with Variants and `FieldRef.Value()` calls, and not in `Record.SetFilter` in
     /// filter group 6, the one of the FlowFilters of a SubPageView.
     fn filter_table_applies(&self, rec: &Rc<RefCell<RecordState>>, at: CellAt, id: u32) -> bool {
-        self.global_language() == 1033
-            && id < 2_000_000_000
-            && (at.written == Some(Written::Variant)
-                || !matches!(at.call, Call::RecordSetRange | Call::RecordSetFilter))
+        let on_record = matches!(at.call, Call::RecordSetRange | Call::RecordSetFilter);
+        self.other_type_scope(id, !on_record)
+            && (!on_record
+                || matches!(
+                    at.written,
+                    Some(
+                        Written::Variant
+                            | Written::FieldRefValue
+                            | Written::VariantFieldRefValue
+                            | Written::FieldRefValueVariant
+                    )
+                ))
             && !(at.call == Call::RecordSetFilter && rec.borrow().filter_group == 6)
     }
 
@@ -775,16 +802,12 @@ impl Session {
         ) {
             return None;
         }
-        // The probe has no DateFormula and no RecordId.
-        if matches!(v, Value::DateFormula(_) | Value::Library(..)) {
-            return None;
-        }
-        // A text that names a member is an ordinal or raises (the probe's `TxtMember_`; no pin has it), but no cell has a member
-        // that is a number.
+        // A text that names a member is an ordinal or raises (the probes' `TxtMember_*` and `Member_*`; no pin has it), but no cell
+        // has a member that is a number.
         let mut member = false;
         if let (RtType::Option(_) | RtType::Enum(_), Value::Text(s) | Value::Code(s)) = (ty, v) {
             let named = self.text_names_member(t, pos, s.as_str()).ok()?;
-            if s.as_str().bytes().any(|b| b.is_ascii_digit()) && named? {
+            if s.as_str().trim().parse::<i64>().is_ok() && named? {
                 return None;
             }
             member = named.unwrap_or(true);
@@ -809,7 +832,12 @@ impl Session {
             Value::Text(s) | Value::Code(s) if !set_range => number_in_filter_text(s.as_str(), ty).map(Ok),
             _ => Some(al_builtins::ops::convert(v.clone(), ty)).filter(|r| r.is_ok() || set_range),
         };
-        self.other_type_value(t, pos, v, variant, pinned_call, before)
+        let given = Given {
+            variant,
+            clean: pinned_call,
+            on_field_ref: !matches!(at.call, Call::RecordSetRange | Call::RecordSetFilter),
+        };
+        self.other_type_value(t, pos, v, given, before)
     }
 
     /// The measured cell of the value `v` into a field of type `ty`, given to the call `at`; `None` for a pair of types the probe
@@ -839,7 +867,7 @@ impl Session {
                 let decimal = matches!(ty, RtType::Decimal);
                 let whole = matches!(ty, RtType::Integer | RtType::BigInteger);
                 Some(if no_number_text(s, ty) {
-                    Cell::Convert(Err(text_evaluate_error(s, ty, from28)?))
+                    Cell::Convert(Err(text_evaluate_error(s, ty, from28, Wording::English)?))
                 } else if whole && digits(s) {
                     Cell::MainEveryShape
                 } else if decimal && matches!(v, Value::Text(t) if t.as_str() == "1.5") && variant_setrange(at) {
@@ -853,7 +881,12 @@ impl Session {
             // SrcFilterConvertKinds.al:1406-1598 (Code123_Bool .. Int0_Bool).
             RtType::Boolean => match (v, text) {
                 (_, Some(s)) if digits(s) => Some(Cell::Convert(Ok(Value::Boolean(s.bytes().any(|b| b != b'0'))))),
-                (_, Some(s)) if letters(s) => Some(Cell::Convert(Err(text_evaluate_error(s, ty, from28)?))),
+                (_, Some(s)) if letters(s) => Some(Cell::Convert(Err(text_evaluate_error(
+                    s,
+                    ty,
+                    from28,
+                    Wording::English,
+                )?))),
                 (Value::Integer(n @ (0 | 1)), _) => Some(Cell::Convert(Ok(Value::Boolean(*n == 1)))),
                 (Value::Integer(_), _) | (_, Some(_)) => Some(Cell::Unmeasured),
                 _ => None,
@@ -914,7 +947,9 @@ impl Session {
             _ => return None,
         };
         Some(match (nav_of(v), text) {
-            (Some(nav), Some(text)) => Cell::Convert(Err(temporal_value_error(nav, &text, ty, from28))),
+            (Some(nav), Some(text)) => {
+                Cell::Convert(Err(temporal_value_error(nav, &text, ty, from28, Wording::English)))
+            }
             _ => Cell::Unmeasured,
         })
     }
@@ -997,7 +1032,9 @@ fn guid_cell(s: &str, at: CellAt, from28: bool) -> Cell {
     let guid = || hyphened_guid(s);
     let hex32 = || hex32_guid(s);
     match (at.call, at.written) {
-        (_, Some(Written::Variant)) if !s.is_empty() => Cell::Convert(Err(guid_value_error("NavVariant", s, from28))),
+        (_, Some(Written::Variant)) if !s.is_empty() => {
+            Cell::Convert(Err(guid_value_error("NavVariant", s, from28, Wording::English)))
+        }
         (Call::FieldRefSetRange, Some(Written::Typed)) if !s.is_empty() => Cell::Main(ENTRY),
         (Call::FieldRefSetFilter, Some(Written::Typed)) if guid() => Cell::Main(ENTRY),
         (Call::FieldRefSetFilter, Some(Written::Typed)) if hex32() => Cell::Unmeasured,

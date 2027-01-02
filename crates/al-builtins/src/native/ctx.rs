@@ -342,6 +342,30 @@ pub trait Ctx: FormatCtx {
     ) -> Result<Value, Signal> {
         self.record(crate::record_op::RecordOp::SetRange, rec, args)
     }
+    /// `Record.SetRange(Field, FR.Value(), V)` (lowering picks `Record.SetRangeFieldRefValueVariant#1`): the same.
+    fn record_setrange_fieldref_value_variant(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        self.record(crate::record_op::RecordOp::SetRange, rec, args)
+    }
+    /// `Record.SetFilter(Field, Text, V, FR.Value())` (lowering picks `Record.SetFilterVariantFieldRefValue#1`): the same.
+    fn record_setfilter_variant_fieldref_value(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        self.record(crate::record_op::RecordOp::SetFilter, rec, args)
+    }
+    /// `Record.SetFilter(Field, Text, FR.Value(), V)` (lowering picks `Record.SetFilterFieldRefValueVariant#1`): the same.
+    fn record_setfilter_fieldref_value_variant(
+        &mut self,
+        rec: Option<&mut Value>,
+        args: &mut [Value],
+    ) -> Result<Value, Signal> {
+        self.record(crate::record_op::RecordOp::SetFilter, rec, args)
+    }
     /// `Record.SetFilter(Field, Text, V, ...)` with every value written as a Variant (lowering picks
     /// `Record.SetFilterVariant#1`): the same.
     fn record_setfilter_variant(&mut self, rec: Option<&mut Value>, args: &mut [Value]) -> Result<Value, Signal> {

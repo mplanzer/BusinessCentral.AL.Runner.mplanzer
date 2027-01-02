@@ -69,6 +69,11 @@ impl Session {
             return None;
         }
         assume(Assumption::NumberFieldTextWithLetter);
-        text_evaluate_error(s, ty, self.has(al_version::Gate::FieldRefTextNumberEvaluateErrorFrom28))
+        text_evaluate_error(
+            s,
+            ty,
+            self.has(al_version::Gate::FieldRefTextNumberEvaluateErrorFrom28),
+            al_builtins::fieldref_variant_cells::Wording::English,
+        )
     }
 }

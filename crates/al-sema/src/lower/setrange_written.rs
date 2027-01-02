@@ -21,12 +21,44 @@ enum Written {
     FieldRefValue,
     /// Two values: a Variant, then a `FieldRef.Value()` call.
     VariantFieldRefValue,
+    /// Two values: a `FieldRef.Value()` call, then a Variant.
+    FieldRefValueVariant,
     /// Anything else: a `FieldRef.Value()` call among other values, a FieldRef, a Label (`FieldRef.SetFilter` with one Label
     /// takes its own id), a type not known, or no value.
     Other,
 }
 
 impl Lowerer<'_> {
+    /// How the values `args` of a Record call on `field` are written: [`Self::values_written`], and of two values one
+    /// `FieldRef.Value()` or Variant beside another or beside a typed value of the field's own type, which no conversion tells from
+    /// a call without it (corpus-branch:"REC FRef Convert Source Tests").
+    fn record_values_written(&self, field: &SyntaxNode, args: &[SyntaxNode]) -> Written {
+        let [a, b] = args else {
+            return self.values_written(args);
+        };
+        let source = |arg: &SyntaxNode| {
+            if self.is_fieldref_value(arg) {
+                Some(Written::FieldRefValue)
+            } else if matches!(self.ty_of(arg), Ty::Variant) {
+                Some(Written::Variant)
+            } else {
+                None
+            }
+        };
+        let own = |arg: &SyntaxNode| match (self.ty_of(arg), self.ty_of(field)) {
+            (Ty::Text(_) | Ty::Code(_), Ty::Text(_) | Ty::Code(_)) => true,
+            (arg, field) => arg == field && arg != Ty::Unknown,
+        };
+        match (source(a), source(b)) {
+            (Some(Written::Variant), Some(Written::FieldRefValue)) => Written::VariantFieldRefValue,
+            (Some(Written::FieldRefValue), Some(Written::Variant)) => Written::FieldRefValueVariant,
+            (Some(both), Some(_)) => both,
+            (Some(one), None) if own(b) => one,
+            (None, Some(one)) if own(a) => one,
+            _ => self.values_written(args),
+        }
+    }
+
     /// How the values `args` are written.
     fn values_written(&self, args: &[SyntaxNode]) -> Written {
         if let [one] = args
@@ -100,7 +132,7 @@ impl Lowerer<'_> {
                 Written::Variant => Some("FieldRef.SetRangeVariant#1"),
                 Written::Mixed => Some("FieldRef.SetRangeMixed#1"),
                 Written::FieldRefValue => Some("FieldRef.SetRangeFieldRefValue#1"),
-                Written::VariantFieldRefValue | Written::Other => None,
+                Written::VariantFieldRefValue | Written::FieldRefValueVariant | Written::Other => None,
             },
             ("FieldRef.SetFilter#1", 2) => match self.values_written(&args[1..]) {
                 Written::Typed => Some("FieldRef.SetFilterTyped#1"),
@@ -109,22 +141,25 @@ impl Lowerer<'_> {
                 Written::Other if matches!(self.ty_of(&args[1]), Ty::Label) => Some("FieldRef.SetFilterLabel#1"),
                 // One `FieldRef.Value()` (corpus PR 2022, GuidFieldTextFilterMore.al).
                 Written::FieldRefValue => Some("FieldRef.SetFilterFieldRefValue#1"),
-                Written::Mixed | Written::VariantFieldRefValue | Written::Other => None,
+                Written::Mixed | Written::VariantFieldRefValue | Written::FieldRefValueVariant | Written::Other => None,
             },
             ("FieldRef.SetFilter#1", 3..) => match self.values_written(&args[1..]) {
                 Written::Typed => Some("FieldRef.SetFilterTyped#1"),
                 _ => None,
             },
-            ("Record.SetRange#1", 2 | 3) => match self.values_written(&args[1..]) {
+            ("Record.SetRange#1", 2 | 3) => match self.record_values_written(&args[0], &args[1..]) {
                 Written::Variant => Some("Record.SetRangeVariant#1"),
                 Written::FieldRefValue => Some("Record.SetRangeFieldRefValue#1"),
                 Written::VariantFieldRefValue => Some("Record.SetRangeVariantFieldRefValue#1"),
+                Written::FieldRefValueVariant => Some("Record.SetRangeFieldRefValueVariant#1"),
                 _ if args.len() == 2 && self.is_text_value(&args[1]) => Some("Record.SetRangeText#1"),
                 _ => None,
             },
-            ("Record.SetFilter#1", 3..) => match self.values_written(&args[2..]) {
+            ("Record.SetFilter#1", 3..) => match self.record_values_written(&args[0], &args[2..]) {
                 Written::Variant => Some("Record.SetFilterVariant#1"),
                 Written::FieldRefValue => Some("Record.SetFilterFieldRefValue#1"),
+                Written::VariantFieldRefValue => Some("Record.SetFilterVariantFieldRefValue#1"),
+                Written::FieldRefValueVariant => Some("Record.SetFilterFieldRefValueVariant#1"),
                 _ if args.len() == 3 && self.is_text_value(&args[2]) => Some("Record.SetFilterText#1"),
                 _ => None,
             },

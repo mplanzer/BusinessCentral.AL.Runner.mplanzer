@@ -113,7 +113,11 @@ pub fn fieldref_value_into_temporal(
     }
     crate::assumptions::assume(crate::assumptions::Assumption::FieldRefValueTemporalError);
     Some(Err(crate::fieldref_variant_cells::temporal_value_error(
-        nav, &text, t, from28,
+        nav,
+        &text,
+        t,
+        from28,
+        crate::fieldref_variant_cells::Wording::English,
     )))
 }
 

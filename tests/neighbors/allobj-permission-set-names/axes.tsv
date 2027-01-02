@@ -1,0 +1,8 @@
+# gate: al-vm/src/platform/permission_set_names.rs, upper_name
+BC series	cells	27|28|29
+object kind	cells	PermissionSet
+name characters	cells	ASCII
+Caption	cells	declared|none
+declaring app	cells	app under test|Microsoft app
+column	cells	Object Name|Name|Object Caption
+filter	no-shape	a filter compares with the value the row holds

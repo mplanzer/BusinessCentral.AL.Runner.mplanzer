@@ -1,0 +1,20 @@
+# axis	value	cell
+BC series	27	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+BC series	28	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+BC series	29	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+ObsoleteState	Removed	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+ObsoleteState	none written	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+ObsoleteState	Pending	NOT MEASURED in the corpus test; a local app has the row, as main does
+declaring app	app under test	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+declaring app	Microsoft app	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow
+declaring app	platform	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow
+table	AllObj	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+table	AllObjWithCaption	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+row type	Table	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+row type	TableData	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+read	Get	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow
+read	Count	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Filter_RemovedTable_CountsNothing
+read	IsEmpty	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow
+filter	Object ID	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Filter_RemovedTable_CountsNothing
+filter	Object Name	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Filter_RemovedTable_CountsNothing
+filter	Object Caption	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Filter_RemovedTable_CountsNothing

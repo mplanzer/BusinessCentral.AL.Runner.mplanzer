@@ -1,0 +1,18 @@
+# axis	value	cell
+BC series	27	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+BC series	28	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+BC series	29	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+object kind	PermissionSet	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+object kind	PermissionSetExtension	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+name characters	ASCII	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+name characters	other	NOT MEASURED in the corpus test; the name stays as declared, as on main
+Caption	declared	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+Caption	none	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryPermissionSet_NameIsUpperCase
+declaring app	app under test	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+declaring app	Microsoft app	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryPermissionSet_NameIsUpperCase
+column	Object Name	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+column	Name	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+column	Object Caption	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase
+filter	equality	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_FiltersCompareTheUpperCaseName
+filter	wildcard	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_FiltersCompareTheUpperCaseName
+filter	wildcard without case	corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_FiltersCompareTheUpperCaseName

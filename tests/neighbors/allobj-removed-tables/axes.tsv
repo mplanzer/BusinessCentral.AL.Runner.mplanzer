@@ -1,0 +1,8 @@
+# gate: al-vm/src/platform/objects.rs, listed
+BC series	cells	27|28|29
+ObsoleteState	cells	Removed
+declaring app	cells	app under test|Microsoft app|platform
+table	cells	AllObj|AllObjWithCaption
+row type	cells	Table|TableData
+read	no-shape	a row that is not listed is missing for every read (CLAUDE.md rule 3: the row is the shape)
+filter	no-shape	a filter cannot find a row that is not listed

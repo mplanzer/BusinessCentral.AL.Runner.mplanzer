@@ -1,6 +1,6 @@
 //! al-runner issue 13049: a namespace segment the AL compiler does not take as a name. Every expectation is the first
 //! diagnostic the AL compilers of every supported major gave for that shape (the same code and place on all). The pins are
-//! corpus must-not-compile 6600-6610, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
+//! corpus must-not-compile 6600-6611, 6620-6647 and 6650-6673; until they are in the pinned corpus the rule is assumption `keyword-namespace-names`.
 
 use super::*;
 
@@ -177,5 +177,26 @@ fn a_keyword_segment_in_a_subscribers_publisher() {
     assert_eq!(first(&[OWN, &src("A.Exit.B")]), hit("AL0107", "Exit.B.\"T"));
     for accepted in ["A.Key", "A.\"And\"", "Own.Good"] {
         assert_eq!(first(&[OWN, &src(accepted)]), None, "{accepted}");
+    }
+}
+
+#[test]
+fn a_table_named_by_a_keyword_before_a_field() {
+    let table = "table 50100 \"Lookup\" { fields { field(1; Code; Code[20]) { } field(2; Amt; Decimal) { } } }\n";
+    for shape in [
+        "table 50101 X { fields { field(1; A; Code[20]) { TableRelation = §.Code where(Code = const('A')); } } }",
+        "table 50101 X { fields { field(1; A; Decimal) { FieldClass = FlowField; CalcFormula = sum(§.Amt); } } }",
+    ] {
+        let found = first(&[table, &shape.replace('§', "Lookup")]);
+        assert_eq!(
+            found.map(|(c, at)| (c, at[..7].to_string())),
+            hit("AL0107", "Lookup."),
+            "{shape}"
+        );
+        assert_eq!(
+            first(&[table, &shape.replace('§', "\"Lookup\"")]),
+            None,
+            "{shape} quoted"
+        );
     }
 }

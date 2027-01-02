@@ -15,11 +15,13 @@
 //!
 //! The first segment of `implements`, of an interface's `extends` and of a permission set list, and an `if` that starts a
 //! table relation's name, give other first diagnostics ([`head`]). A segment in code (`Database::Ns.If."T"`) belongs to
-//! `keyword_member_names.rs`. The object name after the last `.` is not judged here.
+//! `keyword_member_names.rs`. The object name after the last `.` is not judged here;
+//! a table before a field in a TableRelation or CalcFormula (`Lookup.Code`, `sum(Lookup.Amt)`) is, because the compiler
+//! rejects the same 15 words there with the same first diagnostic (case 6611).
 //!
 //! Measured with the AL compilers of every supported major, which agree: the 176 words of the compiler's keyword table,
 //! each as the only, first, middle and last segment, unquoted and quoted, in about 125 places. Must-not-compile
-//! 6600-6610, 6620-6647 and 6650-6673 of the corpus branch `13049-namespace-keywords` have every word in every place, and
+//! 6600-6611, 6620-6647 and 6650-6673 of the corpus branch `13049-namespace-keywords` have every word in every place, and
 //! one word at every position; until they are pinned the rule is assumption `keyword-namespace-names`, and
 //! `keyword-namespace-names-other-positions` has the combinations without a case.
 //! alc's recovery after the first diagnostic is not reproduced: one diagnostic per name, and one per

@@ -82,6 +82,7 @@ codeunit 50100 "OWC Lib"
             'Integer_LengthNegative': begin N := Out.Write(258, -1); end;
             'Guid_LengthNegative': begin Gu := '{03020100-0504-0706-0809-0A0B0C0D0E0F}'; N := Out.Write(Gu, -1); end;
             'Integer_Length2_Statement_Default': begin Out.Write(258, 2); end;
+            'Integer_LengthNegative_Statement_Default': begin Out.Write(258, -1); end;
             'Text_Zero_Inside_Utf8': begin N := Out.Write(Zero()); end;
             'Text_Zero_Last_Default': begin N := Out.Write(CopyStr(Zero(), 1, 3)); end;
             'Text_Half_Utf8': begin N := Out.Write(Half()); end;

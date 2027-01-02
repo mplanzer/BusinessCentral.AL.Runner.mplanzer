@@ -43,7 +43,8 @@ fixed call	result used	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_
 fixed call	Integer statement on a default stream	corpus:"LT PnA Stream WriteMisc"/Write_Types_A
 fixed call	another statement	NOT MEASURED no cell of the probe has it, refused
 fixed DateTime	defined	corpus:"LT PnA Stream WriteMisc"/Write_Types_B
-fixed DateTime	undefined	NOT MEASURED no cell of the probe has it, refused
+fixed DateTime	undefined on a default stream	corpus:"LT P102 Write DateGuid"/P102_DateTime
+fixed DateTime	undefined on another stream	NOT MEASURED no cell of the probe has it, refused
 text half of a pair	high	corpus:"LT SH Ops"/Stream_WriteText_HalfHi
 text half of a pair	low	corpus:"LT SH Ops"/Stream_WriteText_HalfLo
 text half encoding	Utf8	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement

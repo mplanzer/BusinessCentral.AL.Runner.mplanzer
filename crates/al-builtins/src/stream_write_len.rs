@@ -42,15 +42,18 @@ pub(crate) fn fixed(
     // The length of the type writes as without one (corpus:"LT Q Stream Len Int"/Integer_WriteReadLength_1
     // `w4_wret`, :BigInteger_WriteReadLength_1 `w8_wret`, corpus:"LT Q Stream Len Oth" `w12_wret`, `w16_wret`, `w1_wret`, `w4_wret`).
     let own = usize::try_from(n).ok() == Some(width);
+    let mut assumed = moment || n < 0;
     if !c.ret_used() {
         // As a statement another length is pinned for an Integer on a default stream
-        // (corpus:"LT PnA Stream WriteMisc"/Write_Types_A `op10`), and none for the four types from Date on.
-        let pinned = own && !moment || matches!(a[0], Value::Integer(_)) && enc == Encoding::MsDos && n >= 0;
+        // (corpus:"LT PnA Stream WriteMisc"/Write_Types_A `op10`, corpus:"LT P89 Stream Numbers"/Integer_WriteWithLength), and none for
+        // the four types from Date on.
+        let pinned = own && !moment || matches!(a[0], Value::Integer(_)) && enc == Encoding::MsDos;
         if !pinned {
             return unsupported("OutStream.Write(Value, Length) with the result unused (not pinned)");
         }
+        assumed = false;
     }
-    if moment || n < 0 {
+    if assumed {
         assume(Assumption::OutstreamWriteFixedLength);
     }
     if own {
@@ -66,6 +69,8 @@ pub(crate) fn fixed(
 pub(crate) fn moment_bytes(v: &Value, enc: Encoding) -> Result<Vec<u8>, Signal> {
     const YEAR_ZERO: i64 = 366 * 86_400_000;
     let n = match v {
+        // An undefined DateTime, pinned on a default stream only (corpus:"LT P102 Write DateGuid"/P102_DateTime `undef_bytes`).
+        Value::DateTime(0) if enc == Encoding::MsDos => 0,
         Value::DateTime(ms) if *ms != 0 => ms + YEAR_ZERO,
         Value::Duration(ms) => *ms,
         _ => {

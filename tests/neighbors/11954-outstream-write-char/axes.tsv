@@ -10,7 +10,7 @@ fixed type	cells	Integer|Boolean|BigInteger|Byte|Decimal|Guid|Option|Date|Time|D
 fixed encoding	rule
 fixed Length	rule	-1|0|2147483647
 fixed call	cells	result used|Integer statement on a default stream
-fixed DateTime	cells	defined
+fixed DateTime	cells	defined|undefined on a default stream
 # gate: al-builtins/src/stream_write_len.rs, whole, text, halves_written, accents_written
 text half of a pair	rule
 text half encoding	rule

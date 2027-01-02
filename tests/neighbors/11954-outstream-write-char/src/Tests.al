@@ -254,6 +254,12 @@ codeunit 50102 "OWC Changed"
     end;
 
     [Test]
+    procedure DateTime_Undefined()
+    begin
+        Check('DateTime_Undefined', Lib.Default(), '8:0000000000000000');
+    end;
+
+    [Test]
     procedure Duration_NoLength_Default()
     begin
         Check('Duration_NoLength_Default', Lib.Default(), '8:E803000000000000');
@@ -293,6 +299,12 @@ codeunit 50102 "OWC Changed"
     procedure Integer_Length2_Statement_Default()
     begin
         Check('Integer_Length2_Statement_Default', Lib.Default(), 'An invalid length 2 was specified in stream function. 4 was expected.|');
+    end;
+
+    [Test]
+    procedure Integer_LengthNegative_Statement_Default()
+    begin
+        Check('Integer_LengthNegative_Statement_Default', Lib.Default(), 'An invalid length -1 was specified in stream function. 4 was expected.|');
     end;
 
     [Test]
@@ -366,9 +378,9 @@ codeunit 50103 "OWC Refused"
     end;
 
     [Test]
-    procedure DateTime_Undefined()
+    procedure DateTime_Undefined_Utf8()
     begin
-        Check('DateTime_Undefined', Lib.Default(), '8:0000000000000000');
+        Check('DateTime_Undefined', Lib.Utf8(), '8:0000000000000000');
     end;
 
     [Test]

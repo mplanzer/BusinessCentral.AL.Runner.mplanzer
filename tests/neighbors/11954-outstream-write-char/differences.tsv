@@ -23,6 +23,8 @@ OWC Changed::Time_Length4_Default	ASSUMED outstream-write-fixed-length (corpus P
 OWC Changed::DateTime_Length8	ASSUMED outstream-write-fixed-length (corpus PR 2817 and 2832, OutStream_WriteLength_FixedSize_*)
 OWC Changed::DateTime_NoLength_Utf8	ASSUMED outstream-write-fixed-length (corpus PR 2817 and 2832, OutStream_WriteLength_FixedSize_*)
 OWC Changed::DateTime_NoLength_Default	PINNED corpus:"LT PnA Stream WriteMisc"/Write_Types_B `op15`
+OWC Changed::DateTime_Undefined	PINNED corpus:"LT P102 Write DateGuid"/P102_DateTime `undef_bytes`
+OWC Changed::Integer_LengthNegative_Statement_Default	PINNED corpus:"LT P89 Stream Numbers"/Integer_WriteWithLength `len-1_result`
 OWC Changed::Duration_NoLength_Default	PINNED corpus:"LT PnA Stream WriteMisc"/Write_Types_B `op16`
 OWC Changed::Duration_Length8	ASSUMED outstream-write-fixed-length (corpus PR 2817 and 2832, OutStream_WriteLength_FixedSize_*)
 OWC Changed::Variant_Duration_Length8	ASSUMED outstream-write-fixed-length (corpus PR 2817 and 2832, OutStream_WriteLength_FixedSize_*)

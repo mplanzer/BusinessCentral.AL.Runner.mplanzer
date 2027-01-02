@@ -395,6 +395,7 @@ impl<'a> Lowerer<'a> {
                 ret_used: true,
             });
         }
+        let value = self.field_value_into_action(target, value)?;
         // The other cells the matrix pins for a Variant (`Variant.Into#1`).
         let value = if matches!(src, Ty::Variant) && !is_builtin(&value, "Variant.Into#1") {
             self.variant_into(target, value)?

@@ -11,10 +11,11 @@
 //!   (:3560); the error lists them; their names read too (SoEvaluateSystemOptionsHidden.al, corpus PR 1225);
 //! - WebServiceActionResultCode reads the numbers 0, 200, 201 and 204 (corpus:"LT SO Eval Hidden Members"/WebServiceActionResultCode_HttpNumbers);
 //! - a rejected text keeps the value and answers false; the statement form raises `'<text>' is not an option. The existing
-//!   options are: <names>` (names joined by `, `, a TAB shown as `\t`, the blanks and TABs around the text left out) with
+//!   options are: <names>` (names joined by `, `, the white space around the text left out) with
 //!   code InvalidOptionString (corpus:"LT SO Eval Hidden Members"/ErrVerbosity, corpus:"LT SO Eval Hidden Members"/Verbosity_StatementBlanksText, corpus:"LT SO Eval Hidden Members"/Verbosity_StatementBlanksNumber, corpus:"LT SO Eval Hidden Members"/ObjectType_StatementBlanksText);
 //! - format numbers 0, 2 and 9 read alike (corpus:"LT SO Eval Hidden Members"/TryTelemetryScope, corpus:"LT SO Eval Hidden Members"/ShowTelemetryScope, corpus:"LT SO Eval Hidden Members"/ObsTelemetryScope, corpus:"LT SO Eval Hidden Members"/ObsTelemetryScopeFormat).
 
+use crate::assumptions::{Assumption, assume};
 use crate::native::{Ctx, Signal, unsupported};
 use crate::value::Value;
 
@@ -115,7 +116,36 @@ const FIELD_CLASS: &[Member] = &[
     ("KeyFieldReference", 3, false),
 ];
 
+/// The ordinals, the hidden names and their order are BC's: corpus "DTY Action Values Tests", Evaluate_Numbers_GiveTheMember and
+/// Members_VariantToInteger_IsTheirNumber (assumption `action-option-values`).
+const ACTION: &[Member] = &[
+    ("None", 0, true),
+    ("OK", 1, true),
+    ("Cancel", 2, true),
+    ("LookupOK", 3, true),
+    ("LookupCancel", 4, true),
+    ("Yes", 5, true),
+    ("No", 6, true),
+    ("CloseOK", 7, false),
+    ("FormHelp", 8, false),
+    ("RunObject", 9, true),
+    ("RunSystem", 10, true),
+    ("Print", 11, false),
+    ("Preview", 12, false),
+    ("Import", 13, false),
+    ("Export", 14, false),
+    ("Pdf", 15, false),
+    ("Word", 16, false),
+    ("Excel", 17, false),
+    ("Xml", 18, false),
+    ("Parameters", 19, false),
+    ("Schedule", 20, false),
+    ("PreviewPrint", 21, false),
+    ("ExcelDataset", 22, false),
+];
+
 const TYPES: &[(&str, &[Member])] = &[
+    ("action", ACTION),
     ("objecttype", OBJECT_TYPE),
     ("verbosity", VERBOSITY),
     ("telemetryscope", TELEMETRY_SCOPE),
@@ -161,6 +191,14 @@ pub fn hidden_name(members: &[String], position: i32) -> Option<&'static str> {
         .map(|(n, _, _)| *n)
 }
 
+/// The `Action` of this name, also one AL cannot name; an unknown name is None.
+pub fn action(name: &str) -> Value {
+    static MEMBERS: std::sync::OnceLock<std::sync::Arc<[String]>> = std::sync::OnceLock::new();
+    let members = MEMBERS.get_or_init(|| crate::sysenum::option_members("action").expect("known").into());
+    let ordinal = ACTION.iter().find(|m| m.0 == name).map_or(0, |m| m.1);
+    Value::Option(ordinal, members.clone())
+}
+
 /// The name `Format` shows for member `name` of these members when another member has its ordinal first: Updated is the code
 /// 200 of Get and shows as Get (corpus:"LT SO Eval Hidden Members"/WebServiceActionResultCode_FormatOfMembers WebServiceActionResultCode_FormatOfMembers `Updated`
 /// `Get/Get/200/200`).
@@ -186,6 +224,18 @@ fn position_of(members: &[String], table: &[Member], ordinal: i32) -> Option<i32
         .and_then(|p| i32::try_from(p).ok())
 }
 
+/// `text` without the white space around it: every character .NET counts as white space, also a line feed, a no-break space and
+/// an ideographic space; a zero width space and the control characters 28 to 31 are none (corpus "DTY Action Values Tests"/
+/// Evaluate_WhiteSpaceAroundTheText_IsIgnored, Evaluate_OtherInvisibleCharacters_AreRejected, corpus "DTY Platform Option
+/// Tests"/*_EvaluateWhiteSpaceAndMinusZero; assumption `option-evaluate-white-space` for all but the blank and the TAB).
+fn trimmed(text: &str) -> &str {
+    let t = text.trim();
+    if t != text.trim_matches([' ', '\t']) || text.chars().any(|ch| ch.is_control() && ch != '\t') {
+        assume(Assumption::OptionEvaluateWhiteSpace);
+    }
+    t
+}
+
 /// `Evaluate(V, text)` into a platform option of these members: the new value, or `None` when the text is rejected (the
 /// caller answers false or raises `rejected_error`).
 pub fn evaluate(c: &dyn Ctx, members: &std::sync::Arc<[String]>, text: &str) -> Result<Option<Value>, Signal> {
@@ -193,13 +243,23 @@ pub fn evaluate(c: &dyn Ctx, members: &std::sync::Arc<[String]>, text: &str) -> 
         return unsupported("Evaluate into a platform option this runtime does not read");
     };
     let table = live_members(c, name, table);
-    if text.chars().any(|ch| ch.is_control() && ch != '\t') {
+    if name == "action" {
+        assume(Assumption::ActionOptionValues);
+    }
+    let t = trimmed(text);
+    if t.contains('\0') {
         return unsupported(format!(
-            "Evaluate into {name} of a text with a control character other than TAB (not pinned)"
+            "Evaluate into {name} of a text with a NUL character (not pinned)"
         ));
     }
-    let t = text.trim_matches([' ', '\t']);
-    let digits = t.strip_prefix('+').unwrap_or(t);
+    // `-0` and `-00` are the number 0; any other number with a minus is rejected (assumption `option-evaluate-white-space`).
+    let zero = t
+        .strip_prefix('-')
+        .filter(|d| !d.is_empty() && d.bytes().all(|b| b == b'0'));
+    if zero.is_some() {
+        assume(Assumption::OptionEvaluateWhiteSpace);
+    }
+    let digits = zero.or_else(|| t.strip_prefix('+')).unwrap_or(t);
     let found = if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
         // The HTTP codes of WebServiceActionResultCode read as numbers like any ordinal, 200 as Get
         // (corpus:"LT SO Eval Hidden Members"/WebServiceActionResultCode_HttpNumbers HttpNumbers, corpus:"LT SO Eval Hidden Members"/WebServiceActionResultCode_HttpNumberForms HttpNumberForms).
@@ -239,16 +299,24 @@ pub fn rejected_error<T>(c: &dyn Ctx, members: &[String], text: &str) -> Result<
     };
     // The message names the text without the blanks and TABs around it (corpus:"LT SO Eval Hidden Members"/ObjectType_StatementBlanksText
     // ObjectType_StatementBlanksText, corpus:"LT SO Eval Hidden Members"/ObjectType_StatementBlanksNumber _StatementBlanksNumber; the same for all 14 types).
-    let text = text.trim_matches([' ', '\t']);
+    let text = trimmed(text);
     let names: Vec<&str> = live_members(c, name, table).iter().map(|m| m.0).collect();
-    crate::native::raise(
-        format!(
-            "'{}' is not an option. The existing options are: {}",
-            text.replace('\t', "\\t"),
-            names.join(", ")
-        ),
-        "InvalidOptionString",
-    )
+    let names = names.join(", ");
+    let code = "InvalidOptionString";
+    // The German text: corpus "DTY Action Values Tests"/Evaluate_Statement_RejectedText_German, corpus "DTY Platform Option
+    // Tests"/*_EvaluateWhiteSpaceAndMinusZero.
+    let message = match c.language() {
+        1033 => format!("'{text}' is not an option. The existing options are: {names}"),
+        1031 => {
+            assume(Assumption::OptionEvaluateWhiteSpace);
+            format!("'{text}' ist keine Option. Die vorhandenen Optionen sind: {names}")
+        }
+        _ => {
+            crate::native::unpinned_text_error(code, "the error of Evaluate into a platform option in this language")
+                .message
+        }
+    };
+    crate::native::raise(message, code)
 }
 
 /// The members of the run's BC version: FieldClass has KeyFieldReference from BC 28 (:3560-3564, :3657-3661).

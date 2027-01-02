@@ -224,10 +224,19 @@ impl super::Lowerer<'_> {
         if super::convert::is_builtin(&value, "Variant.Into#1") {
             return Ok(value);
         }
-        match kind(target).and_then(al_builtins::conv::kind_code) {
+        match slot_code(target) {
             Some(code) => into_call(value, code),
             None => Ok(value),
         }
+    }
+
+    /// `value`, a `FieldRef.Value`, wrapped in `Variant.Into#1` when it goes into an Action, where every field's value raises
+    /// (`al_builtins::conv::FIELD_INTO_ACTION`).
+    pub(super) fn field_value_into_action(&self, target: &Ty, value: al_ir::Expr) -> super::L<al_ir::Expr> {
+        if is_action(target) && super::convert::is_builtin(&value, "FieldRef.Value#1") {
+            return into_call(value, al_builtins::conv::FIELD_INTO_ACTION);
+        }
+        Ok(value)
     }
 
     /// [`Self::variant_into`] at an assignment `Target := V`: the code carries `AT_ASSIGNMENT`, so the rules measured only for
@@ -238,7 +247,7 @@ impl super::Lowerer<'_> {
         if super::convert::is_builtin(&value, "Variant.Into#1") {
             return Ok(value);
         }
-        let code = kind(target).and_then(al_builtins::conv::kind_code).or_else(|| {
+        let code = slot_code(target).or_else(|| {
             self.rt(target)
                 .ok()
                 .as_ref()
@@ -348,6 +357,19 @@ fn measured_source(value: &al_ir::Expr) -> bool {
         al_ir::Expr::Ternary(_, yes, no) => measured_source(yes) && measured_source(no),
         _ => false,
     }
+}
+
+/// Whether the type is `Action`: of all types only an Action goes into it, so what a Variant holds is checked there.
+pub(super) fn is_action(t: &Ty) -> bool {
+    matches!(t, Ty::Option(members) if al_builtins::sysenum::is_action(members))
+}
+
+/// The code `Variant.Into#1` takes for a slot of type `target`, `None` for one the matrix does not try from a Variant.
+fn slot_code(target: &Ty) -> Option<i32> {
+    if is_action(target) {
+        return Some(al_builtins::conv::INTO_ACTION);
+    }
+    kind(target).and_then(al_builtins::conv::kind_code)
 }
 
 fn into_call(value: al_ir::Expr, code: i32) -> super::L<al_ir::Expr> {

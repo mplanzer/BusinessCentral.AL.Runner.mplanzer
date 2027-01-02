@@ -496,7 +496,7 @@ fn isolation_level_text(o: i32, members: &[String], standard: i32, length: i32) 
 }
 
 /// The text of an Option value in a standard format (an arm of [`format_value`]).
-fn option_text(o: &i32, members: &Arc<[String]>, standard: i32, length: i32) -> Result<String, FormatFail> {
+pub(crate) fn option_text(o: &i32, members: &Arc<[String]>, standard: i32, length: i32) -> Result<String, FormatFail> {
     Ok(match standard {
         2 | 9 if crate::sysenum::is_field_table_type(members) => FIELD_TABLE_TYPE_ORDINALS
             .get(*o as usize)
@@ -635,6 +635,14 @@ pub fn format_value(v: &Value, length: i32, standard: i32, ctx: &dyn FormatCtx) 
         // The standard formats 3 to 8 do not exist for a Boolean, which the platform names 'Char' (types/lt-boolean-format/
         // Boolean_FormatNumbers: `Standard format number 3 does not exist for the type 'Char'.`).
         Value::Boolean(_) if (3..=8).contains(&standard) => return Err(no_such_format(standard, "Char")),
+        Value::Option(_, members)
+            if !crate::formatstr::action::exists(standard) && crate::sysenum::is_action(members) =>
+        {
+            let language = ctx.language();
+            return Err(crate::formatstr::action::no_standard_format(
+                standard, "Action", language,
+            ));
+        }
         // Standard format 10 does not exist for a Boolean or an Enum, nor 3 to 8 and 10 for a Text, a Code, a Char, an Option, an
         // Integer and a BigInteger (corpus:"LT FM Boolean"/Format_Boolean_true_1, corpus:"LT FM Enum"/Format_Enum_blank_1, corpus:"LT FM Text"/Format_Text_empty_1, corpus:"LT FM Code"/Format_Code_empty_1,
         // corpus:"LT FM Char"/Format_Char_65_1, corpus:"LT FM Option"/Format_Option_0_1, corpus:"LT FM Numeric"/Format_Integer_0_2 `<Standard Format,3>`, corpus PRs 1249 and 1256). The type name

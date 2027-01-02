@@ -1,5 +1,5 @@
 //! The Preview and Print actions of a report's request page: where a handler may invoke them, and the close they ask for. The
-//! CloseAction the close triggers get is `Preview` or `Print` (`al_builtins::sysenum::CLOSE_ACTION_MEMBERS`,
+//! CloseAction the close triggers get is `Preview` or `Print` (`al_builtins::system_option_eval::action`,
 //! corpus:"W3 ObjId Probe"/QV_Preview_Run_PreviewAction, corpus:"W3 ObjId Probe"/QV_Preview_Run_PrintAction). What the report does
 //! afterwards is `reports/preview_print.rs`. Entry points: `request_preview_print_pinned`, `close_by_built_in`.
 

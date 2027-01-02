@@ -147,6 +147,11 @@ fn into(ctx: &mut dyn Ctx, _: Option<&mut Value>, a: &mut [Value]) -> Result<Val
     let Some(&Value::Integer(code)) = a.get(1) else {
         return Ok(v);
     };
+    match code & !AT_ASSIGNMENT {
+        super::action::INTO_ACTION => return super::action::from_variant(ctx.language(), v),
+        super::action::FIELD_INTO_ACTION => return super::action::from_field(ctx.language(), v),
+        _ => {}
+    }
     let text_target = match target_of(code & !(AT_ASSIGNMENT | PLACES)) {
         Some(RtType::Text(_)) => Some(false),
         Some(RtType::Code(_)) => Some(true),

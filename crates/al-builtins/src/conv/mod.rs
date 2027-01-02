@@ -4,6 +4,7 @@
 //!
 //! Implicit conversions at run time from the run matrix of corpus writer Y31
 
+mod action;
 mod arith;
 pub mod byte_char;
 mod compare;
@@ -16,6 +17,7 @@ mod variant_raises;
 mod variant_records;
 pub(crate) mod variant_scalars;
 
+pub use action::{FIELD_INTO_ACTION, INTO_ACTION};
 pub use arith::arith_cell;
 pub(crate) use arith::datetime_fraction_error;
 pub use compare::compare_cell;

@@ -1767,7 +1767,9 @@ impl Lowerer<'_> {
                 // A Variant into an Option variable or field: a BigInteger beyond Integer raises TypeConversion:Overflow
                 // (corpus:"LT BigInt To Option"/QO_Variant_ToOptionVariable, corpus:"LT BigInt To Option"/QO_Variant_ToOptionField_Assign QO_Variant_ToOptionVariable,
                 // QO_Variant_ToOptionField_Assign); the value then converts as any value does.
-                (Ty::Option(_), Ty::Variant) => Some("Variant.IntoOption#1"),
+                (target @ Ty::Option(_), Ty::Variant) if !super::conv_matrix::is_action(target) => {
+                    Some("Variant.IntoOption#1")
+                }
                 _ => None,
             };
             if let Some(id) = checked {

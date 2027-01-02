@@ -11,6 +11,7 @@
 //!
 //! Entry points: `format_with_string`.
 
+pub(crate) mod action;
 mod comma_point;
 mod field_places;
 mod filler;
@@ -197,7 +198,7 @@ fn format_with_places(
     if let Value::Option(o, members) = v
         && crate::sysenum::is_action(members)
     {
-        return action::format(*o, members, length, template);
+        return action::format(*o, members, length, template, ctx);
     }
     // `<Text>` alone on a TextBuilder is its text, padded on the right to the length like a plain Format (corpus:"LT TxC TB Text Interop"/Format_TextBuilder_LengthAndFormatString
     // `text_string`, `length8_text_string`). Other codes on it are not pinned.
@@ -1635,7 +1636,6 @@ mod tests {
         let option = Value::Option(2, members.clone());
         let platform =
             |names: &[&str]| Value::Option(1, names.iter().map(|n| n.to_string()).collect::<Vec<_>>().into());
-        let action = platform(&crate::value::ACTION_MEMBERS);
         let field_class = platform(&["Normal", "FlowField", "FlowFilter"]);
         take_hits();
         assert!(
@@ -1654,7 +1654,6 @@ mod tests {
             (&Value::Option(-1, members.clone()), "<Number>", true),
             (&Value::Option(3, members), "<Number>", true),
             (&Value::Option(0, Vec::new().into()), "<Number>", true),
-            (&action, "<Number>", true),
             (&field_class, "<Number>", true),
         ] {
             assert!(fmt(v.clone(), template).is_ok(), "{template}");

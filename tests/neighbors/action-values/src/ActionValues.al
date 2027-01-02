@@ -349,6 +349,40 @@ codeunit 50000 "NAV Tests"
     end;
 
     [Test]
+    procedure Evaluate_VariantOfALabel()
+    var
+        Greeting: Label 'a';
+        Held: Variant;
+    begin
+        Held := Greeting;
+        Check(Format(Evaluate(Held, 'b')) + Format(Held) + Format(Held.IsTextConstant()), 'NoaYes');
+    end;
+
+    [Test]
+    procedure Evaluate_VariantOfAByte()
+    var
+        Small: Byte;
+        Held: Variant;
+    begin
+        Small := 5;
+        Held := Small;
+        Check(Format(Evaluate(Held, '3', 9)) + Format(Held.IsByte()), 'NoYes');
+    end;
+
+    [Test]
+    procedure Evaluate_ObjectTypeInFrench()
+    var
+        Kind: ObjectType;
+        Result: Text;
+    begin
+        GlobalLanguage(1036);
+        asserterror Evaluate(Kind, 'bogus');
+        Result := GetLastErrorText();
+        GlobalLanguage(1033);
+        Check(CopyStr(Result, 1, 30), 'bogus n''est pas une option. Le');
+    end;
+
+    [Test]
     procedure Evaluate_VariantOfAJsonObject()
     var
         Json: JsonObject;

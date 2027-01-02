@@ -177,7 +177,8 @@ pub fn read_arguments(
             _ => {}
         }
         let read_itself = match a {
-            Value::TextConst(..) => text_constant_read_itself,
+            // `Evaluate` into a Variant leaves what it holds (corpus "DTY Action Values Tests"/Evaluate_VariantThatHoldsATextConst_IsRejected).
+            Value::TextConst(..) => text_constant_read_itself || (name, i) == ("System.EvaluateVariant#1", 0),
             Value::CaptionedOption(_) => super::option_field_variant::reads_itself(name, i),
             _ => true,
         };

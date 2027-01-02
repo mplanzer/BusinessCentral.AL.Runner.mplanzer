@@ -1,7 +1,10 @@
 # key	entry
 NAV Tests::Case_Literals_AsOnMain	ASSUMED action-option-values
 NAV Tests::Case_ReadByName	ASSUMED action-option-values
+NAV Tests::Evaluate_ObjectTypeInFrench	ASSUMED option-evaluate-white-space
 NAV Tests::Evaluate_OtherLanguageKeepsTheEnglishText	ASSUMED option-evaluate-white-space
+NAV Tests::Evaluate_VariantOfAByte	ASSUMED evaluate-into-variant
+NAV Tests::Evaluate_VariantOfALabel	ASSUMED evaluate-into-variant
 NAV Tests::Evaluate_VariantOfAnInteger	ASSUMED evaluate-into-variant
 NAV Tests::Evaluate_VariantParameter	ASSUMED evaluate-into-variant
 NAV Tests::Event_Parameter	ASSUMED action-option-values

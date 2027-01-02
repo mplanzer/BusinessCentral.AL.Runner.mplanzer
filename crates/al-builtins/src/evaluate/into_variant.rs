@@ -1,6 +1,6 @@
-//! `Evaluate` into a Variant: BC reads nothing and the Variant keeps its value, whatever it holds and also for a text a variable
-//! of that type takes (corpus "DTY Action Values Tests"/Evaluate_VariantThatHoldsAnAction_IsRejected,
-//! Evaluate_VariantThatHoldsAnotherType_IsRejected; assumption `evaluate-into-variant`). Content no test measured goes to
+//! `Evaluate` into a Variant that holds one of the [`measured`] contents: BC reads nothing and the Variant keeps its value, also
+//! for a text a variable of that type takes (corpus "DTY Action Values Tests"/Evaluate_VariantThatHoldsAnAction_IsRejected,
+//! Evaluate_VariantThatHoldsAnotherType_IsRejected, Evaluate_VariantThatHoldsALabelOrAPlatformOption_IsRejected; assumption `evaluate-into-variant`). Content no test measured goes to
 //! [`super::evaluate`]. Entry point: `evaluate_into_variant`.
 use crate::assumptions::{Assumption, assume};
 use crate::error_texts::Texts;

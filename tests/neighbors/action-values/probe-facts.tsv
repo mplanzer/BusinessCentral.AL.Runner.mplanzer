@@ -86,3 +86,9 @@ ErrorLanguage	1043	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_Rejec
 ErrorLanguage	1030	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
 ErrorLanguage	2055	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
 ErrorLanguage	3079	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+EvaluateVariantContent	Byte	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Char	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Label	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsALabelOrAPlatformOption_IsRejected
+EvaluateVariantContent	ObjectType	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsALabelOrAPlatformOption_IsRejected
+EvaluateVariantContent	Option field with a caption	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsALabelOrAPlatformOption_IsRejected
+EvaluateVariantContent	TextConst	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsATextConst_IsRejected

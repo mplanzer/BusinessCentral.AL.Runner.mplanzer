@@ -191,7 +191,8 @@ impl Session {
         };
         let before = generation();
         st.borrow_mut().editable_left.in_oninit = true;
-        let r = self.page_oninit(st);
+        let of_report = self.engine.program.objects[object].report.is_some();
+        let r = self.in_report_callers_culture(of_report, |s| s.page_oninit(st));
         let mut s = st.borrow_mut();
         s.editable_left.in_oninit = false;
         s.init_wrote_filters = generation() != before && !matches!(r, Ok(true));

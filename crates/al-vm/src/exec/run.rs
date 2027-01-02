@@ -614,7 +614,7 @@ impl Session {
         let lone_write = (lone == LoneBody::FieldRefWrite).then_some(self.tx.assert_frames.len());
         let outer = std::mem::replace(&mut self.lone_assert, lone_write);
         let pending_before = self.tx.open.deferred_insert.is_some();
-        let language_before = self.language_set_by_call();
+        let language_before = (self.language_set_by_call(), self.cultures_of_call());
         let body = self.run_range::<true>(chunk, f, pc, stop);
         self.lone_assert = outer;
         self.tx.assert_frames.pop();
@@ -636,7 +636,8 @@ impl Session {
                 // Nothing in between reads them.
                 self.cap_close_to(open);
                 self.guarded_bodies_leave_pin();
-                self.restore_language_set_by_call(language_before);
+                self.restore_language_set_by_call(language_before.0);
+                self.restore_cultures_of_call(language_before.1);
                 self.trapped_error_rollback(&e, crate::records::TrappedRollback::AssertError)?;
                 self.add_top_frame(&mut e);
                 self.close_page_of_read_denial(&mut e);
@@ -694,7 +695,7 @@ impl Session {
     fn run_special(&mut self, site: &SpecialSite, f: &mut Frame, nl: u16) -> Result<Value, Signal> {
         use al_builtins::builtin_id::ids;
         self.note_builtin_call(Some(site.id));
-        self.culture_after_builtin(site.id, &[]);
+        self.culture_after_builtin(site.id, None, &[]);
         match site.id {
             ids::SESSION_BINDSUBSCRIPTION_1 | ids::SESSION_UNBINDSUBSCRIPTION_1 => {
                 let cu = site.arg.map_or(Value::Null, |a| take(f, a, nl));
@@ -1318,7 +1319,7 @@ impl Session {
             hook.note_call(site.id, base_caller);
         }
         self.note_builtin_call(Some(site.id));
-        self.culture_after_builtin(site.id, values);
+        self.culture_after_builtin(site.id, recv, values);
         self.note_stream_write(recv, values);
         // The steps below look for a record, a reference to one or a TextConstant.
         if values.iter().all(is_scalar) && recv.is_none_or(|r| is_scalar(r) || holds_in_place_kind(r)) {

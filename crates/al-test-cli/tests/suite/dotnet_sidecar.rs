@@ -2524,6 +2524,112 @@ fn a_format_written_in_an_unmeasured_place_stays_after_it() {
     assert_eq!((st.reused, st.reset_dirty), (0, 1), "{st:?}");
 }
 
+/// The host numbers the cultures that AL code sets, switches to the one the runtime names, and says which answers would be others in the
+/// one set last. The next session starts without them.
+#[test]
+fn a_culture_of_al_code_counts_where_the_runtime_says() {
+    use al_host::dotnet::{CultureReply, UiCulture};
+    let Some(h) = reuse_host() else { return };
+    let mut a = h.open_session(&DotNetSessionConfig::default());
+    let cultures = st("System.Globalization.CultureInfo");
+    let named = |sess: &mut dyn DotNetSession, name: &str| {
+        let reply = sess.invoke(st("System.Globalization.CultureInfo"), "GetCultureInfo", vec![s(name)]);
+        reply.unwrap().value
+    };
+    let (japanese, french) = (named(&mut *a, "ja-JP"), named(&mut *a, "fr-FR"));
+    let time = a
+        .construct(
+            &ty("System.DateTime"),
+            [2023, 1, 15].map(|n| arg(DotNetValue::Int32(n))).to_vec(),
+        )
+        .unwrap();
+    // The name of the current culture, a date in it and one that no culture changes, each with whether it rests on the end of the last one.
+    let read = |sess: &mut dyn DotNetSession| {
+        let culture = sess
+            .get_property(st("System.Globalization.CultureInfo"), "CurrentCulture")
+            .unwrap();
+        let named = sess.take_culture_reply().ended;
+        let name = sess
+            .get_property(DotNetTarget::Instance(handle_of(&culture)), "Name")
+            .unwrap();
+        let date = |format: &str| vec![s(format), arg(time.value.clone())];
+        let short = sess.invoke(st("System.String"), "Format", date("{0:d}")).unwrap();
+        let shown = sess.take_culture_reply().ended;
+        sess.invoke(st("System.String"), "Format", date("{0:yyyyMMdd}"))
+            .unwrap();
+        let plain = sess.take_culture_reply().ended;
+        (
+            text_of(&name).to_string(),
+            text_of(&short).to_string(),
+            named,
+            shown,
+            plain,
+        )
+    };
+    let of = |name: &str, date: &str, ended: bool| (name.to_string(), date.to_string(), ended, ended, false);
+    assert_eq!(read(&mut *a), of("en-US", "1/15/2023", false), "no culture set");
+    a.set_property(cultures.clone(), "CurrentCulture", japanese.clone())
+        .unwrap();
+    let set = a.take_culture_reply();
+    assert_eq!((set.set, set.set_ui, set.ended), (Some(0), None, false), "{set:?}");
+    assert_eq!(read(&mut *a), of("ja-JP", "2023/01/15", false));
+    a.set_al_cultures(None, None).unwrap();
+    assert_eq!(
+        read(&mut *a),
+        of("en-US", "1/15/2023", true),
+        "the code that set it has ended"
+    );
+    a.set_region_culture(Some("de-DE")).unwrap();
+    assert_eq!(read(&mut *a), of("de-DE", "15.01.2023", true));
+    a.set_al_cultures(Some(0), None).unwrap();
+    assert_eq!(read(&mut *a), of("ja-JP", "2023/01/15", false), "before a region");
+    a.set_region_culture(None).unwrap();
+
+    let ui = |sess: &mut dyn DotNetSession, french: &DotNetValue| {
+        sess.take_culture_reply();
+        let culture = sess
+            .get_property(st("System.Globalization.CultureInfo"), "CurrentUICulture")
+            .unwrap();
+        let name = sess
+            .get_property(DotNetTarget::Instance(handle_of(&culture)), "Name")
+            .unwrap();
+        let DotNetValue::Handle { handle, .. } = french else {
+            panic!("{french:?}")
+        };
+        let shown = sess
+            .get_property(DotNetTarget::Instance(*handle), "DisplayName")
+            .unwrap();
+        (
+            text_of(&name).to_string(),
+            text_of(&shown).to_string(),
+            sess.take_culture_reply().ui,
+        )
+    };
+    let of = |name: &str, shown: &str, marked: bool| (name.to_string(), shown.to_string(), marked);
+    assert_eq!(ui(&mut *a, &french), of("en-US", "French (France)", false));
+    a.set_al_cultures(None, Some(UiCulture::Language(1031))).unwrap();
+    assert_eq!(ui(&mut *a, &french), of("de-DE", "Französisch (Frankreich)", true));
+    a.set_property(cultures, "CurrentUICulture", japanese).unwrap();
+    assert_eq!(
+        a.take_culture_reply().set_ui,
+        Some(0),
+        "the object has its number already"
+    );
+    assert_eq!(ui(&mut *a, &french).0, "ja-JP");
+    a.set_al_cultures(None, None).unwrap();
+    assert_eq!(ui(&mut *a, &french), of("en-US", "French (France)", true));
+    a.close();
+
+    let mut b = h.open_session(&DotNetSessionConfig::default());
+    assert!(b.formatting_at_start());
+    let french = named(&mut *b, "fr-FR");
+    assert_eq!(ui(&mut *b, &french), of("en-US", "French (France)", false));
+    assert_eq!(b.take_culture_reply(), CultureReply::default());
+    b.close();
+    let st = h.stats();
+    assert_eq!((st.started, st.reused, st.reset_dirty), (1, 1, 0), "{st:?}");
+}
+
 /// The culture of a region has read-only formats (corpus-pr2908:"DOT RcFormats Tests"/RcFormats_Date_OnPreReport), and the host says
 /// when an answer is the region's and not one the session's culture gives too.
 #[test]

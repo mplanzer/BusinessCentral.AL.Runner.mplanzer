@@ -19,7 +19,7 @@ public static class Program
     /// The time patterns of BC's session culture.
     public const string LongTime = "h:mm:ss tt", ShortTime = "h:mm tt";
 
-    public const int ProtocolVersion = 8;
+    public const int ProtocolVersion = 9;
 
     public static int Main(string[] args)
     {

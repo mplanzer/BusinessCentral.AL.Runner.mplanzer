@@ -6,6 +6,7 @@
 //! 2026-11-15); `require_renderer` is `--require-report-renderer`). Entry points: `DotNetConfig`,
 //! `DotNetState`, `fit`.
 
+pub(crate) mod al_culture;
 mod blob_stream;
 mod blob_stream_position;
 pub mod compression;
@@ -242,6 +243,7 @@ pub struct DotNetState {
     host_calls: u64,
     /// The region whose culture the host was last told to use (`Session::dotnet_ready`).
     host_region: Option<&'static str>,
+    pub(crate) cultures: al_culture::AlCultures,
 }
 
 impl DotNetState {
@@ -275,6 +277,7 @@ impl DotNetState {
             password_rng,
             host_calls,
             host_region,
+            cultures,
         } = self;
         session.is_none()
             && release.borrow().is_empty()
@@ -297,6 +300,7 @@ impl DotNetState {
             && password_rng.is_none()
             && *host_calls == 0
             && host_region.is_none()
+            && cultures.is_empty()
     }
 
     /// Its form for the stop of install code (`stop_left.rs`): what a later call can still reach. A call that reached
@@ -332,6 +336,8 @@ impl DotNetState {
             host_calls,
             // Told again before the next call that needs another one.
             host_region: _,
+            // Entries of calls that have ended.
+            cultures: _,
         } = self;
         let released = release.borrow();
         let kept = |handles: &mut dyn Iterator<Item = (DotNetHandle, Option<DotNetHandle>)>| {
@@ -1632,15 +1638,8 @@ impl Session {
             self.dotnet.session = Some(engine.dotnet.host.open_session(&DotNetSessionConfig::default()));
         }
         self.dotnet.flush();
-        let region = self.dotnet_region();
-        if region != self.dotnet.host_region {
-            let session = self.dotnet.session.as_mut().expect("opened above");
-            session
-                .set_region_culture(region)
-                .or_else(|why| unsupported(format!("DotNet {clr_type}: {why}")))?;
-            self.dotnet.host_region = region;
-        }
-        Ok(())
+        let told = self.tell_cultures();
+        told.or_else(|why| unsupported(format!("DotNet {clr_type}: {why}")))
     }
 
     /// What a reply says .NET did to the AL streams behind its bridges, applied to their Blobs: the bytes it wrote come back

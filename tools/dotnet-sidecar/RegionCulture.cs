@@ -27,20 +27,21 @@ public sealed class RegionCulture
         _ = RegionInfo.CurrentRegion;
     }
 
-    /// `next`: `de-DE`, `en-GB`, or `en-US` for .NET's time patterns in the session's culture. Null: the session's culture. A culture
-    /// that AL code set stays whatever the runtime asks for.
+    /// `next`: `de-DE`, `en-GB`, or `en-US` for .NET's time patterns in the session's culture. Null: the session's culture.
+    /// `AlCulture` makes it the current one.
     public void Set(string? next)
     {
         if (next == name) return;
         if (name == "en-US") NetTimePatterns(false);
         if (next == "en-US") NetTimePatterns(true);
         name = next;
-        CultureInfo from = region ?? start;
+        CultureInfo from = Current;
         region = next is null or "en-US" ? null : Of(next);
-        CultureInfo to = region ?? start;
-        if (ReferenceEquals(CultureInfo.CurrentCulture, from)) CultureInfo.CurrentCulture = to;
-        if (ReferenceEquals(CultureInfo.DefaultThreadCurrentCulture, from)) CultureInfo.DefaultThreadCurrentCulture = to;
+        if (ReferenceEquals(CultureInfo.DefaultThreadCurrentCulture, from)) CultureInfo.DefaultThreadCurrentCulture = Current;
     }
+
+    /// The culture of the region, or the session's.
+    public CultureInfo Current => region ?? start;
 
     /// Gives the session's culture .NET's own time patterns, or takes them back. BC too has one object in every place of a report
     /// without a region, so what AL code writes to it stays (corpus-pr2908:"DOT RcFormats Tests"/RcFormats_Number_OnOpenPage): a
@@ -96,8 +97,7 @@ public sealed class RegionCulture
         catch (TargetInvocationException e) { failure = e.InnerException; throw; }
         finally
         {
-            if (Used() && IsPlain(m.DeclaringType!) && args.Append(target).All(HoldsPlain)
-                && SameInSession(m, target, args, result, failure))
+            if (Used() && Repeatable(m, target, args) && SameIn(start, m, target, args, result, failure))
                 TakeUse();
         }
     }
@@ -107,16 +107,22 @@ public sealed class RegionCulture
 
     string TakeUse() => string.Concat(regions.Values.Select(r => r.TakeUse()));
 
-    bool SameInSession(MethodInfo m, object? target, object?[] args, object? result, Exception? failure)
+    /// A method of a plain value or text, which has no effect: it can be called again.
+    public static bool Repeatable(MethodInfo m, object? target, object?[] args) =>
+        IsPlain(m.DeclaringType!) && args.Append(target).All(HoldsPlain);
+
+    /// Whether the call gives the same in `culture`.
+    public static bool SameIn(CultureInfo culture, MethodInfo m, object? target, object?[] args, object? result, Exception? failure)
     {
         var current = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = start;
+        CultureInfo.CurrentCulture = culture;
         try
         {
             // A copy: a `TryParse` writes its result into the arguments.
             var again = (object?[])args.Clone();
             var other = m.Invoke(target, again);
-            return failure == null && Equals(other, result) && again.SequenceEqual(args);
+            // Two cultures of one name are equal to .NET, with other formats.
+            return failure == null && (other is CultureInfo ? ReferenceEquals(other, result) : Equals(other, result)) && again.SequenceEqual(args);
         }
         catch (TargetInvocationException e)
         {
@@ -202,7 +208,7 @@ public sealed class RegionCulture
             set => Written();
         }
 
-        /// The list separator, and the letter case of texts, which the session's culture gives too (`SameInSession`).
+        /// The list separator, and the letter case of texts, which the session's culture gives too (`SameIn`).
         public override TextInfo TextInfo
         {
             get { othersRead = true; return text; }

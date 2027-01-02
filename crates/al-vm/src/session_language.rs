@@ -175,6 +175,7 @@ impl Session {
         let in_report = self.report.curr_report_language.or(self.report.run_language) == Some(before);
         self.global_language.replaced_in_report = in_report.then_some(before);
         self.set_language(language);
+        self.ui_culture_of_global_language();
         let running = |serial: u64| self.call_stack.iter().any(|f| f.serial == serial);
         self.global_language.set_by.retain(|(serial, _)| running(*serial));
         let Some(call) = self.call_stack.last().map(|f| f.serial) else {
@@ -186,7 +187,11 @@ impl Session {
 
     /// The language the running call has set, `None` when it has set none: what an `asserterror` block in it goes back to.
     pub(crate) fn language_set_by_call(&self) -> Option<i32> {
-        let call = self.call_stack.last()?.serial;
+        self.language_set_by(self.call_stack.last()?.serial)
+    }
+
+    /// The language that the call `call` has set.
+    pub(crate) fn language_set_by(&self, call: u64) -> Option<i32> {
         let set = self.global_language.set_by.iter().rev().find(|(s, _)| *s == call);
         set.map(|(_, language)| *language)
     }

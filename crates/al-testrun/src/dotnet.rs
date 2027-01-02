@@ -12,8 +12,8 @@
 //! `prewarm`, `encode`, `decode`.
 
 use al_host::dotnet::{
-    Accessor, DotNetArg, DotNetFailure, DotNetHandle, DotNetHost, DotNetReply, DotNetSession, DotNetSessionConfig,
-    DotNetTarget, DotNetType, DotNetUnavailable, DotNetValue, RegionUse, StreamEffects,
+    Accessor, CultureReply, DotNetArg, DotNetFailure, DotNetHandle, DotNetHost, DotNetReply, DotNetSession,
+    DotNetSessionConfig, DotNetTarget, DotNetType, DotNetUnavailable, DotNetValue, RegionUse, StreamEffects, UiCulture,
 };
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 /// The protocol version the sidecar must speak.
-pub const PROTOCOL: u64 = 8;
+pub const PROTOCOL: u64 = 9;
 
 /// Where the sidecar and .NET are found and how a call is bounded.
 #[derive(Debug, Clone)]
@@ -769,6 +769,10 @@ pub(crate) fn resolve(cfg: &SidecarConfig) -> Result<Resolved, String> {
 /// repository's own build). A test keeps the list equal to the folder.
 const EMBEDDED: &[(&str, &str)] = &[
     (
+        "AlCulture.cs",
+        include_str!("../../../tools/dotnet-sidecar/AlCulture.cs"),
+    ),
+    (
         "AlDotNetSidecar.csproj",
         include_str!("../../../tools/dotnet-sidecar/AlDotNetSidecar.csproj"),
     ),
@@ -1117,6 +1121,10 @@ struct SidecarSession {
     /// first, so that no process starts for the culture alone.
     region: Option<String>,
     region_sent: Option<String>,
+    /// The same for the cultures of AL code (`DotNetSession::set_al_cultures`).
+    al_cultures: (Option<u32>, Option<UiCulture>),
+    al_cultures_sent: (Option<u32>, Option<UiCulture>),
+    culture_reply: CultureReply,
     /// What the replies said .NET read of a region's formats (`regionUse`), until `take_region_use`.
     region_use: RegionUse,
 }
@@ -1192,6 +1200,9 @@ impl SidecarSession {
             walk: None,
             region: None,
             region_sent: None,
+            al_cultures: (None, None),
+            al_cultures_sent: (None, None),
+            culture_reply: CultureReply::default(),
             region_use: RegionUse::default(),
         }
     }
@@ -1317,6 +1328,7 @@ impl SidecarSession {
                     self.region_use.dates |= read.contains('d');
                     self.region_use.numbers |= read.contains('n');
                 }
+                self.note_cultures(&v["cultures"]);
                 if v["ok"] == json!(true) {
                     return Ok(v);
                 }
@@ -1408,6 +1420,23 @@ impl SidecarSession {
         DotNetFailure::Refused(why)
     }
 
+    /// The `cultures` of a reply (`AlCulture.cs`): what AL code made current is so in the process already.
+    fn note_cultures(&mut self, cultures: &Value) {
+        let number = |key: &str| cultures[key].as_u64().and_then(|n| u32::try_from(n).ok());
+        if let Some(n) = number("set") {
+            self.culture_reply.set = Some(n);
+            self.al_cultures.0 = Some(n);
+            self.al_cultures_sent.0 = Some(n);
+        }
+        if let Some(n) = number("setUi") {
+            self.culture_reply.set_ui = Some(n);
+            self.al_cultures.1 = Some(UiCulture::Object(n));
+            self.al_cultures_sent.1 = Some(UiCulture::Object(n));
+        }
+        self.culture_reply.ended |= cultures["ended"] == json!(true);
+        self.culture_reply.ui |= cultures["ui"] == json!(true);
+    }
+
     fn request(&mut self, mut req: Value) -> Result<Value, DotNetFailure> {
         if let Some(a) = self.walk.take() {
             req["walk"] = a.tag().into();
@@ -1425,9 +1454,16 @@ impl SidecarSession {
         if let Ok(r) = &self.resolved {
             r.need.mark();
         }
-        if self.region != self.region_sent {
-            self.raw_request(json!({"op":"culture","name":self.region}))?;
+        if self.region != self.region_sent || self.al_cultures != self.al_cultures_sent {
+            let (al, ui) = self.al_cultures;
+            let (ui, language) = match ui {
+                Some(UiCulture::Object(n)) => (Some(n), None),
+                Some(UiCulture::Language(l)) => (None, Some(l)),
+                None => (None, None),
+            };
+            self.raw_request(json!({"op":"culture","name":self.region,"al":al,"ui":ui,"language":language}))?;
             self.region_sent = self.region.clone();
+            self.al_cultures_sent = self.al_cultures;
         }
         let began = std::time::Instant::now();
         let reply = self.raw_request(req);
@@ -1587,6 +1623,13 @@ impl DotNetSession for SidecarSession {
     }
     fn take_region_use(&mut self) -> RegionUse {
         std::mem::take(&mut self.region_use)
+    }
+    fn set_al_cultures(&mut self, culture: Option<u32>, ui: Option<UiCulture>) -> Result<(), DotNetFailure> {
+        self.al_cultures = (culture, ui);
+        Ok(())
+    }
+    fn take_culture_reply(&mut self) -> CultureReply {
+        std::mem::take(&mut self.culture_reply)
     }
     fn release(&mut self, handles: &[DotNetHandle]) {
         if self.dead.is_some() {

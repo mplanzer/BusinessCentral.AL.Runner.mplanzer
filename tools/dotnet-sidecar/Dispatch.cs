@@ -11,11 +11,13 @@ public sealed class Server
     readonly Resolver resolver = new();
     readonly Marshaller marshal;
     readonly RegionCulture regionCulture = new();
+    readonly AlCulture alCulture;
     SessionGuard? guard;
 
     public Server()
     {
         marshal = new Marshaller(resolver.ResolveLoaded);
+        alCulture = new AlCulture(regionCulture);
     }
 
     public JsonObject Handle(JsonObject req)
@@ -52,14 +54,14 @@ public sealed class Server
                 // The end of a session (ADR-014 amendment 2026-11-02): drop what it made, report whether the process is
                 // still equal to a fresh one.
                 marshal.ReleaseAll();
-                regionCulture.Forget();
+                alCulture.Forget();
                 var used = resolver.TakeUsed();
                 if (guard == null)
                     return Ok(new JsonObject { ["reusable"] = false, ["dirty"] = new JsonArray("no baseline") });
                 return Ok(guard.Reset(used));
             }
             case "culture":
-                regionCulture.Set(req["name"]?.GetValue<string>());
+                alCulture.Use(req["name"]?.GetValue<string>(), req["al"]?.GetValue<int>(), req["ui"]?.GetValue<int>(), req["language"]?.GetValue<int>());
                 return Ok(null);
             case "formatting":
                 return Ok(guard?.FormattingAtStart() ?? false);
@@ -263,7 +265,8 @@ public sealed class Server
                 {
                     // A walked getter throws unbound: no pin covers its exception, the host keeps it refused.
                     if (walked == null) bound = "property";
-                    return Done(getter.Invoke(getter.IsStatic ? null : target, null), null, null, null, prop.PropertyType);
+                    var of = getter.IsStatic ? null : target;
+                    return Done(alCulture.Invoke(getter, of, [], () => getter.Invoke(of, null)), null, null, null, prop.PropertyType);
                 }
                 var field = type.GetField(name, flags);
                 if (field != null)
@@ -287,7 +290,8 @@ public sealed class Server
                 if (prop != null && Setter(prop) is { } setter)
                 {
                     var v = Coerce(value, prop.PropertyType) ?? throw new Refusal($"cannot assign {Describe(value)} to {type.FullName}.{name} ({prop.PropertyType.FullName})");
-                    setter.Invoke(setter.IsStatic ? null : target, new[] { v.Value });
+                    var of = setter.IsStatic ? null : target;
+                    alCulture.Invoke(setter, of, [v.Value], () => setter.Invoke(of, [v.Value]));
                     regionCulture.Written(target, name, v.Value);
                     // After the setter, which clears it ([Bridge.AlPositionZero]).
                     if (target is Bridge b && name == "Position" && v.Value is 0L) b.AlPositionZero = true;
@@ -358,7 +362,8 @@ public sealed class Server
         if (writer != null) writer.AlWriterCall = true;
         try
         {
-            var result = regionCulture.Invoke(m, m.IsStatic ? null : target, coerced);
+            var of = m.IsStatic ? null : target;
+            var result = alCulture.Invoke(m, of, coerced, () => regionCulture.Invoke(m, of, coerced));
             if (m.IsSpecialName && m.Name.StartsWith("get_")) regionCulture.Reading(target, m.Name[4..]);
             if (m.Name == nameof(DateTimeFormatInfo.SetAllDateTimePatterns)) regionCulture.Written(target, m.Name, coerced[1]);
             return result;
@@ -392,6 +397,7 @@ public sealed class Server
             if (foldedCase) reply["folded"] = true;
             if (walked != null) reply["walked"] = walked;
             regionCulture.Note(reply);
+            alCulture.Note(reply);
         }
         return reply;
     }
@@ -428,6 +434,7 @@ public sealed class Server
         if (textAsGuid) reply["textAsGuid"] = true;
         if (walked != null) reply["walked"] = walked;
         regionCulture.Note(reply);
+        alCulture.Note(reply);
         // New values of by-reference parameters, by argument position.
         if (method != null && coerced != null)
         {

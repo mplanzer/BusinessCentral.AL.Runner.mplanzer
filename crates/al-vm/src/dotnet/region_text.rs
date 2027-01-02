@@ -50,6 +50,7 @@ impl Session {
         values: &[Value],
         result: Option<&Value>,
     ) {
+        self.note_culture_reply();
         let read = self
             .dotnet
             .session

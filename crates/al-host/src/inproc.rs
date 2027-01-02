@@ -958,6 +958,14 @@ impl DotNetSession for InprocSession {
         self.inner.take_region_use()
     }
 
+    fn set_al_cultures(&mut self, culture: Option<u32>, ui: Option<UiCulture>) -> Result<(), DotNetFailure> {
+        self.inner.set_al_cultures(culture, ui)
+    }
+
+    fn take_culture_reply(&mut self) -> CultureReply {
+        self.inner.take_culture_reply()
+    }
+
     fn release(&mut self, handles: &[DotNetHandle]) {
         let mut remote = Vec::new();
         for &h in handles {

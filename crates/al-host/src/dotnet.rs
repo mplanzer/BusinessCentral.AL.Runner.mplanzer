@@ -195,6 +195,28 @@ pub struct RegionUse {
     pub numbers: bool,
 }
 
+/// What `CultureInfo.CurrentUICulture` is (`DotNetSession::set_al_cultures`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiCulture {
+    /// A culture object that AL code made current, by its number ([`CultureReply::set_ui`]).
+    Object(u32),
+    /// The culture of a language, by its LCID.
+    Language(i32),
+}
+
+/// What calls said about the cultures of AL code since the last `take_culture_reply`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CultureReply {
+    /// The number of the culture object that AL code made the current culture.
+    pub set: Option<u32>,
+    /// The same for the UI culture.
+    pub set_ui: Option<u32>,
+    /// An answer may be another one in the culture that AL code set last, which ended before the call.
+    pub ended: bool,
+    /// The same for the UI culture, and for one that a language gives.
+    pub ui: bool,
+}
+
 /// A .NET exception, with its inner exceptions (outermost first).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DotNetException {
@@ -351,6 +373,20 @@ pub trait DotNetSession {
     /// The formats of a region's culture that code read since the last call of this. The default: a host without regions.
     fn take_region_use(&mut self) -> RegionUse {
         RegionUse::default()
+    }
+    /// The culture object of AL code that counts in the next calls, by its number, and the UI culture; `None` is the region's
+    /// culture or the session's (al-vm `dotnet/al_culture.rs`). The default refuses any other, as `set_region_culture` does.
+    fn set_al_cultures(&mut self, culture: Option<u32>, ui: Option<UiCulture>) -> Result<(), DotNetFailure> {
+        match (culture, ui) {
+            (None, None) => Ok(()),
+            _ => Err(DotNetFailure::Refused(
+                "this host cannot switch the culture of AL code".into(),
+            )),
+        }
+    }
+    /// The default: a host where AL code sets no culture.
+    fn take_culture_reply(&mut self) -> CultureReply {
+        CultureReply::default()
     }
     /// Drops host objects. Called before the next call and when the session closes.
     fn release(&mut self, handles: &[DotNetHandle]);

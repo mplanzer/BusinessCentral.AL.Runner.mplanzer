@@ -54,6 +54,13 @@ codeunit 77320 "Nb Rc Facts"
         exit(D.ToString(Ci.InvariantCulture));
     end;
 
+    procedure Name(): Text
+    var
+        Ci: DotNet NbRcCi;
+    begin
+        exit(Ci.CurrentCulture.Name);
+    end;
+
     procedure UiName(): Text
     var
         Ci: DotNet NbRcCi;
@@ -580,7 +587,7 @@ codeunit 77330 "Nb Rc Tests"
     end;
 }
 
-// The same report with another start, or with a culture that AL code set (there main's answer stays; the expected value is BC's).
+// The same report with another start, or with a culture that a trigger of it sets.
 codeunit 77331 "Nb Rc Other Starts"
 {
     Subtype = Test;
@@ -609,7 +616,7 @@ codeunit 77331 "Nb Rc Other Starts"
         F.Want(L.Take(), DeTok + '|');
     end;
 
-    // On BC the culture ends with the procedure that set it.
+    // The culture ends with the trigger that set it.
     [Test]
     procedure AlCultureInTheReport()
     begin
@@ -842,7 +849,7 @@ codeunit 77325 "Nb Rc Other Places"
     end;
 }
 
-// Shapes that keep main's answer: another region than the measured ones, and a culture that AL code set. The expected values are BC's.
+// Another region than the measured ones keeps main's answer, for the rest of the run. The expected values are BC's.
 codeunit 77326 "Nb Rc Kept"
 {
     Subtype = Test;
@@ -872,7 +879,7 @@ codeunit 77326 "Nb Rc Kept"
     end;
 
     [Test]
-    procedure AlCultureInTheReport_Stays()
+    procedure AlCultureInTheReport_EndsWithTheTrigger()
     begin
         L.Start('alculture');
         Report.Run(Report::"Nb Rc De", false);

@@ -86,7 +86,9 @@ impl Session {
         let unmeasured =
             in_region.is_none() && (set || self.has_region(schema.report()) || self.started_by_region_run());
         let outer = std::mem::replace(&mut self.report.dotnet_region_run, in_region);
-        let done = self.in_unmeasured_culture(unmeasured, |s| s.report_triggers_and_items(run, schema, at));
+        let done = self.in_unmeasured_culture(unmeasured, |s| {
+            s.behind_al_culture(|s| s.report_triggers_and_items(run, schema, at))
+        });
         self.report.dotnet_region_run = outer;
         done
     }
@@ -150,7 +152,7 @@ impl Session {
         f: impl FnOnce(&mut Self) -> T,
     ) -> T {
         let unmeasured = self.has_region(report) || self.region_set_on(inst);
-        self.in_unmeasured_culture(unmeasured, f)
+        self.in_unmeasured_culture(unmeasured, |s| s.behind_al_culture(f))
     }
 
     /// Report code runs and no run has started: OnInitReport at the first use of a report variable, a procedure of it, or what a
@@ -215,6 +217,9 @@ impl Session {
                 };
                 run.change(depth, set);
             }
+            if set != UNMEASURED {
+                self.al_culture_ends_by_region();
+            }
             // A text that the code writes now must read back the same in a later trigger.
             self.report.dotnet_culture_unmeasured |= set == UNMEASURED;
             return;
@@ -244,7 +249,8 @@ impl Session {
 
     /// A builtin runs in a trigger after one that set a region ([`after_builtin`]).
     #[inline]
-    pub(crate) fn culture_after_builtin(&mut self, id: BuiltinId, values: &[Value]) {
+    pub(crate) fn culture_after_builtin(&mut self, id: BuiltinId, recv: Option<&Value>, values: &[Value]) {
+        self.al_culture_after_builtin(id, recv, values);
         if let Some(run) = &mut self.report.dotnet_region_run
             && run.texts != run.culture()
         {
@@ -283,7 +289,7 @@ impl Session {
             && (self.report.report_preview_pinned.len() > 1 || self.in_started_session())
     }
 
-    fn in_started_session(&self) -> bool {
+    pub(crate) fn in_started_session(&self) -> bool {
         self.background_session || self.pages.bg_worker.is_some()
     }
 

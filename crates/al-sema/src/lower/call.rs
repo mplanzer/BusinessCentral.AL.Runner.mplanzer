@@ -581,8 +581,7 @@ impl Lowerer<'_> {
                     }
                     // A page or report extension calling a procedure of the page or report it extends.
                     None if self.base_object().is_some_and(|(b, _, _)| b == object) => {
-                        self.base_call_allowed(object, routine)?;
-                        self.report_item_same_name_refusal(node)?;
+                        self.bare_base_call_allowed(node, object, routine)?;
                         Some(Box::new(ir::Expr::BaseInstance))
                     }
                     // A table extension calling its table's procedure: on the same Rec.
@@ -1312,6 +1311,12 @@ impl Lowerer<'_> {
             return Ok(());
         }
         Err("a bare IsDirty() outside OnRun of a codeunit with TableNo: its own procedure or Record.IsDirty is not pinned".into())
+    }
+
+    /// Whether a bare call in an extension may run the base object's procedure it binds.
+    fn bare_base_call_allowed(&self, node: &SyntaxNode, object: usize, routine: usize) -> L<()> {
+        self.report_item_same_name_refusal(node)?;
+        self.base_call_allowed(object, routine)
     }
 
     /// A call in a report data item to a name the report and the item's table both declare, in a shape no corpus test

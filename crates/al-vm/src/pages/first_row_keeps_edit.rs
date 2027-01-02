@@ -30,6 +30,10 @@ impl Session {
         if !edited || !self.is_list(st) || Self::shows_marked_view(st) || self.tree_indentation(st).is_some() {
             return Ok(None);
         }
+        // In another key the row may have another place since its last save.
+        if st.borrow().window.order_read_again && self.page_rec(st).borrow().key != 0 {
+            return Ok(None);
+        }
         let key = self.row_key(&self.page_rec(st))?;
         if st.borrow().window.at(&key) != Some(0) {
             return Ok(None);

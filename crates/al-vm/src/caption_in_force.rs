@@ -1,11 +1,10 @@
-//! The caption in force: the one owner of the rule every reader of a caption asks under GlobalLanguage 1031.
-//!
-//! A caption reads the unit of the language's own file, else the unit of the en-US file, else the source text, asked per text
-//! (assumption `xliff-caption-without-unit`; measured on BC 28.5 for table, field, option, enum, page and control captions).
-//! Entry point: `caption_in_force`. `Format(RecordId, 0, 1)` alone never reads the unit of the language in force
+//! The en-US file of an app, which BC asks for a text in every language after the files of that language
+//! (`translation_order.rs`; assumptions `xliff-file-order` and, for a caption under 1031, `xliff-caption-without-unit`).
+//! Entry point: `enu_without_unit`. `Format(RecordId, 0, 1)` alone never reads the unit of the language in force
 //! (`record_id_caption_text`).
 
 use super::*;
+use crate::translation_order::{AppText, TextKind, counts, step_cultures};
 use crate::translations::{literal_caption_only, translates_into, unit_text};
 use al_builtins::assumptions::{Assumption, add_hit_bits, assume, with_marks_apart};
 
@@ -19,72 +18,83 @@ pub(crate) fn marked_where_it_differs(plain: &str, read: impl FnOnce() -> Option
     text
 }
 
-impl Session {
-    /// The text a caption with source text `source` and XLIFF unit `xliff` of app `app` reads in the language in force:
-    /// `Ok(None)` for `source` itself, `Err` the reason the read is refused (`app_translation`).
-    pub(crate) fn caption_in_force(
-        &self,
-        app: usize,
-        xliff: &str,
-        source: &str,
-        what: &dyn Fn() -> String,
-    ) -> Result<Option<String>, String> {
-        Ok(self
-            .app_translation(app, xliff, what)?
-            .or_else(|| self.enu_without_unit(app, xliff, source)))
-    }
+/// Whether app `a` has a file BC may ask for English: en-US or neutral.
+pub(crate) fn ships_english(a: &al_ir::AppInfo) -> bool {
+    let english = |f: &al_ir::TranslationFile| {
+        ["en-US", "en"]
+            .iter()
+            .any(|c| f.target_language.eq_ignore_ascii_case(c))
+    };
+    a.translations && a.translation_heads().iter().any(english)
+}
 
-    /// The second half of [`Self::caption_in_force`], for a caller that knows the file of 1031 has no unit: the unit of the
-    /// en-US file. `None`: the source stands, also in an app that ships no file of 1031 and in every other language.
-    pub(crate) fn enu_without_unit(&self, app: usize, xliff: &str, source: &str) -> Option<String> {
-        let a = self.engine.program.apps.get(app)?;
-        if al_builtins::format::FormatCtx::language(self) != 1031 || !translates_into(a, 1031) {
+impl Session {
+    /// The unit of the en-US file for `t`, for a caller that knows that no file of the language in force gives it: BC reads that
+    /// file in every language, also in 1033 and in one the app ships no file of. `None`: the source stands.
+    pub(crate) fn enu_without_unit(&self, t: &AppText<'_>) -> Option<String> {
+        let a = self.engine.program.apps.get(t.app).filter(|a| a.translations)?;
+        let text = self.enu_unit(t)?;
+        if Some(text.as_str()) == t.declared {
             return None;
         }
-        let text = self.enu_unit(app, xliff, source).filter(|t| t != source)?;
-        assume(Assumption::XliffCaptionWithoutUnit);
+        let german = al_builtins::format::FormatCtx::language(self) == 1031 && translates_into(a, 1031);
+        assume(match self.file_order_assumption(a) {
+            Assumption::XliffFileOrder if german && t.kind == TextKind::Caption => Assumption::XliffCaptionWithoutUnit,
+            order => order,
+        });
         Some(text)
     }
 
     /// [`Self::enu_without_unit`] of the literal `Caption` of object `o` (a page or a table).
     pub(crate) fn object_caption_without_unit(&self, o: &al_ir::Object) -> Option<String> {
         let source = crate::pages::unquote(literal_caption_only(o)?);
-        self.enu_without_unit(o.app as usize, &object_caption_unit(o)?, &source)
+        self.enu_without_unit(&AppText::caption(
+            o.app as usize,
+            &object_caption_unit(o)?,
+            Some(&source),
+        ))
     }
 
-    /// The target of unit `xliff` in app `app`'s en-US file; `None` without exactly one readable file of that culture, or
-    /// without the unit (the source text then holds). A unit that repeats `source` gives that text whatever its state says,
-    /// so it carries no `xliff-unit-state`. An irregular body is an assumption (`xliff-irregular-body`) only of another text.
-    pub(crate) fn enu_unit(&self, app: usize, xliff: &str, source: &str) -> Option<String> {
-        let a = self.engine.program.apps.get(app).filter(|a| a.translations)?;
-        let mut enu = a
-            .translation_heads()
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| f.target_language.eq_ignore_ascii_case("en-US"))
-            .map(|(i, _)| i)
-            .filter(|&i| {
-                let lost = a.translation_file(i).lost(xliff);
-                if lost.is_some_and(|text| text != source) {
-                    assume(Assumption::XliffIrregularBody);
-                }
-                a.translation_file(i).dropped.is_none()
-            });
-        let (Some(i), None) = (enu.next(), enu.next()) else {
-            return None;
-        };
-        let file = a.translation_file(i);
-        if file.error.is_some() {
-            return None;
-        }
+    /// The target of the unit for `t` in the en-US file of its app; `None` without exactly one readable file of that culture, or
+    /// without a unit that counts (`translation_order::counts`; the source text then holds). A unit that repeats the source
+    /// gives that text whatever its state says, so it carries no `xliff-unit-state`. An irregular body is an assumption
+    /// (`xliff-irregular-body`) only of another text.
+    pub(crate) fn enu_unit(&self, t: &AppText<'_>) -> Option<String> {
+        let (xliff, source) = (t.xliff, t.declared);
+        let a = self.engine.program.apps.get(t.app).filter(|a| a.translations)?;
+        // The file of neutral English is asked before the en-US file, for a caption.
+        let file = step_cultures("en-US", t.kind).find_map(|culture| self.english_file(a, &culture, t))?;
         let text = match file.unit(xliff) {
-            Some((text, _)) if text == source => return Some(text.to_string()),
+            Some((text, _)) if Some(text) == source => return Some(text.to_string()),
             unit => unit_text(unit).ok().flatten()?,
         };
         if file.irregular {
             assume(Assumption::XliffIrregularBody);
         }
         Some(text)
+    }
+
+    /// The one file of app `a` for `culture` that BC reads, where its unit for `t` counts.
+    fn english_file<'a>(
+        &self,
+        a: &'a al_ir::AppInfo,
+        culture: &str,
+        t: &AppText<'_>,
+    ) -> Option<&'a al_ir::TranslationFile> {
+        let heads = a.translation_heads().iter().enumerate();
+        let mut of_culture = heads
+            .filter(|(_, f)| f.target_language.eq_ignore_ascii_case(culture))
+            .map(|(i, _)| a.translation_file(i))
+            .filter(|file| {
+                if file.lost(t.xliff).is_some_and(|text| Some(text) != t.declared) {
+                    assume(Assumption::XliffIrregularBody);
+                }
+                file.dropped.is_none()
+            });
+        let (Some(file), None) = (of_culture.next(), of_culture.next()) else {
+            return None;
+        };
+        (file.error.is_none() && counts(file, t.xliff, t.declared) == Ok(Some(true))).then_some(file)
     }
 }
 

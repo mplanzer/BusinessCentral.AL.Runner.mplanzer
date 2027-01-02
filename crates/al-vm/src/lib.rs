@@ -267,6 +267,7 @@ mod test_runner_host;
 mod testdata;
 mod transaction_type;
 mod transactions;
+mod translation_order;
 mod translations;
 mod typed_boolean;
 mod ui;

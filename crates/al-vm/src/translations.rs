@@ -17,7 +17,8 @@
 //! apps, which ship none (corpus:"LT EFCap Filter", corpus:"LT AA Field Tests").
 
 use super::*;
-use crate::caption_in_force::object_caption_unit;
+use crate::caption_in_force::{object_caption_unit, ships_english};
+use crate::translation_order::{AppText, TextKind, step_cultures};
 use al_builtins::assumptions::{HitBits, add_hit_bits, with_marks_apart};
 use al_builtins::format::TRANSLATED_CAPTIONS_PROBE_LANGUAGE;
 
@@ -41,16 +42,18 @@ pub(crate) fn translates_into(a: &al_ir::AppInfo, language: i32) -> bool {
     };
     heads
         .iter()
-        .any(|f| f.error.is_some() || family(&f.target_language) == family(culture))
+        .any(|f| f.error.is_some() || of_family(&f.target_language, language, culture))
 }
 
-/// The cultures whose file is pinned to give the units of another culture of its language that has no file of its own: the
-/// nl-NL file under nl-BE (corpus:"LT TA Xliff Tests"/TA_Enum_Format_And_Evaluate, corpus:"LT TA Xliff Tests"/TA_Label_Text). Other languages wait for corpus probe
-/// TlTranslationCells.al (fr-FR under fr-BE, fr-CA and fr-CH; en-GB under en-AU) and stay refused.
-const PINNED_FALLBACKS: &[&str] = &["nl-NL"];
+/// Whether a file for `file` belongs to language `language` of culture `culture`: for any region of it, or of its primary
+/// language (nb-NO under 2068, nn-NO).
+fn of_family(file: &str, language: i32, culture: &str) -> bool {
+    let primary = crate::platform::language_names(language)[1];
+    family(file) == family(culture) || primary.is_some_and(|(_, p)| family(file) == family(p))
+}
 
 /// The language of culture `c` (`nl` for `nl-BE`), lowercase.
-fn family(c: &str) -> String {
+pub(crate) fn family(c: &str) -> String {
     c.split('-').next().unwrap_or(c).to_ascii_lowercase()
 }
 
@@ -121,7 +124,7 @@ fn may_have_unit(a: &al_ir::AppInfo, language: i32, xliff: &str, unread: UnreadB
 /// File `i` of app `a` for a read of unit `xliff`: a file with an irregular body flags every such read, one that BC drops only
 /// a read that loses the unit (assumption `xliff-irregular-body`). `Session::enu_unit` marks the en-US file itself, only where
 /// its unit is another text.
-fn consulted_file<'a>(a: &'a al_ir::AppInfo, i: usize, xliff: &str) -> &'a al_ir::TranslationFile {
+pub(crate) fn consulted_file<'a>(a: &'a al_ir::AppInfo, i: usize, xliff: &str) -> &'a al_ir::TranslationFile {
     let file = a.translation_file(i);
     if file.irregular && file.dropped.is_none() || file.lost(xliff).is_some() {
         al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::XliffIrregularBody);
@@ -130,7 +133,7 @@ fn consulted_file<'a>(a: &'a al_ir::AppInfo, i: usize, xliff: &str) -> &'a al_ir
 }
 
 /// Whether file `i` of app `a` is one of the language of `culture`, for any region, that BC drops.
-fn dropped_of_language(a: &al_ir::AppInfo, i: usize, culture: &str) -> bool {
+pub(crate) fn dropped_of_language(a: &al_ir::AppInfo, i: usize, culture: &str) -> bool {
     family(&a.translation_heads()[i].target_language) == family(culture) && a.translation_file(i).dropped.is_some()
 }
 
@@ -140,11 +143,6 @@ fn dropped_of_language(a: &al_ir::AppInfo, i: usize, culture: &str) -> bool {
 fn gives_another_text(f: &al_ir::TranslationFile, xliff: &str, passed_over: bool) -> bool {
     f.target(xliff)
         .is_some_and(|text| passed_over || f.has_translate(xliff) && !f.has_source(xliff, text))
-}
-
-/// Whether `xliff` is the caption an extension gives something the extended object declares: a `modify`, or the page itself.
-fn changes_a_base_caption(xliff: &str) -> bool {
-    xliff.contains(" - Change ") || (xliff.starts_with("PageExtension ") && xliff.matches(" - ").count() == 1)
 }
 
 /// Whether `properties` declare `name`, in any case.
@@ -519,10 +517,10 @@ impl Session {
             o.enum_captions_ml.iter().any(|(w, _)| *w == v)
                 || name.is_none_or(|n| {
                     let part = member_part("EnumValue", n, "Caption");
-                    // Under 1031 the en-US unit stands where the file of 1031 has none (`caption_in_force`).
+                    // The en-US unit stands where the files of the language give none (`text_in_force`).
                     // Without one the source text stands, so an irregular en-US file leaves no mark.
                     self.text_may_have_unit(id as usize, &part, language)
-                        || (language == 1031 && self.text_has_unit(id as usize, &part, 1033, UnreadBody::HasNone))
+                        || (language != 1033 && self.text_has_unit(id as usize, &part, 1033, UnreadBody::HasNone))
                         || self.enum_value_enu_unit_open(o, n)
                 })
         };
@@ -550,184 +548,6 @@ impl Session {
 
 /// ADR-053 step 2: the translation files of an app folder are applied.
 impl Session {
-    /// The text of XLIFF unit `xliff` of app `app` in the language in force: `Ok(None)` keeps the source text, `Ok(Some)` is
-    /// the unit's target, `Err` the reason the read is refused. In 1033, or for an app that ships no translation file, the
-    /// source text stays (as in step 1). Otherwise the app's file for exactly the language's culture gives the target, and a
-    /// unit without one gives the source; a language with no file of its own language keeps the source too
-    /// (corpus:"LT TA Xliff Tests": TA_Enum_Format_And_Evaluate, TA_Label_Text and TA_Captions_And_Options under
-    /// 1043, TA_Captions_Language_Without_File under 1031; al-runner issue 5772). With no file of the culture and exactly one
-    /// of the same language for another culture that has the unit, that file gives the target where it is pinned
-    /// ([`PINNED_FALLBACKS`]: the nl-NL file under 2067). The files come from an app folder or, read on the first ask, from a package (`al_ir::AppInfo::translation_heads`).
-    /// Refused: an app whose files cannot be listed (a wrapper package); two files for one culture; a file that could not be
-    /// read; a unit only another culture's file has while the culture's own file exists, or that several files of other
-    /// cultures have (which one BC uses is not pinned: corpus probe TlTranslationCells.al, ADR-053 P3). A unit's state is
-    /// read by [`unit_text`].
-    pub(crate) fn app_translation(
-        &self,
-        app: usize,
-        xliff: &str,
-        what: &dyn Fn() -> String,
-    ) -> Result<Option<String>, String> {
-        if al_builtins::format::FormatCtx::language(self) == 1033 {
-            return Ok(None);
-        }
-        self.app_unit(app, xliff, what)
-    }
-
-    /// [`Self::app_translation`] that reads the file of 1033 too.
-    pub(crate) fn app_unit(
-        &self,
-        app: usize,
-        xliff: &str,
-        what: &dyn Fn() -> String,
-    ) -> Result<Option<String>, String> {
-        let language = al_builtins::format::FormatCtx::language(self);
-        let Some(a) = self.engine.program.apps.get(app) else {
-            return Ok(None);
-        };
-        if !a.translations {
-            return Ok(None);
-        }
-        let refuse = |why: &str| {
-            Err(format!(
-                "translations are not supported: {} under GlobalLanguage {language} ({why})",
-                what()
-            ))
-        };
-        let heads = a.translation_heads();
-        if heads.is_empty() {
-            return refuse("the app ships a translation file");
-        }
-        let Some(culture) = crate::platform::culture_name(language) else {
-            return refuse("the language's culture is not known");
-        };
-        if (0..heads.len()).any(|i| dropped_of_language(a, i, culture)) {
-            return self
-                .unit_beside_dropped_file(app, xliff, culture)
-                .or_else(|why| refuse(&why));
-        }
-        let pick = |own: bool| -> Vec<usize> {
-            (0..heads.len())
-                .filter(|&i| {
-                    let f = &heads[i];
-                    if own {
-                        f.error.is_some() || f.target_language.eq_ignore_ascii_case(culture)
-                    } else {
-                        f.error.is_none()
-                            && !f.target_language.eq_ignore_ascii_case(culture)
-                            && family(&f.target_language) == family(culture)
-                    }
-                })
-                .collect()
-        };
-        let (own, others) = (pick(true), pick(false));
-        // A file of the same language for another culture matters only when it has the unit: without one the source text
-        // stays whichever file BC picks (corpus:"LT EL Evaluate Language" EL_Enum_NLB_2067: the enum has no unit in the
-        // app's nl-NL file; read under nl-BE).
-        let mut others_with_unit = Vec::new();
-        let mut fallback = true;
-        for &i in &others {
-            let f = consulted_file(a, i, xliff);
-            if let Some(e) = &f.error {
-                return refuse(&format!("the translation file {} could not be read: {e}", f.name));
-            }
-            if let Some(unit) = f.unit(xliff) {
-                others_with_unit.push(unit);
-                fallback &= PINNED_FALLBACKS
-                    .iter()
-                    .any(|c| c.eq_ignore_ascii_case(&f.target_language));
-            }
-        }
-        match (own.as_slice(), others_with_unit.as_slice()) {
-            ([_, _, ..], _) => refuse(&format!(
-                "two translation files for {culture}, or one that could not be read"
-            )),
-            ([i], others) => {
-                let file = consulted_file(a, *i, xliff);
-                if let Some(e) = &file.error {
-                    return refuse(&format!("the translation file {} could not be read: {e}", file.name));
-                }
-                let unit = file.unit(xliff);
-                if !others.is_empty() {
-                    // The culture's own file decides whether or not it has the unit; without one the source text stays
-                    // (assumption `xliff-exact-culture-over-sibling`, as the runtime did before).
-                    al_builtins::assumptions::assume(
-                        al_builtins::assumptions::Assumption::XliffExactCultureOverSibling,
-                    );
-                }
-                unit_text(unit)
-            }
-            ([], []) => Ok(None),
-            ([], [unit]) if fallback => unit_text(Some(*unit)),
-            ([], _) => refuse(&format!(
-                "the app ships a translation file of the same language for another culture than {culture} with this unit"
-            )),
-        }
-    }
-
-    /// The text of unit `xliff` in `culture` when BC drops a translation file of the language that app `app` ships: the unit of a
-    /// second file of the culture, else of the primary language's file, else of the en-US file; `None` for the source text. A
-    /// dropped file and one for another region give nothing (assumption `xliff-irregular-body` point 5; one order for every
-    /// reader, corpus-pr2854:"LOC XlfSrc Markup Tests"/TableCaption_XliffSource_FallbackOrder). Marked unless the answer is the
-    /// one that a read beside no dropped file gives unmarked. `Err`: a file of the language that could not be read, two files with
-    /// the unit, and an en-US unit without `translate` or for the caption an extension sets, where nobody measured it.
-    fn unit_beside_dropped_file(&self, app: usize, xliff: &str, culture: &str) -> Result<Option<String>, String> {
-        let a = &self.engine.program.apps[app];
-        let heads = a.translation_heads();
-        let language = al_builtins::format::FormatCtx::language(self);
-        let mark = || al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::XliffIrregularBody);
-        let (mut lost, mut own_dropped, mut regular) = (false, false, Vec::new());
-        for (i, head) in heads.iter().enumerate() {
-            if dropped_of_language(a, i, culture) {
-                lost |= a.translation_file(i).lost(xliff).is_some();
-                own_dropped |= head.target_language.eq_ignore_ascii_case(culture);
-            } else if head.error.is_some() || family(&head.target_language) == family(culture) {
-                regular.push((head.target_language.as_str(), readable_file(a, i, xliff)?));
-            }
-        }
-        let with_unit = regular.iter().filter(|(_, f)| f.unit(xliff).is_some()).count();
-        let own_file = regular.iter().any(|(c, _)| c.eq_ignore_ascii_case(culture));
-        let primary = crate::platform::language_names(language)[1].map(|(_, primary)| primary);
-        for of in [Some(culture), primary.filter(|p| !p.eq_ignore_ascii_case(culture))]
-            .into_iter()
-            .flatten()
-        {
-            // BC passes over a unit without a `translate` attribute.
-            let mut units = (regular.iter())
-                .filter(|(c, f)| c.eq_ignore_ascii_case(of) && f.has_translate(xliff))
-                .filter_map(|(_, f)| f.unit(xliff));
-            let Some(unit) = units.next() else { continue };
-            if units.next().is_some() {
-                return Err(format!("the unit in two translation files for {of} (not pinned)"));
-            }
-            let pinned = of == culture || !own_file && PINNED_FALLBACKS.iter().any(|c| c.eq_ignore_ascii_case(of));
-            if lost || own_dropped || with_unit > 1 || !pinned {
-                mark();
-            }
-            return unit_text(Some(unit));
-        }
-        // Where the files of the language have no unit at all, an en-US unit that repeats the source changes nothing.
-        let passed_over = lost || with_unit > 0;
-        let mut english = (0..heads.len()).filter(|&i| heads[i].target_language.eq_ignore_ascii_case("en-US"));
-        if language == 1033 || !english.any(|i| gives_another_text(a.translation_file(i), xliff, passed_over)) {
-            if passed_over {
-                mark();
-            }
-            return Ok(None);
-        }
-        if (0..heads.len()).any(|i| {
-            heads[i].target_language.eq_ignore_ascii_case("en-US") && !a.translation_file(i).has_translate(xliff)
-        }) {
-            return Err("a unit without a `translate` attribute in the en-US file (not pinned)".into());
-        }
-        let text = self.enu_unit(app, xliff, "");
-        if text.is_some() && changes_a_base_caption(xliff) {
-            return Err("the en-US caption an extension sets, for a file that BC drops (not pinned)".into());
-        }
-        mark();
-        Ok(text)
-    }
-
     /// Whether an extension of object `object` exists: the texts it adds or changes (`modify`) are the extension's units, or
     /// texts of an app with no file, which are not looked up; such reads keep the step 1 refusal.
     pub(crate) fn page_extended(&self, object: usize) -> bool {
@@ -772,8 +592,7 @@ impl Session {
             return Ok(None);
         }
         let (app, xliff) = self.enum_unit_in_force(id, ordinal, &name).ok_or(why)?;
-        let source = o.enum_captions.iter().find(|(v, _)| *v == ordinal);
-        self.caption_in_force(app, &xliff, source.map_or(&name, |(_, c)| c), &|| {
+        self.text_in_force(&enum_caption_text(o, ordinal, app, &xliff), &|| {
             format!("the caption of value {name} of enum {}", o.name)
         })
     }
@@ -782,7 +601,7 @@ impl Session {
     fn enum_unit_in_force(&self, id: u32, ordinal: i32, name: &str) -> Option<(usize, String)> {
         let o = self.engine.program.objects.get(id as usize)?;
         if self.extended(id as usize) {
-            return self.extended_enum_unit(o, ordinal, name);
+            return self.extended_enum_unit(o, ordinal, name, al_builtins::format::FormatCtx::language(self));
         }
         Some((o.app as usize, enum_value_unit("Enum", &o.name, name)))
     }
@@ -802,29 +621,49 @@ impl Session {
     }
 
     /// The unit that a file of the language in force has for the caption of value `ordinal` of enum `id`, without the en-US
-    /// file ([`Self::caption_in_force`]).
+    /// file ([`Self::text_in_force`]).
     pub(crate) fn enum_caption_unit_of_language(&self, id: u32, ordinal: i32) -> Option<String> {
         let o = self.engine.program.objects.get(id as usize)?;
         let (_, name) = o.enum_values.iter().find(|(v, _)| *v == ordinal)?;
         let (app, xliff) = self.enum_unit_in_force(id, ordinal, name)?;
-        self.app_translation(app, &xliff, &String::new).ok().flatten()
+        let text = enum_caption_text(o, ordinal, app, &xliff);
+        self.app_translation(&text, &String::new).ok().flatten()
     }
 
     /// The en-US file's unit of value `ordinal` of enum `id`, where it gives another text than the value's source caption.
     fn enum_caption_enu(&self, id: u32, ordinal: i32) -> Option<String> {
         let o = self.engine.program.objects.get(id as usize)?;
-        if o.kind != al_ir::ObjKind::Enum || !self.engine.program.apps.get(o.app as usize)?.translations {
+        if o.kind != al_ir::ObjKind::Enum || !ships_english(self.engine.program.apps.get(o.app as usize)?) {
             return None;
         }
         let (_, name) = o.enum_values.iter().find(|(v, _)| *v == ordinal)?;
         let source = o.enum_captions.iter().find(|(v, _)| *v == ordinal).map(|(_, c)| c)?;
-        let text = self.enu_unit(o.app as usize, &enum_value_unit("Enum", &o.name, name), source)?;
-        // Last, because `extended` walks every object of the program and most reads end before it.
-        if text == *source || self.extended(id as usize) {
+        let (app, xliff) = match self.extended(id as usize) {
+            true => self.extended_enum_unit(o, ordinal, name, 1033)?,
+            false => (o.app as usize, enum_value_unit("Enum", &o.name, name)),
+        };
+        let text = self.enu_unit(&enum_caption_text(o, ordinal, app, &xliff))?;
+        if text == *source {
             return None;
         }
         al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::TranslatedOptionFieldrefValueText);
         Some(text)
+    }
+
+    /// The captions of enum `id` where only the en-US file changes one ([`Self::enum_caption_enu`]).
+    fn enum_captions_enu(&self, id: u32) -> Option<Vec<(i32, String)>> {
+        let o = self.engine.program.objects.get(id as usize)?;
+        if !o.enum_captions_ml.is_empty() {
+            return None;
+        }
+        let english: Vec<_> = (o.enum_captions.iter())
+            .map(|(v, _)| self.enum_caption_enu(id, *v))
+            .collect();
+        english.iter().any(Option::is_some).then(|| {
+            (o.enum_captions.iter().zip(english))
+                .map(|((v, source), text)| (*v, text.unwrap_or_else(|| source.clone())))
+                .collect()
+        })
     }
 
     /// The app and XLIFF unit that give the caption of value `name` (`ordinal`) of enum `o`, which enum extensions extend:
@@ -838,9 +677,15 @@ impl Session {
     /// refusal: an enum app that does not translate into the language (`only_foreign_translating_extensions_enum` decides
     /// those), an extension app in a second app whose files cannot be listed or read, and one whose file has a unit of this
     /// value under the enum's name (not measured).
-    fn extended_enum_unit(&self, o: &al_ir::Object, ordinal: i32, name: &str) -> Option<(usize, String)> {
+    /// `language`: the one whose files the caller asks (1033 for the en-US file in every language).
+    fn extended_enum_unit(
+        &self,
+        o: &al_ir::Object,
+        ordinal: i32,
+        name: &str,
+        language: i32,
+    ) -> Option<(usize, String)> {
         let p = &self.engine.program;
-        let language = al_builtins::format::FormatCtx::language(self);
         if !p.apps.get(o.app as usize).is_some_and(|a| translates_into(a, language)) {
             return None;
         }
@@ -874,7 +719,7 @@ impl Session {
     /// Every caption of enum `id` in the language in force, for Evaluate: `Ok(None)` when they are the source captions.
     pub(crate) fn enum_captions_translated(&self, id: u32) -> Result<Option<Vec<(i32, String)>>, String> {
         let Some(why) = self.enum_caption_refusal(id, None) else {
-            return Ok(None);
+            return Ok(self.enum_captions_enu(id));
         };
         let o = &self.engine.program.objects[id as usize];
         let apps = &self.engine.program.apps;
@@ -913,8 +758,14 @@ impl Session {
         let translated = self.field_caption_of_language(t, pos, caption_read)?;
         Ok(translated.or_else(|| {
             let (app, xliff, source) = self.literal_field_caption(t, pos)?;
-            self.enu_without_unit(app, &xliff, &source)
+            self.enu_without_unit(&AppText::caption(app, &xliff, Some(&source)))
         }))
+    }
+
+    /// The text that the `Caption` of field `pos` of `t` declares.
+    fn literal_caption_of(&self, t: &al_data::TableDef, pos: usize) -> Option<String> {
+        let declared = self.field_property(t, pos, "Caption")?;
+        crate::recmeta::string_literal(&declared)
     }
 
     /// The caption of field `pos` of `t` that the files of the language in force give; `Ok(None)` for none.
@@ -956,7 +807,10 @@ impl Session {
                 false => Err(why),
             };
         }
-        self.app_translation(o.app as usize, &field_caption_unit(o, t, pos), &|| {
+        let declared = self.literal_caption_of(t, pos);
+        let unit = field_caption_unit(o, t, pos);
+        let text = AppText::caption(o.app as usize, &unit, declared.as_deref());
+        self.app_translation(&text, &|| {
             format!("the caption of field {} of table {}", t.fields[pos].name, t.name)
         })
     }
@@ -997,8 +851,21 @@ impl Session {
         if heads.is_empty() {
             return Err(format!("a translation file of app {} that cannot be read", a.name));
         }
+        step_cultures(culture, TextKind::Caption)
+            .find_map(|c| self.unit_of_file(a, xliff, &c, declared).transpose())
+            .transpose()
+    }
+
+    /// [`Self::culture_unit`] from the files whose language is exactly `culture`.
+    fn unit_of_file(
+        &self,
+        a: &al_ir::AppInfo,
+        xliff: &str,
+        culture: &str,
+        declared: Option<&str>,
+    ) -> Result<Option<String>, String> {
         let mut found = None;
-        for i in files_of_culture(heads, culture) {
+        for i in files_of_culture(a.translation_heads(), culture) {
             let file = readable_file(a, i, xliff)?;
             if let Some(unit) = file.unit(xliff).filter(|_| file.has_translate(xliff)) {
                 if found.is_some() {
@@ -1096,28 +963,35 @@ impl Session {
     }
 
     /// The caption of field `pos` of `t`, a field of its table's own declaration with no Caption, CaptionML or CaptionClass,
-    /// whose table no extension extends, under [`TRANSLATED_CAPTIONS_PROBE_LANGUAGE`]: the target of the unit `Table <table> -
-    /// Field <field> - Property Caption` the app's file gives (assumption `xliff-implicit-field-caption`, corpus PR 1862
-    /// TranslatedCaptionsDa.al FieldCaptions: `UdenTekst`, `Valgfelt`, `Opregning`). `None` keeps the field name, main's
-    /// answer: no unit, a unit the lookup refuses, any other language and any other shape.
+    /// whose table no extension extends: the target of the unit `Table <table> - Field <field> - Property Caption` that the
+    /// app's files give (assumption `xliff-implicit-field-caption`, corpus PR 1862 TranslatedCaptionsDa.al FieldCaptions:
+    /// `UdenTekst`, `Valgfelt`, `Opregning`; the order of the files: `xliff-file-order`). `None` keeps the field name: no
+    /// unit, a unit the lookup refuses, and any other shape.
     fn implicit_field_caption_translation(&self, t: &al_data::TableDef, pos: usize) -> Option<String> {
         let object = t.object as usize;
         let o = self.engine.program.objects.get(object)?;
         let declares = |k: &str| self.field_property(t, pos, k).is_some();
-        let shape = self.under_probe_language()
-            && o.kind == al_ir::ObjKind::Table
+        let shape = o.kind == al_ir::ObjKind::Table
             && t.fields[pos].id < 2_000_000_000
             && !declares("Caption")
             && !declares("CaptionML")
             && !declares("CaptionClass")
             && self.declaring_extension(t, pos).is_none()
-            && !self.extended(object)
-            && self.translated_read_refusal(object, String::new).is_some();
+            && self
+                .engine
+                .program
+                .apps
+                .get(o.app as usize)
+                .is_some_and(|a| a.translations)
+            && !self.extended(object);
         if !shape {
             return None;
         }
         let text = self
-            .app_translation(o.app as usize, &field_caption_unit(o, t, pos), &String::new)
+            .text_in_force(
+                &AppText::caption(o.app as usize, &field_caption_unit(o, t, pos), None),
+                &String::new,
+            )
             .ok()??;
         al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::XliffImplicitFieldCaption);
         Some(text)
@@ -1137,7 +1011,10 @@ impl Session {
             return None;
         }
         if self
-            .app_translation(o.app as usize, &field_caption_unit(o, t, pos), &String::new)
+            .app_translation(
+                &AppText::caption(o.app as usize, &field_caption_unit(o, t, pos), None),
+                &String::new,
+            )
             .ok()?
             .is_some()
         {
@@ -1325,6 +1202,7 @@ impl Session {
         if self.field_property(t, pos, "CaptionML").is_some() || self.field_property(t, pos, "CaptionClass").is_some() {
             return Err(why);
         }
+        let declared = self.literal_caption_of(t, pos);
         // An extension of a table of its own app keeps the source caption although its TableExtension unit is in the file
         // (corpus:"LT R7144 Ext Field Caption"/R7144_FieldCaption_Dutch, corpus:"LT R7144 Ext Field Caption"/R7144_FieldRefCaption_Dutch: 'Extension code' under 1043). A unit under the table's own id for the field
         // (`Table <table> - Field <field>`, which the compiler does not write for it) is not pinned: refused.
@@ -1339,7 +1217,8 @@ impl Session {
                 al_ir::xliff_part("Property", "Caption")
             );
             let what = || format!("the caption of field {} of table {}", t.fields[pos].name, t.name);
-            return match self.app_translation(e.app as usize, &table_unit, &what)? {
+            let text = AppText::caption(e.app as usize, &table_unit, declared.as_deref());
+            return match self.app_translation(&text, &what)? {
                 Some(_) => Err(why),
                 None => Ok(None),
             };
@@ -1350,7 +1229,8 @@ impl Session {
             al_ir::xliff_part("Field", &t.fields[pos].name),
             al_ir::xliff_part("Property", "Caption")
         );
-        let unit = self.app_translation(e.app as usize, &xliff, &|| {
+        let text = AppText::caption(e.app as usize, &xliff, declared.as_deref());
+        let unit = self.app_translation(&text, &|| {
             format!("the caption of field {} of table {}", t.fields[pos].name, t.name)
         })?;
         // Another extension of an app that translates into the language could `modify` the caption (not pinned for a
@@ -1449,7 +1329,9 @@ impl Session {
             al_ir::xliff_part("Table", &o.name),
             al_ir::xliff_part("Property", "Caption")
         );
-        let unit = self.app_translation(o.app as usize, &xliff, &|| format!("the caption of table {}", o.name));
+        let source = literal_caption_only(o).map(crate::pages::unquote);
+        let text = AppText::caption(o.app as usize, &xliff, source.as_deref());
+        let unit = self.app_translation(&text, &|| format!("the caption of table {}", o.name));
         unit.map(|u| u.map(|text| (text, extension_assumption)))
     }
 
@@ -1510,21 +1392,6 @@ impl Session {
                     .is_some_and(|a| may_have_unit(a, language, &xliff, unread))
             })
     }
-
-    /// A Label of app `app` whose XLIFF unit is `xliff`, in the language in force (`System.TranslatedText#1` with an id).
-    pub(crate) fn translated_app_text(&self, app: &str, what: &str, xliff: &str) -> Result<Option<String>, Signal> {
-        let Some(index) = self
-            .engine
-            .program
-            .apps
-            .iter()
-            .position(|a| a.id.eq_ignore_ascii_case(app))
-        else {
-            return Ok(None);
-        };
-        self.app_translation(index, xliff, &|| what.to_string())
-            .map_err(Signal::unsupported)
-    }
 }
 
 /// Whether extension object `e` declares a `Caption` or `CaptionML` (`record_id_caption_shape` and
@@ -1561,6 +1428,12 @@ pub(crate) fn unit_text(unit: Option<(&str, &al_ir::UnitState)>) -> Result<Optio
         }
         text.to_string()
     }))
+}
+
+/// The caption of the value `ordinal` of enum `o`, whose unit is `xliff` in the files of app `app`.
+fn enum_caption_text<'a>(o: &'a al_ir::Object, ordinal: i32, app: usize, xliff: &'a str) -> AppText<'a> {
+    let source = o.enum_captions.iter().find(|(v, _)| *v == ordinal);
+    AppText::caption(app, xliff, source.map(|(_, c)| c.as_str()))
 }
 
 /// The XLIFF id of the caption of value `value` that object `owner` of kind `kind` (`Enum`, `EnumExtension`) declares.

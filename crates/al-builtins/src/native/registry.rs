@@ -594,16 +594,22 @@ pub(super) const REGISTRY: &[(&str, NativeFn)] = &[
                 };
                 return translated_option(c, value, (what, *table, *field, source), members, reads);
             }
-            [value, Value::Text(app), Value::Text(what), Value::Text(xliff), max @ ..] if max.len() <= 1 => {
+            [
+                Value::Text(source),
+                Value::Text(app),
+                Value::Text(what),
+                Value::Text(xliff),
+                max @ ..,
+            ] if max.len() <= 1 => {
                 let max = match max.first() {
                     Some(Value::Integer(m)) => usize::try_from(*m).ok(),
                     _ => None,
                 };
-                let text = c.translated_app_text(app, what, xliff)?.map(|text| match max {
+                let text = c.translated_label(app, what, xliff, source)?.map(|text| match max {
                     Some(max) => label_within_max_length(text, max),
                     None => Txt::new(text),
                 });
-                return Ok(text.map_or_else(|| value.clone(), Value::Text));
+                return Ok(Value::Text(text.unwrap_or_else(|| source.clone())));
             }
             _ => {}
         }

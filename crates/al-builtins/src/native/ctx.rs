@@ -227,10 +227,11 @@ pub trait Ctx: FormatCtx {
         Ok(())
     }
 
-    /// The text of the Label of the app with id `app` whose XLIFF unit is `xliff`, in the language in force (ADR-053 step 2,
-    /// `System.TranslatedText#1` with an id): `None` keeps the source text. A context without a program has none.
-    fn translated_app_text(&self, app: &str, what: &str, xliff: &str) -> Result<Option<String>, Signal> {
-        let _ = (app, what, xliff);
+    /// The text of the Label of the app with id `app` whose XLIFF unit is `xliff` and whose source text is `source`, in the
+    /// language in force (ADR-053 step 2, `System.TranslatedText#1` with an id): `None` keeps the source text. A context
+    /// without a program has none.
+    fn translated_label(&self, app: &str, what: &str, xliff: &str, source: &str) -> Result<Option<String>, Signal> {
+        let _ = (app, what, xliff, source);
         Ok(None)
     }
 

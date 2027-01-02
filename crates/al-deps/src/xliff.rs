@@ -111,7 +111,7 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
     let mut units = Vec::new();
     // The unit being read: its id, whether it is translated and whether its own first `<target>` was seen.
     let mut unit: Option<(String, bool, bool)> = None;
-    // Whether that unit has a `translate` attribute.
+    // Whether that unit has `translate="yes"`.
     let mut has_translate = true;
     let mut target: Option<Target> = None;
     // Whether the open `<target>` is the one BC reads: the first of its unit, outside `<alt-trans>`.
@@ -168,7 +168,7 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
                     b"trans-unit" if !empty => {
                         let id = attr(&e, b"id")?.ok_or("a <trans-unit> without id")?;
                         let translate = attr(&e, b"translate")?;
-                        has_translate = translate.is_some();
+                        has_translate = translate.as_deref().is_some_and(|v| v.eq_ignore_ascii_case("yes"));
                         let translate = translate.is_none_or(|v| !v.eq_ignore_ascii_case("no"));
                         if !ids.insert(id.clone()) {
                             irregular = true;
@@ -229,7 +229,7 @@ pub fn parse(bytes: &[u8]) -> Result<Xliff, String> {
                     if let (Some(t), Some((_, translate, _))) = (target.take(), &unit) {
                         let (text, cut) = t.finish();
                         irregular |= cut;
-                        if *translate && !text.is_empty() {
+                        if *translate && !text.chars().all(|c| c == ' ') {
                             if read {
                                 given = Some((text, std::mem::take(&mut state)));
                             } else {

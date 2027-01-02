@@ -7,6 +7,7 @@
 //! Entry points: `option_captions_in_force`, `option_caption_unit`, `captions_in_force_members`, `translated_option_caption`.
 
 use super::*;
+use crate::translation_order::AppText;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::conv::option_field_variant::{CaptionsInForce, member_texts};
 
@@ -63,10 +64,7 @@ impl Session {
                 pinned: false,
             });
         }
-        let literal = self
-            .field_property(t, pos, "OptionCaption")
-            .and_then(|v| crate::recmeta::string_literal(&v));
-        let Some(literal) = literal else {
+        let Some(literal) = self.literal_option_caption(t, pos) else {
             return source(true);
         };
         let declaring = self.declaring_extension(t, pos);
@@ -84,7 +82,8 @@ impl Session {
             _ => 0,
         };
         if al_builtins::format::FormatCtx::language(self) != 1033 {
-            if let Some(list) = self.app_translation(app, &xliff, &what)? {
+            let text = AppText::caption(app, &xliff, Some(&literal));
+            if let Some(list) = self.app_translation(&text, &what)? {
                 return Ok(Unit {
                     pinned: pinned_shape(plain, &list, &literal, members),
                     list: Some(list),
@@ -92,7 +91,8 @@ impl Session {
             }
             if modifier.is_some() {
                 let (app, xliff) = base();
-                if let Some(list) = self.app_translation(app, &xliff, &what)? {
+                // `literal` is the list of the `modify`; the base's own is not at hand, so an outdated unit is not noticed here.
+                if let Some(list) = self.app_translation(&AppText::caption(app, &xliff, None), &what)? {
                     return Ok(Unit {
                         list: Some(list),
                         pinned: false,
@@ -100,7 +100,7 @@ impl Session {
                 }
             }
         }
-        match self.enu_unit(app, &xliff, &literal) {
+        match self.enu_unit(&AppText::caption(app, &xliff, Some(&literal))) {
             Some(list) => Ok(Unit {
                 list: Some(list),
                 pinned: false,
@@ -112,6 +112,12 @@ impl Session {
                     && pinned_shape(plain, &literal, &literal, members),
             ),
         }
+    }
+
+    /// The list that the `OptionCaption` of field `pos` of `t` declares.
+    fn literal_option_caption(&self, t: &al_data::TableDef, pos: usize) -> Option<String> {
+        let declared = self.field_property(t, pos, "OptionCaption")?;
+        crate::recmeta::string_literal(&declared)
     }
 
     /// The app and XLIFF unit of property `property` of field `pos` of `t` (table object `o`), declared (`kind` `Field`) or
@@ -148,16 +154,17 @@ impl Session {
         let objects = &self.engine.program.objects;
         let o = objects.get(t.object as usize)?;
         let declaring = self.declaring_extension(t, pos);
+        let text = AppText::caption(app, &xliff, Some(&caption));
         if al_builtins::format::FormatCtx::language(self) != 1033
             && let Some(caption) = self
-                .app_translation(app, &xliff, &String::new)
+                .app_translation(&text, &String::new)
                 .inspect_err(|_| assume(Assumption::TranslatedOptionFieldrefValueText))
                 .ok()?
         {
             let own_app_extension = declaring.and_then(|e| objects.get(e)).is_some_and(|e| e.app == o.app);
             return own_app_extension.then_some(caption);
         }
-        self.enu_unit(app, &xliff, &caption)
+        self.enu_unit(&text)
     }
 
     /// The app, XLIFF unit and source text of the literal `Caption` of field `pos` of `t`; `None` for a field with
@@ -337,7 +344,8 @@ impl Session {
             al_ir::xliff_part("Field", &t.fields[pos].name),
             al_ir::xliff_part("Property", "OptionCaption")
         );
-        let unit = self.app_translation(app as usize, &xliff, &|| {
+        let declared = self.literal_option_caption(t, pos);
+        let unit = self.app_translation(&AppText::caption(app as usize, &xliff, declared.as_deref()), &|| {
             format!("the OptionCaption of field {} of table {}", t.fields[pos].name, t.name)
         })?;
         // With a unit, not pinned: a field a table extension declares, a field of a table an extension extends, and a field

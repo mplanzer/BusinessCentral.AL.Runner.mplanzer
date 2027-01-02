@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::caption_in_force::{marked_where_it_differs, object_caption_unit};
+use crate::translation_order::AppText;
 use crate::translations::{extension_declares_caption, extensions_of, has_property, literal_caption_only, member_part};
 use al_builtins::assumptions::{Assumption, assume};
 
@@ -38,9 +39,15 @@ impl Session {
     /// Any other control stays `Legacy`: a control with no caption, a `CaptionClass` or a `CaptionML`, the own caption of a
     /// page an extension extends, a caption two extensions set or one extension sets on another one's control.
     pub(super) fn control_caption_translation(&mut self, st: &St, idx: usize) -> Result<ControlCaption, Signal> {
-        if al_builtins::format::FormatCtx::language(self) == 1033 {
-            return Ok(ControlCaption::Legacy);
-        }
+        let translated = self.control_caption_of_files(st, idx)?;
+        // Under 1033 only the en-US file is asked, and the source caption keeps its own rules.
+        Ok(match translated {
+            ControlCaption::Source if al_builtins::format::FormatCtx::language(self) == 1033 => ControlCaption::Legacy,
+            other => other,
+        })
+    }
+
+    fn control_caption_of_files(&mut self, st: &St, idx: usize) -> Result<ControlCaption, Signal> {
         let engine = self.engine();
         let page = st.borrow().object as usize;
         let po = &engine.program.objects[page];
@@ -96,35 +103,38 @@ impl Session {
         if (part && !self.part_shows_declared_caption(st)) || self.page_caption_in_force(object).is_none() {
             return Some(why);
         }
-        assume(Assumption::XliffCaptionWithoutUnit);
+        assume(self.page_caption_assumption());
         None
     }
 
-    /// The caption in force of page `object` under 1031 (`caption_in_force`, assumption `xliff-caption-without-unit`): a page
-    /// with a literal `Caption` that no extension sets or has a unit for. `None` outside of that shape, and where only the
-    /// en-US file of an app without a file of 1031 has a unit: the caller keeps its own answer.
+    /// The entry a page caption rests on: `xliff-caption-without-unit` under 1031, in every other language `xliff-file-order`.
+    fn page_caption_assumption(&self) -> Assumption {
+        match al_builtins::format::FormatCtx::language(self) {
+            1031 => Assumption::XliffCaptionWithoutUnit,
+            _ => Assumption::XliffFileOrder,
+        }
+    }
+
+    /// The caption in force of page `object` (`text_in_force`): a page with a literal `Caption` that no extension sets or has a
+    /// unit for. `None` outside of that shape: the caller keeps its own answer.
     pub(super) fn page_caption_in_force(&self, object: usize) -> Option<String> {
         let p = &self.engine.program;
         let o = &p.objects[object];
-        if al_builtins::format::FormatCtx::language(self) != 1031
-            || o.kind != ir::ObjKind::Page
-            || self.extension_decides_caption(object)
-        {
+        if o.kind != ir::ObjKind::Page || self.extension_decides_caption(object) {
             return None;
         }
         let source = literal_caption_only(o).map(unquote)?;
-        let part = ir::xliff_part("Property", "Caption");
-        if !self.app_translates_into(object, 1031) && self.text_may_have_unit(object, &part, 1033) {
-            return None;
-        }
         let what = || format!("the caption of page {}", o.name);
         let read = self
-            .caption_in_force(o.app as usize, &object_caption_unit(o)?, &source, &what)
+            .text_in_force(
+                &AppText::caption(o.app as usize, &object_caption_unit(o)?, Some(&source)),
+                &what,
+            )
             .ok()?;
         let Some(text) = read else {
             return Some(source);
         };
-        assume(Assumption::XliffCaptionWithoutUnit);
+        assume(self.page_caption_assumption());
         Some(text)
     }
 
@@ -195,7 +205,9 @@ impl Session {
                 ir::xliff_part(kind, &o.name),
                 ir::xliff_part("Property", "Caption")
             );
-            self.app_unit(o.app as usize, &xliff, &|| format!("the caption of {}", o.name))
+            let source = literal_caption_only(o).map(unquote);
+            let text = AppText::caption(o.app as usize, &xliff, source.as_deref());
+            self.app_unit(&text, &|| format!("the caption of {}", o.name))
         };
         let mut entries = Vec::new();
         for &e in &setters {
@@ -342,7 +354,8 @@ impl Session {
         let Some(ir::PropVal::Lit(source)) = ctl.prop("caption") else {
             return Ok(ControlCaption::Legacy);
         };
-        match self.caption_in_force(app as usize, &xliff, &unquote(source), &what) {
+        let source = unquote(source);
+        match self.text_in_force(&AppText::caption(app as usize, &xliff, Some(&source)), &what) {
             Ok(caption) => Ok(caption.map_or(ControlCaption::Source, ControlCaption::Text)),
             Err(why) => unsupported(why),
         }

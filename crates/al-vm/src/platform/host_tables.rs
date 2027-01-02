@@ -1702,6 +1702,14 @@ pub(crate) fn language_names(id: i32) -> [Option<(&'static str, &'static str)>; 
     [names(id), primary.and_then(|i| names(PRIMARY_LANGUAGE_IDS[i].1))]
 }
 
+/// Whether `culture` is the one of a primary language (`de-DE`, not `de-AT`; for Spanish `es-ES_tradnl`, 1034).
+pub(crate) fn is_primary_culture(culture: &str) -> bool {
+    let primary = PRIMARY_LANGUAGE_IDS.iter().filter(|(id, of)| id == of);
+    primary
+        .filter_map(|(id, _)| language_names(*id)[0])
+        .any(|(_, c)| c.eq_ignore_ascii_case(culture))
+}
+
 #[cfg(test)]
 mod tests {
     use super::LANGUAGE_SELECTION;

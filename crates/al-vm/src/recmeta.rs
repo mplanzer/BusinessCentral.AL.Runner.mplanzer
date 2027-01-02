@@ -1199,6 +1199,41 @@ impl Session {
         }
     }
 
+    /// What a failing `TestField` on the field at `pos` writes into the ErrorInfo it collects; `raised` is the text the same call raises
+    /// without an ErrorInfo.
+    fn fill_testfield_error(
+        &mut self,
+        rec: &Rec,
+        t: &TableDef,
+        pos: usize,
+        copy: &Value,
+        raised: &str,
+    ) -> Result<(), Signal> {
+        use al_builtins::assumptions::{Assumption, assume};
+        use al_builtins::errorinfo;
+        let table_id = crate::object_ids::declared_id(self.engine.program.objects[t.object as usize].id)? as i32;
+        let field_no = t.fields[pos].id as i32;
+        let pinned_record = if errorinfo::is_internal(copy) {
+            errorinfo::testfield_collect_internal(copy, table_id, field_no, raised)
+        } else {
+            errorinfo::set_origin_of(copy, table_id, field_no);
+            // No Message on the ErrorInfo: the collected one says what the uncollected call raises. The given Message is
+            // pinned (corpus:"PU TestField Probe"/TestField_ErrorInfo_InCollectScope), the empty one is not.
+            if errorinfo::message_of(copy).is_some_and(|m| m.is_empty()) {
+                assume(Assumption::TestfieldErrorinfoEmptyMessageCollected);
+                errorinfo::set_message_of(copy, raised);
+            }
+            false
+        };
+        // The collected error names the record it was raised on: Gen. Jnl.-Check Line's callers match it with the line
+        // (ErrInfo.RecordId in Error Message Management.CollectErrors).
+        if !pinned_record {
+            assume(Assumption::TestfieldErrorinfoCollectedRecordId);
+        }
+        errorinfo::set_record_id_of(copy, self.record_id(rec, t)?);
+        Ok(())
+    }
+
     pub(crate) fn test_field(&mut self, rec: &Rec, t: &TableDef, args: &[Value]) -> Result<Value, Signal> {
         // `TestField(Field [, Value], ErrorInfo)`: a check that holds raises nothing and leaves the ErrorInfo as it
         // was. A failing one raises the same text and code as the form without an ErrorInfo, whatever Message the
@@ -1210,39 +1245,14 @@ impl Session {
         {
             return match self.test_field(rec, t, plain) {
                 Err(Signal::Error(e)) => {
-                    if let Some(copy) = al_builtins::errorinfo::copy_of(info) {
-                        let pos = arg_pos(plain, 0)?;
-                        let collectible = al_builtins::errorinfo::set_origin_of(
-                            &copy,
-                            crate::object_ids::declared_id(self.engine.program.objects[t.object as usize].id)? as i32,
-                            t.fields[pos].id as i32,
-                        );
-                        // No Message on the ErrorInfo: the collected one says what the uncollected call raises. The
-                        // given Message is pinned (corpus:"PU TestField Probe"/TestField_ErrorInfo_InCollectScope), the empty one is not. An Internal one
-                        // of a measured shape gets the generic text with a correlation id instead (al-builtins errorinfo).
-                        if collectible && self.collect_error_if_collecting() {
-                            let internal = al_builtins::errorinfo::is_internal(info)
-                                && al_builtins::errorinfo::testfield_collect_internal(self, info, &copy, &e.message);
-                            if !internal && al_builtins::errorinfo::message_of(&copy).is_some_and(|m| m.is_empty()) {
-                                al_builtins::assumptions::assume(
-                                    al_builtins::assumptions::Assumption::TestfieldErrorinfoEmptyMessageCollected,
-                                );
-                                al_builtins::errorinfo::set_message_of(&copy, &e.message);
-                            }
-                            if !internal {
-                                al_builtins::errorinfo::note_unpinned_use(info);
-                            }
-                            // The collected error names the record it was raised on: Gen. Jnl.-Check Line's callers match it
-                            // with the line (ErrInfo.RecordId in Error Message Management.CollectErrors).
-                            al_builtins::assumptions::assume(
-                                al_builtins::assumptions::Assumption::TestfieldErrorinfoCollectedRecordId,
-                            );
-                            al_builtins::errorinfo::set_record_id_of(&copy, self.record_id(rec, t)?);
-                            self.collect_error(&copy);
-                            return Ok(Value::Null);
-                        }
+                    if let Some(copy) = al_builtins::errorinfo::copy_of(info)
+                        && al_builtins::errorinfo::is_collectible(&copy)
+                        && self.collect_error_if_collecting()
+                    {
+                        self.fill_testfield_error(rec, t, arg_pos(plain, 0)?, &copy, &e.message)?;
+                        self.collect_error(&copy);
+                        return Ok(Value::Null);
                     }
-                    al_builtins::errorinfo::note_unpinned_use(info);
                     Err(Signal::Error(e))
                 }
                 other => other,
@@ -2699,7 +2709,6 @@ impl Session {
         let built = info.as_ref().and_then(al_builtins::errorinfo::built_of);
         let mut collectible = false;
         if let Some(info) = info {
-            al_builtins::errorinfo::note_unpinned_use(&info);
             if let Some(copy) = al_builtins::errorinfo::copy_of(&info) {
                 collectible = al_builtins::errorinfo::set_message_of(&copy, &full);
                 if shape.collected_measured(built) {

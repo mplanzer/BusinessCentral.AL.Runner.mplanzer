@@ -130,31 +130,16 @@ fn run(routine: &str) -> String {
     al_testkit::text(al_testkit::run_in(SRC, "LT PnB ErrorInfo", routine))
 }
 
-/// The correlation id is a fresh Guid each time: `{8-4-4-4-12}`.
-fn strip_id(s: &str) -> String {
-    let mut out = String::new();
-    let mut rest = s;
-    while let Some(i) = rest.find("Correlation ID: ") {
-        let after = &rest[i + "Correlation ID: ".len()..];
-        assert!(
-            after.starts_with('{') && after.len() >= 38 && after.as_bytes()[37] == b'}',
-            "{s}"
-        );
-        out.push_str(&rest[..i]);
-        out.push_str("Correlation ID: x");
-        rest = &after[38..];
-    }
-    out.push_str(rest);
-    out
-}
+/// The correlation id of a collected Internal error (corpus PR 3303, InternalErrorInfo_TwoInOneScope_BothEmptyId).
+const ID: &str = "00000000-0000-0000-0000-000000000000";
 
 /// corpus:"LT PnB ErrorInfo"/RO_CollectedErrorInfo_Internal_And_Client, corpus:"LT PnB ErrorInfo"/RO_CollectedErrorInfo_Internal_NotCleared_ScopeExit RO_CollectedErrorInfo_Internal_And_Client `internal`, `internal message`, `client`.
 #[test]
 fn a_collected_internal_error_hides_its_message_and_keeps_the_rest() {
     assert_eq!(
-        strip_id(&run("Internal")),
+        run("Internal"),
         format!(
-            "1#type=Internal;dims=1:Dim1=Val1,;detailed=Detailed message;collectible=Yes#{GENERIC}\r\nCorrelation ID: x"
+            "1#type=Internal;dims=1:Dim1=Val1,;detailed=Detailed message;collectible=Yes#{GENERIC}\r\nCorrelation ID: {ID}"
         )
     );
     assert_eq!(
@@ -216,11 +201,11 @@ fn a_collected_call_stack_is_not_empty_and_its_lines_are_not_read() {
 #[test]
 fn a_collected_internal_error_left_at_the_end_of_the_scope_raises_the_generic_text() {
     assert_eq!(
-        strip_id(&run("KeptAtScopeExit")),
-        format!("{GENERIC}\r\nCorrelation ID: x#{GENERIC}\\Correlation ID: x#Dialog")
+        run("KeptAtScopeExit"),
+        format!("{GENERIC}\r\nCorrelation ID: {ID}#{GENERIC}\\Correlation ID: {ID}#Dialog")
     );
     assert_eq!(
-        strip_id(&run("LeftAtScopeExit")),
-        format!("{GENERIC}\\Correlation ID: x#Dialog")
+        run("LeftAtScopeExit"),
+        format!("{GENERIC}\\Correlation ID: {ID}#Dialog")
     );
 }

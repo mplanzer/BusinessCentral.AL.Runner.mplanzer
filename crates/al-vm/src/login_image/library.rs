@@ -12,8 +12,8 @@ use al_builtins::library_kind::LibraryKind;
 use al_builtins::recordref_closed::ClosedBy;
 use al_builtins::text::Txt;
 use al_builtins::value::{
-    CollectedInternal, CookieState, EmptiedRef, ErrorInfoBuilt, ErrorInfoState, HandlerContext, LibraryValue,
-    ModuleInfoState, NotificationState, SessionSettingsState, WebServiceActionState,
+    CookieState, EmptiedRef, ErrorInfoBuilt, ErrorInfoState, HandlerContext, LibraryValue, ModuleInfoState,
+    NotificationState, SessionSettingsState, WebServiceActionState,
 };
 
 /// What a library cell holds.
@@ -97,9 +97,7 @@ pub(crate) struct ErrorInfoNode {
     actions: u32,
     built: ErrorInfoBuilt,
     collected_field_error: Option<String>,
-    collected_internal: Option<CollectedInternal>,
-    history: u16,
-    unpinned: bool,
+    main_message: Option<String>,
     /// The `Callstack` a collected error carries, kept by the cell in a thread-local side table (al-builtins
     /// errorinfo.rs `CALLSTACKS`), not in the state.
     pub(crate) callstack: Option<String>,
@@ -215,9 +213,7 @@ impl Walker<'_> {
             actions,
             built,
             collected_field_error,
-            collected_internal,
-            history,
-            unpinned,
+            main_message,
         } = e;
         let opt = |w: &mut Self, v: &Option<al_builtins::value::Value>, what: &str| {
             v.as_ref().map(|v| w.value(v, &format!("{path} {what}"))).transpose()
@@ -240,9 +236,7 @@ impl Walker<'_> {
             actions: *actions,
             built: *built,
             collected_field_error: collected_field_error.clone(),
-            collected_internal: collected_internal.clone(),
-            history: *history,
-            unpinned: *unpinned,
+            main_message: main_message.clone(),
             callstack: None,
         })
     }
@@ -333,9 +327,7 @@ impl Maker<'_> {
             actions: e.actions,
             built: e.built,
             collected_field_error: e.collected_field_error.clone(),
-            collected_internal: e.collected_internal.clone(),
-            history: e.history,
-            unpinned: e.unpinned,
+            main_message: e.main_message.clone(),
         }
     }
 }

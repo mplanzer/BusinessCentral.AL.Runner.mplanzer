@@ -121,6 +121,9 @@ codeunit 78661 "EIN Shapes"
             Kind := Format(T[P - 1]) + ' ';
         if T[P + StrLen(Lbl)] = '{' then
             exit(Kind + 'braced');
+        // A collected Internal error always has the empty Guid as its id.
+        if CopyStr(T, P + StrLen(Lbl), 36) = '00000000-0000-0000-0000-000000000000' then
+            exit(Kind + 'empty');
         exit(Kind + 'bare');
     end;
 
@@ -251,14 +254,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure Fresh_EndOfScope()
     begin
         asserterror S.Leave(S.Build(0, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -278,7 +281,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -311,14 +314,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(1, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure NoMessage_EndOfScope()
     begin
         asserterror S.Leave(S.Build(1, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -338,7 +341,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(1, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -371,14 +374,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(2, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure MessageAndDetail_EndOfScope()
     begin
         asserterror S.Leave(S.Build(2, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -398,7 +401,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(2, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -431,14 +434,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(3, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure DetailOnly_EndOfScope()
     begin
         asserterror S.Leave(S.Build(3, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -458,7 +461,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(3, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -491,14 +494,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(4, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure SystemMetadata_EndOfScope()
     begin
         asserterror S.Leave(S.Build(4, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -518,7 +521,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(4, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -551,14 +554,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(5, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure VerbosityWarning_EndOfScope()
     begin
         asserterror S.Leave(S.Build(5, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -578,7 +581,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(5, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -611,14 +614,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(6, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure EndUserIdentifiable_NoMessage_EndOfScope()
     begin
         asserterror S.Leave(S.Build(6, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -638,7 +641,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(6, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -671,14 +674,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(7, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure ToBeClassified_Critical_EndOfScope()
     begin
         asserterror S.Leave(S.Build(7, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -698,7 +701,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(7, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -731,14 +734,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(8, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure AccountData_Detail_EndOfScope()
     begin
         asserterror S.Leave(S.Build(8, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -758,7 +761,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(8, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -791,14 +794,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(9, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure Title_EndOfScope()
     begin
         asserterror S.Leave(S.Build(9, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -818,7 +821,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(9, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -851,14 +854,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(10, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure TableId_EndOfScope()
     begin
         asserterror S.Leave(S.Build(10, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -878,7 +881,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(10, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -911,14 +914,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(11, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure TwoProperties_EndOfScope()
     begin
         asserterror S.Leave(S.Build(11, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -938,7 +941,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(11, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -971,14 +974,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(12, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure Title_NoMessage_EndOfScope()
     begin
         asserterror S.Leave(S.Build(12, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -998,7 +1001,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(12, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1031,14 +1034,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(13, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure Dimensions_EndOfScope()
     begin
         asserterror S.Leave(S.Build(13, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -1058,7 +1061,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(13, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1091,14 +1094,14 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.Collect(S.Build(14, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
     procedure SystemMetadata_Detail_EndOfScope()
     begin
         asserterror S.Leave(S.Build(14, true));
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -1118,7 +1121,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectTestField(S.Build(14, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1145,7 +1148,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('x');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1158,7 +1161,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('x');
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1171,7 +1174,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('x');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1198,7 +1201,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1211,7 +1214,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('');
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1224,7 +1227,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Message('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1251,7 +1254,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DetailedMessage('d');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1264,7 +1267,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DetailedMessage('d');
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1277,7 +1280,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DetailedMessage('d');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1304,7 +1307,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Verbosity(Verbosity::Verbose);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1317,7 +1320,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Verbosity(Verbosity::Verbose);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1330,7 +1333,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Verbosity(Verbosity::Verbose);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1357,7 +1360,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DataClassification(DataClassification::SystemMetadata);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1370,7 +1373,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DataClassification(DataClassification::SystemMetadata);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1383,7 +1386,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DataClassification(DataClassification::SystemMetadata);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1410,7 +1413,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Title('t');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1423,7 +1426,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Title('t');
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1436,7 +1439,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Title('t');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1461,7 +1464,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(S.Build(0, true));
         Id := S.IdOf(C.Message);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1473,7 +1476,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(S.Build(0, true));
         Id := S.IdOf(C.Message);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1485,7 +1488,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(S.Build(0, true));
         Id := S.IdOf(C.Message);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1494,7 +1497,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectHeld('C', S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1512,7 +1515,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectHeld('CC', S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1530,7 +1533,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectHeld('I', S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1548,7 +1551,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectHeld('CI', S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1566,7 +1569,7 @@ codeunit 78662 "EIN Tests"
         C: ErrorInfo;
     begin
         C := S.CollectHeld('IC', S.Build(0, true));
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -1591,7 +1594,7 @@ codeunit 78662 "EIN Tests"
         C := S.Collect(C);
         C.ErrorType(ErrorType::Internal);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1622,7 +1625,7 @@ codeunit 78662 "EIN Tests"
         C := S.Collect(C);
         C.ErrorType(ErrorType::Internal);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1637,7 +1640,7 @@ codeunit 78662 "EIN Tests"
         C := S.Collect(C);
         C.ErrorType(ErrorType::Internal);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1654,7 +1657,7 @@ codeunit 78662 "EIN Tests"
         C.Collectible(true);
         C.ErrorType(ErrorType::Internal);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1689,7 +1692,7 @@ codeunit 78662 "EIN Tests"
         C.Collectible(true);
         C.ErrorType(ErrorType::Internal);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1706,7 +1709,7 @@ codeunit 78662 "EIN Tests"
         C.Collectible(true);
         C.ErrorType(ErrorType::Internal);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1721,7 +1724,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(C);
         C.ErrorType(ErrorType::Internal);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1752,7 +1755,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(C);
         C.ErrorType(ErrorType::Internal);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1767,7 +1770,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectTestField(C);
         C.ErrorType(ErrorType::Internal);
         C := S.CollectTestField(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1782,7 +1785,7 @@ codeunit 78662 "EIN Tests"
         Text := C.Message;
         C.Message(Text);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1813,7 +1816,7 @@ codeunit 78662 "EIN Tests"
         Text := C.Message;
         C.Message(Text);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1829,7 +1832,7 @@ codeunit 78662 "EIN Tests"
         C.Message('x');
         C.Message(Text);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1862,7 +1865,7 @@ codeunit 78662 "EIN Tests"
         C.Message('x');
         C.Message(Text);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1875,7 +1878,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Title('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1902,7 +1905,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Title('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1916,7 +1919,7 @@ codeunit 78662 "EIN Tests"
         C.Title('t');
         C.Title('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1945,7 +1948,7 @@ codeunit 78662 "EIN Tests"
         C.Title('t');
         C.Title('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1958,7 +1961,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DetailedMessage('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -1985,7 +1988,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DetailedMessage('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -1999,7 +2002,7 @@ codeunit 78662 "EIN Tests"
         C.DetailedMessage('d');
         C.DetailedMessage('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2028,7 +2031,7 @@ codeunit 78662 "EIN Tests"
         C.DetailedMessage('d');
         C.DetailedMessage('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2041,7 +2044,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.ControlName('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2068,7 +2071,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.ControlName('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2082,7 +2085,7 @@ codeunit 78662 "EIN Tests"
         C.ControlName('c');
         C.ControlName('');
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2111,7 +2114,7 @@ codeunit 78662 "EIN Tests"
         C.ControlName('c');
         C.ControlName('');
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2124,7 +2127,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.TableId(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2151,7 +2154,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.TableId(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2165,7 +2168,7 @@ codeunit 78662 "EIN Tests"
         C.TableId(Database::"EIN Row");
         C.TableId(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2194,7 +2197,7 @@ codeunit 78662 "EIN Tests"
         C.TableId(Database::"EIN Row");
         C.TableId(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2207,7 +2210,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.FieldNo(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2234,7 +2237,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.FieldNo(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2248,7 +2251,7 @@ codeunit 78662 "EIN Tests"
         C.FieldNo(2);
         C.FieldNo(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2277,7 +2280,7 @@ codeunit 78662 "EIN Tests"
         C.FieldNo(2);
         C.FieldNo(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2290,7 +2293,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.PageNo(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2317,7 +2320,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.PageNo(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2331,7 +2334,7 @@ codeunit 78662 "EIN Tests"
         C.PageNo(22);
         C.PageNo(0);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2360,7 +2363,7 @@ codeunit 78662 "EIN Tests"
         C.PageNo(22);
         C.PageNo(0);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2373,7 +2376,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DataClassification(DataClassification::CustomerContent);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2400,7 +2403,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.DataClassification(DataClassification::CustomerContent);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2414,7 +2417,7 @@ codeunit 78662 "EIN Tests"
         C.DataClassification(DataClassification::SystemMetadata);
         C.DataClassification(DataClassification::CustomerContent);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2443,7 +2446,7 @@ codeunit 78662 "EIN Tests"
         C.DataClassification(DataClassification::SystemMetadata);
         C.DataClassification(DataClassification::CustomerContent);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2456,7 +2459,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Verbosity(Verbosity::Error);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2483,7 +2486,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.Verbosity(Verbosity::Error);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2497,7 +2500,7 @@ codeunit 78662 "EIN Tests"
         C.Verbosity(Verbosity::Warning);
         C.Verbosity(Verbosity::Error);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2526,7 +2529,7 @@ codeunit 78662 "EIN Tests"
         C.Verbosity(Verbosity::Warning);
         C.Verbosity(Verbosity::Error);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2539,7 +2542,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.ErrorType(ErrorType::Internal);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2566,7 +2569,7 @@ codeunit 78662 "EIN Tests"
         Id := S.IdOf(C.Message);
         C.ErrorType(ErrorType::Internal);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
@@ -2580,7 +2583,7 @@ codeunit 78662 "EIN Tests"
         C.ErrorType(ErrorType::Client);
         C.ErrorType(ErrorType::Internal);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -2609,13 +2612,13 @@ codeunit 78662 "EIN Tests"
         C.ErrorType(ErrorType::Client);
         C.ErrorType(ErrorType::Internal);
         asserterror S.Leave(C);
-        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ bare|Yes');
+        Check(S.Shape(GetLastErrorText()) + '|' + Format(S.IdOf(GetLastErrorText()) = Id), '\ empty|Yes');
     end;
 
     [Test]
     procedure Held_T_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('T', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('T', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2630,7 +2633,7 @@ codeunit 78662 "EIN Tests"
     [Test]
     procedure Held_D_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('D', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('D', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2645,7 +2648,7 @@ codeunit 78662 "EIN Tests"
     [Test]
     procedure Held_TT_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('TT', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('TT', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2660,7 +2663,7 @@ codeunit 78662 "EIN Tests"
     [Test]
     procedure Held_TC_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('TC', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('TC', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2675,7 +2678,7 @@ codeunit 78662 "EIN Tests"
     [Test]
     procedure Held_IT_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('IT', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('IT', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2690,7 +2693,7 @@ codeunit 78662 "EIN Tests"
     [Test]
     procedure Held_TI_Collected()
     begin
-        Check(S.Shape(S.CollectHeld('TI', S.Build(0, true)).Message), 'LF bare');
+        Check(S.Shape(S.CollectHeld('TI', S.Build(0, true)).Message), 'LF empty');
     end;
 
     [Test]
@@ -2713,7 +2716,7 @@ codeunit 78662 "EIN Tests"
         EI.Title('');
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2741,7 +2744,7 @@ codeunit 78662 "EIN Tests"
         EI.ControlName('');
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2769,7 +2772,7 @@ codeunit 78662 "EIN Tests"
         EI.TableId(0);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2797,7 +2800,7 @@ codeunit 78662 "EIN Tests"
         EI.FieldNo(0);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2825,7 +2828,7 @@ codeunit 78662 "EIN Tests"
         EI.PageNo(0);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2853,7 +2856,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('');
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2881,7 +2884,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2909,7 +2912,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Error);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2937,7 +2940,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::SystemMetadata);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2965,7 +2968,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::SystemMetadata);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -2992,7 +2995,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Client);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3018,7 +3021,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Client);
         EI.ErrorType(ErrorType::Internal);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3045,7 +3048,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3074,7 +3077,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3104,7 +3107,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3133,7 +3136,7 @@ codeunit 78662 "EIN Tests"
         asserterror S.RaiseInScope(EI);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3174,7 +3177,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectPassed(EI);
         Id := S.IdOf(C.Message);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -3188,7 +3191,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectPassed(EI);
         Id := S.IdOf(C.Message);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -3230,7 +3233,7 @@ codeunit 78662 "EIN Tests"
         C := S.TestFieldPassed(EI);
         Id := S.IdOf(C.Message);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -3244,7 +3247,7 @@ codeunit 78662 "EIN Tests"
         C := S.TestFieldPassed(EI);
         Id := S.IdOf(C.Message);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -3301,7 +3304,7 @@ codeunit 78662 "EIN Tests"
         EI.Title('');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3314,7 +3317,7 @@ codeunit 78662 "EIN Tests"
         EI.Title('');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3329,7 +3332,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3343,7 +3346,7 @@ codeunit 78662 "EIN Tests"
         EI.Title('');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3385,7 +3388,7 @@ codeunit 78662 "EIN Tests"
         EI.ControlName('');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3398,7 +3401,7 @@ codeunit 78662 "EIN Tests"
         EI.ControlName('');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3413,7 +3416,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3427,7 +3430,7 @@ codeunit 78662 "EIN Tests"
         EI.ControlName('');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3469,7 +3472,7 @@ codeunit 78662 "EIN Tests"
         EI.TableId(0);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3482,7 +3485,7 @@ codeunit 78662 "EIN Tests"
         EI.TableId(0);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3497,7 +3500,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3511,7 +3514,7 @@ codeunit 78662 "EIN Tests"
         EI.TableId(0);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3553,7 +3556,7 @@ codeunit 78662 "EIN Tests"
         EI.FieldNo(0);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3566,7 +3569,7 @@ codeunit 78662 "EIN Tests"
         EI.FieldNo(0);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3581,7 +3584,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3595,7 +3598,7 @@ codeunit 78662 "EIN Tests"
         EI.FieldNo(0);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3637,7 +3640,7 @@ codeunit 78662 "EIN Tests"
         EI.PageNo(0);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3650,7 +3653,7 @@ codeunit 78662 "EIN Tests"
         EI.PageNo(0);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3665,7 +3668,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3679,7 +3682,7 @@ codeunit 78662 "EIN Tests"
         EI.PageNo(0);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3721,7 +3724,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3734,7 +3737,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3749,7 +3752,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3763,7 +3766,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3805,7 +3808,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::CustomerContent);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3818,7 +3821,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::CustomerContent);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3833,7 +3836,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3847,7 +3850,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::CustomerContent);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3889,7 +3892,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Error);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3902,7 +3905,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Error);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3917,7 +3920,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3931,7 +3934,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Error);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3970,7 +3973,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -3982,7 +3985,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -3996,7 +3999,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4009,7 +4012,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4054,7 +4057,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::SystemMetadata);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4068,7 +4071,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::SystemMetadata);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4084,7 +4087,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4099,7 +4102,7 @@ codeunit 78662 "EIN Tests"
         EI.DataClassification(DataClassification::SystemMetadata);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4144,7 +4147,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Warning);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4158,7 +4161,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Warning);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4174,7 +4177,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4189,7 +4192,7 @@ codeunit 78662 "EIN Tests"
         EI.Verbosity(Verbosity::Warning);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4234,7 +4237,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4248,7 +4251,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4264,7 +4267,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4279,7 +4282,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4321,7 +4324,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4334,7 +4337,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4349,7 +4352,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4363,7 +4366,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4405,7 +4408,7 @@ codeunit 78662 "EIN Tests"
         asserterror Error(EI);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4418,7 +4421,7 @@ codeunit 78662 "EIN Tests"
         asserterror Error(EI);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4433,7 +4436,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4447,7 +4450,7 @@ codeunit 78662 "EIN Tests"
         asserterror Error(EI);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4486,7 +4489,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4498,7 +4501,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4512,7 +4515,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4525,7 +4528,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4564,7 +4567,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4576,7 +4579,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4590,7 +4593,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4603,7 +4606,7 @@ codeunit 78662 "EIN Tests"
         EI.Message('m');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4645,7 +4648,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4658,7 +4661,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4673,7 +4676,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4687,7 +4690,7 @@ codeunit 78662 "EIN Tests"
         EI.DetailedMessage('d');
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4729,7 +4732,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.Collect(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4742,7 +4745,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         asserterror S.Leave(EI);
-        Check(S.Shape(GetLastErrorText()), '\ bare');
+        Check(S.Shape(GetLastErrorText()), '\ empty');
     end;
 
     [Test]
@@ -4757,7 +4760,7 @@ codeunit 78662 "EIN Tests"
         EI.Collectible(true);
         C := S.Collect(EI);
         C := S.Collect(C);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4771,7 +4774,7 @@ codeunit 78662 "EIN Tests"
         EI.ErrorType(ErrorType::Internal);
         EI.Collectible(true);
         C := S.CollectTestField(EI);
-        Check(S.Shape(C.Message), 'LF bare');
+        Check(S.Shape(C.Message), 'LF empty');
     end;
 
     [Test]
@@ -4783,7 +4786,7 @@ codeunit 78662 "EIN Tests"
         C := S.Collect(S.Build(0, true));
         Id := S.IdOf(C.Message);
         C := S.CollectHeld('C', C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]
@@ -4808,7 +4811,7 @@ codeunit 78662 "EIN Tests"
         C := S.CollectHeld('C', S.Build(0, true));
         Id := S.IdOf(C.Message);
         C := S.Collect(C);
-        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF bare|Yes');
+        Check(S.Shape(C.Message) + '|' + Format(S.IdOf(C.Message) = Id), 'LF empty|Yes');
     end;
 
     [Test]

@@ -1955,23 +1955,9 @@ pub struct ErrorInfoState {
     pub built: ErrorInfoBuilt,
     /// The Message of the copy a measured `FieldError` collected (al-vm `field_error_flag.rs`).
     pub collected_field_error: Option<String>,
-    /// Set only on the copy a measured collection of an Internal ErrorInfo collects (al-builtins
-    /// `errorinfo::collect_measured`, from `Error` and `TestField`); every copy keeps it.
-    pub collected_internal: Option<CollectedInternal>,
-    /// The properties written and the pinned uses so far, one bit each (al-builtins `errorinfo::Prop`).
-    pub history: u16,
-    /// Whether something was done with it that no pinned test of an Internal ErrorInfo does; else what follows runs through
-    /// assumption `errorinfo-internal-text`. Every copy keeps it.
-    pub unpinned: bool,
-}
-
-/// What a measured collection of an Internal ErrorInfo collected: the collected Message (bare id), and the Message main
-/// collected in its place (braced id, or the ErrorInfo's own Message for TestField), which the readers the probes did not
-/// measure get.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CollectedInternal {
-    pub message: String,
-    pub main_message: String,
+    /// Of a collected Internal error: the Message main collected in its place (the id in braces, or the ErrorInfo's own Message for
+    /// TestField), which the one reader no pinned test covers gets (`AlError::read_after_test_run`).
+    pub main_message: Option<String>,
 }
 
 /// How an `ErrorInfo` was built: `Create()` and nothing set after it, `Create('literal')` with one string literal and

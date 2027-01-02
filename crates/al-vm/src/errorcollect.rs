@@ -88,21 +88,6 @@ impl Session {
         !self.error_scopes.starts.is_empty()
     }
 
-    /// How many scopes are open, how many errors they hold and how many of those are Internal, `(open, held, held Internal)`.
-    pub(crate) fn error_scopes_open_and_held(&self) -> (usize, usize, usize) {
-        let held = &self.error_scopes.held;
-        let internal = held.iter().filter(|e| al_builtins::errorinfo::is_internal(e)).count();
-        (self.error_scopes.starts.len(), held.len(), internal)
-    }
-
-    /// Whether a held error is an Internal one a measured collection gave.
-    pub(crate) fn error_scopes_hold_measured_internal(&self) -> bool {
-        self.error_scopes
-            .held
-            .iter()
-            .any(al_builtins::errorinfo::collected_measured)
-    }
-
     /// `Error(ErrorInfo)` of a collectible error: kept when a scope is open.
     pub(crate) fn collect_error(&mut self, info: &Value) -> bool {
         self.bg_note_worker_collection();
@@ -143,13 +128,8 @@ impl Session {
                         .into(),
                 ));
             }
-            let collected = al_builtins::errorinfo::message_of(&held[0]).unwrap_or_default();
-            return mark_collection(
-                Err(Signal::Error(Box::new(
-                    al_builtins::errorinfo::internal_scope_end_error(&held[0], &collected),
-                ))),
-                Collection::Scope,
-            );
+            let raised = al_builtins::errorinfo::internal_scope_end_error(&held[0]);
+            return mark_collection(Err(Signal::Error(Box::new(raised))), Collection::Scope);
         }
         let first = al_builtins::errorinfo::message_of(&held[0]).unwrap_or_default();
         let message = if held.len() == 1 { first } else { summary(&first) };

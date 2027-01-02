@@ -1235,45 +1235,6 @@ fn reaches(a: usize, b: usize, apps: &[usize], before: &dyn Fn(usize, usize) -> 
     false
 }
 
-/// The apps reached by a depth-first walk from `roots`, in the order the walk leaves them: each app's dependencies before it
-/// (`graph.direct`, ascending app id), the roots in the order given. An app is placed once.
-pub(crate) fn dependency_walk(apps: usize, graph: crate::app_graph::View<'_>, roots: &[usize]) -> Vec<usize> {
-    let mut placed = vec![false; apps];
-    let mut entered = vec![false; apps];
-    let mut out = Vec::with_capacity(apps);
-    let children = |a: usize| {
-        let mut d = graph.direct(a).to_vec();
-        d.reverse(); // popped from the end
-        d
-    };
-    // Depth first with an explicit stack: (app, its dependencies still to visit).
-    for &root in roots {
-        if entered[root] {
-            continue;
-        }
-        entered[root] = true;
-        let mut stack: Vec<(usize, Vec<usize>)> = vec![(root, children(root))];
-        while let Some((a, rest)) = stack.last_mut() {
-            match rest.pop() {
-                Some(d) if !entered[d] => {
-                    entered[d] = true;
-                    stack.push((d, children(d)));
-                }
-                Some(_) => {}
-                None => {
-                    let a = *a;
-                    stack.pop();
-                    if !placed[a] {
-                        placed[a] = true;
-                        out.push(a);
-                    }
-                }
-            }
-        }
-    }
-    out
-}
-
 /// The apps' lower-cased ids, the key of "ascending app id".
 pub(crate) fn app_id_keys(apps: &[al_ir::AppInfo]) -> Vec<String> {
     apps.iter().map(|a| a.id.to_ascii_lowercase()).collect()
@@ -1289,7 +1250,7 @@ pub(crate) fn visit_orders(
     let depended_on: Vec<bool> = (0..apps.len())
         .map(|a| (0..apps.len()).any(|o| o != a && graph.direct(o).contains(&a)))
         .collect();
-    let visit = |roots: Vec<usize>| dependency_walk(apps.len(), graph, &roots);
+    let visit = |roots: Vec<usize>| al_ir::app_walk::dependency_walk(apps.len(), |a| graph.direct(a), &roots);
     let mut tops: Vec<usize> = (0..apps.len()).filter(|&a| !depended_on[a]).collect();
     tops.sort_by_key(|&a| key(a));
     let by_id = graph.walk_by_app_id(apps);

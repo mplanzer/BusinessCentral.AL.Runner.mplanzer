@@ -8,6 +8,7 @@ pub use al_builtins::builtin_id::BuiltinId;
 use al_builtins::value::RtType;
 use serde::{Deserialize, Serialize};
 
+pub mod app_walk;
 mod body;
 mod facts;
 mod head;
@@ -29,7 +30,9 @@ pub use keys::listed_names;
 pub use objects::{ObjectSource, Objects};
 pub use objkind::{ObjKind, UnknownKind};
 pub use positions::{PositionSource, Positions};
-pub use relation::{MetaRelationArm, RelationArm, RelationCond, RelationSetBy, RelationWhere};
+pub use relation::{
+    MetaRelationArm, RelationArm, RelationCond, RelationJoin, RelationMix, RelationSetBy, RelationWhere,
+};
 pub use translation_files::{
     TranslationFile, TranslationSource, TranslationSourceRef, UnitState, xliff_hash, xliff_object_kind, xliff_part,
 };
@@ -1971,16 +1974,15 @@ pub struct Field {
     /// when a value is validated. Nothing but validation reads them.
     #[serde(default)]
     pub relation_runtime: Vec<RelationArm>,
-    /// The arms of a relation that `modify(..)` blocks mix from arms with and without conditions (`relation_arms` and
-    /// `relation_runtime` empty). Only a Validate that AL code calls reads them.
+    /// How the arms of several `relation_texts` were joined, for the marks of the readers.
     #[serde(default)]
-    pub relation_mixed: Vec<RelationArm>,
+    pub relation_join: RelationJoin,
     /// The arms of every text in `relation_texts` that can be read alone, for a relation that no reader applies as a whole
     /// (`relation_arms` and `relation_runtime` empty). Only a rename reads them, to tell which rows it cannot leave alone.
     #[serde(default)]
     pub relation_by_text: Vec<RelationArm>,
     /// The `TableRelation` texts of a field a tableextension's `modify(..)` extended: the base's first, then each
-    /// extension's. Empty when the field has at most one. The Field platform table and a rename read them.
+    /// extension's, in the order BC applies the extensions. Empty when the field has at most one. The Field platform table and a rename read them.
     #[serde(default)]
     pub relation_texts: Vec<String>,
     /// What set the field's `TableRelation`. Only the Field platform table reads it.

@@ -16,6 +16,7 @@ Line format and rules: the head of `docs/codemap.md`.
 - `lower/decimal_format.rs`: Where a Decimal field's places come from when formatted. Entry: `decimal_field_format`.
 - `members.rs`: Members of objects: table fields, enum values. Entry: `MemberTable`.
 - `provided.rs`: Dependency objects whose lowered form comes… Entry: `DepSet`.
+- `lower/mixed_relation.rs`: Arms of a field relation that `modify` blocks add to. Entry: `joined_relation`.
 - `own_named_page_methods.rs`: Page method named like one of the page's own… Entry: `platform_beside_own`.
 - `pages.rs`: Pages for the test client (ADR-012). Entry: `expand`.
 - `queries.rs`: Query objects (corpus query/). Entry: `QueryLayout`.
@@ -25,6 +26,7 @@ Line format and rules: the head of `docs/codemap.md`.
 - `reports/column_source.rs`: Report column sources: one parser, measured shapes.
 - `types.rs`: Semantic types (Ty) and their display names. Entry: `Ty`.
 - `workspace.rs`: Set of apps: parse every file.
+- `workspace/extension_order.rs`: Order BC applies one table's extensions in, at compile time. Entry: `Workspace::extensions_in_order`.
 - `workspace/moved_tables.rs`: Workspace table kept as the… Entry: `moved_table_of_dependency`.
 - `workspace/package_path.rs`: Encoded package path. Entry: `package_entry_path`.
 - `workspace/subscriber_publisher.rs`: Object an `[EventSubscriber]` names…

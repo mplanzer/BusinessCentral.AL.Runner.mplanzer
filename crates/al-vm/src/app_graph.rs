@@ -157,7 +157,7 @@ impl<'g> View<'g> {
         let keys = crate::dispatch::app_id_keys(apps);
         let mut roots: Vec<usize> = (0..apps.len()).collect();
         roots.sort_by_key(|&a| &keys[a]);
-        crate::dispatch::dependency_walk(apps.len(), *self, &roots)
+        al_ir::app_walk::dependency_walk(apps.len(), |a| self.direct(a), &roots)
     }
 
     /// Whether app `a` names app `b` as a dependency of its own.

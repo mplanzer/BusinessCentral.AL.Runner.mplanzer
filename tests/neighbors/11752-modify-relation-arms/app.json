@@ -1,0 +1,42 @@
+{
+  "id": "7a000000-0000-4000-8000-000000011752",
+  "name": "MRO Neighbors",
+  "publisher": "Neighbor",
+  "version": "1.0.0.0",
+  "platform": "27.0.0.0",
+  "application": "27.0.0.0",
+  "runtime": "16.0",
+  "target": "Cloud",
+  "idRanges": [
+    {
+      "from": 71600,
+      "to": 71699
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "5a000000-0000-4000-8000-000000011752",
+      "name": "MRO Base",
+      "publisher": "Neighbor",
+      "version": "1.0.0.0"
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000011752",
+      "name": "MRO App P",
+      "publisher": "Neighbor",
+      "version": "1.0.0.0"
+    },
+    {
+      "id": "99999999-0000-4000-8000-000000011752",
+      "name": "MRO App Q",
+      "publisher": "Neighbor",
+      "version": "1.0.0.0"
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000011752",
+      "name": "MRO App S",
+      "publisher": "Neighbor",
+      "version": "1.0.0.0"
+    }
+  ]
+}

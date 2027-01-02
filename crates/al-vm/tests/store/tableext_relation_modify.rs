@@ -2,9 +2,11 @@
 //! that applies decides (corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Unconditional_ValidateUsesWhichTable, corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Conditional_ValidatePerCondition, objects in
 //! table-objects/BsObjects.al): an unconditional base relation keeps deciding, and a conditional one is
 //! extended by the extension's condition. The mixes of arms with and without conditions that the corpus measures
-//! (corpus:"Test TableExt Field Relation", the PYD_ModifyTableRelation_ cells) apply in a Validate from AL code; every
-//! other mix and every other reader of the relation is refused.
+//! (corpus:"Test TableExt Field Relation", the PYD_ModifyTableRelation_ cells) apply clean in a Validate from AL code; every
+//! other mix and every other reader rests on the assumption `modify-relation-arms-in-order`. A text that cannot be read
+//! refuses the relation.
 
+use al_builtins::assumptions::{self, Assumption};
 use al_builtins::native::Signal;
 use al_testkit::{run, text};
 
@@ -98,61 +100,102 @@ fn a_condition_then_a_plain_relation_validates_by_the_first_arm_that_applies() {
     );
 }
 
+/// What `F` of `s` answers, and the assumptions it rests on.
+fn flagged(s: &str) -> (String, Vec<Assumption>) {
+    assumptions::clear_hits();
+    let answer = text(run(s, "F"));
+    (answer, assumptions::take_hits())
+}
+
 #[test]
-fn a_mix_the_corpus_does_not_measure_is_refused() {
+fn another_mix_validates_by_the_first_arm_that_applies_and_is_flagged() {
     let s = src(
         "\"RM Target A\"",
         "if (Kind = const(Y)) \"RM Target B\"",
-        "exit(Try(1, 'ONLYB'));",
+        "exit(Try(1, 'ONLYA') + '|' + Try(1, 'ONLYB'));",
     );
-    assert!(refusal(&s).contains("TableRelation of RM Base.Ref"));
+    let (answer, marks) = flagged(&s);
+    assert_eq!(
+        answer,
+        "ok|The field Ref of table RM Base contains a value (ONLYB) that cannot be found in the related table (RM Target A)."
+    );
+    assert_eq!(marks, [Assumption::ModifyRelationArmsInOrder]);
 }
 
-/// Only Validate is measured: `FieldRef.Relation` of a measured mix stays refused.
+/// Only Validate is measured clean: `FieldRef.Relation` of a measured mix is flagged.
 #[test]
-fn the_relation_of_a_measured_mix_is_refused() {
+fn the_relation_of_a_measured_mix_is_flagged() {
     let s = src(
         "if (Kind = const(X)) \"RM Target A\"",
         "\"RM Target B\"",
-        "exit(Relation());
+        "exit(Relation(0) + '|' + Relation(1));
     end;
-    local procedure Relation(): Text
+    local procedure Relation(Kind: Integer): Text
     var B: Record \"RM Base\"; R: RecordRef;
     begin
+        B.Kind := Kind;
         R.GetTable(B);
         exit(Format(R.Field(5).Relation));",
     );
-    assert!(refusal(&s).contains("TableRelation of RM Base.Ref"));
+    let (answer, marks) = flagged(&s);
+    assert_eq!(answer, "69971|69972");
+    assert_eq!(marks, [Assumption::ModifyRelationArmsInOrder]);
 }
 
-/// Which rows a rename follows through a mix is not measured. The refusal reads every text of the relation: here the
-/// extension's text, the last one, does not name the renamed table.
+/// The source of [`src`] whose `F` also holds a record `B` of the base table.
+fn rename_src(base_ref: &str, ext_ref: &str, body: &str) -> String {
+    src(base_ref, ext_ref, body).replace(
+        "var A: Record \"RM Target A\"; T:",
+        "var B: Record \"RM Base\"; A: Record \"RM Target A\"; T:",
+    )
+}
+
+/// A row follows every arm whose own condition holds, whatever arm stands before it.
 #[test]
-fn renaming_a_row_of_a_table_that_an_earlier_text_of_a_mix_names_is_refused() {
+fn a_rename_follows_each_arm_of_a_mix_by_its_own_condition() {
+    let body = "B.Id := 1; B.Kind := B.Kind::Y; B.Ref := 'ONLYB'; B.Insert(); T.Rename('NEW'); B.Get(1); exit(B.Ref);";
+    for (own, added, name) in [
+        ("\"RM Target A\"", "if (Kind = const(Y)) \"RM Target B\"", "NEW"),
+        ("\"RM Target A\"", "if (Kind = const(X)) \"RM Target B\"", "ONLYB"),
+    ] {
+        let (answer, marks) = flagged(&rename_src(own, added, body));
+        assert_eq!(answer, name, "{added}");
+        let expected: &[_] = if name == "NEW" {
+            &[Assumption::ModifyRelationArmsInOrder]
+        } else {
+            &[]
+        };
+        assert_eq!(marks, expected, "{added}");
+    }
+}
+
+/// An Integer field whose arm points at a Code key: BC words the failed Validate as not found, the runner cannot convert.
+#[test]
+fn an_arm_of_a_mix_that_points_at_another_type_is_refused() {
     let s = src(
         "if (Kind = const(X)) \"RM Target A\"",
         "\"RM Target B\"",
-        "B.Id := 1; B.Validate(Ref, 'ONLYA'); B.Insert(); A.Rename('NEW'); exit('renamed');",
+        "exit(Try(1, '7'));",
     )
-    .replace(
-        "var A: Record \"RM Target A\"; T:",
-        "var B: Record \"RM Base\"; A: Record \"RM Target A\"; T:",
-    );
-    assert!(refusal(&s).starts_with("Rename of RM Target A: RM Base.Ref relates to it"));
+    .replace("field(5; Ref; Code[20])", "field(5; Ref; Integer)")
+    .replace("Value: Code[20]", "Value: Integer")
+    .replace("Try(1, '7')", "Try(1, 7)");
+    assert!(refusal(&s).contains("TableRelation of RM Base.Ref"));
 }
 
-/// The same for a mix that no reader applies (al-runner issue 11752).
+/// A condition on a blank member that is not the first one, which the compile does not read.
+const UNREAD: &str = "if (Kind = const(\" \")) \"RM Target B\"";
+
+/// Which rows a rename follows through a relation with an unread text is not known. The refusal reads every other text: here the
+/// extension's text, the last one, does not name the renamed table (al-runner issue 11752).
 #[test]
 fn renaming_a_row_of_a_table_that_an_earlier_text_of_an_unread_relation_names_is_refused() {
-    let s = src(
+    let s = rename_src(
         "\"RM Target A\"",
-        "if (Kind = const(Y)) \"RM Target B\"",
+        UNREAD,
         "B.Id := 1; B.Ref := 'ONLYA'; B.Insert(); A.Rename('NEW'); exit('renamed');",
     )
-    .replace(
-        "var A: Record \"RM Target A\"; T:",
-        "var B: Record \"RM Base\"; A: Record \"RM Target A\"; T:",
-    );
+    .replace("OptionMembers = X,Y,Z;", "OptionMembers = X,Y,\" \";");
     assert!(refusal(&s).starts_with("Rename of RM Target A: RM Base.Ref relates to it"));
 }
 
@@ -168,12 +211,8 @@ fn an_earlier_text_of_an_unread_relation_stops_only_a_rename_a_row_could_follow(
         let body = format!(
             "B.Id := 1; B.Kind := B.Kind::{kind}; B.Ref := '{held}'; B.Insert(); A.Rename('NEW'); exit('renamed');"
         );
-        let s = src(own, "\"RM Target B\"", &body)
-            .replace("OptionMembers = X,Y,Z;", "OptionMembers = X,Y,\"RM Target A\";")
-            .replace(
-                "var A: Record \"RM Target A\"; T:",
-                "var B: Record \"RM Base\"; A: Record \"RM Target A\"; T:",
-            );
+        let s = rename_src(own, UNREAD, &body)
+            .replace("OptionMembers = X,Y,Z;", "OptionMembers = X,Y,\"RM Target A\",\" \";");
         assert_eq!(text(run(&s, "F")), "renamed", "{own} {kind}");
     }
 }

@@ -37,11 +37,22 @@ struct Reading<'a> {
     /// (`Record.Validate` of a non-blank value, a TestPage control, `FieldRef.Relation`; rename asks itself). Every other
     /// route, and a blank Validate, reads the condition as written.
     quotes: bool,
+    /// The reader is a Validate that AL code calls, the one the corpus pins for some mixes of `modify` blocks
+    /// (`ir::RelationMix::ValidatePinned`: corpus:"Test TableExt Field Relation"/PydTryValidate calls FieldRef.Validate;
+    /// Record.Validate makes the same check with the same error,
+    /// corpus:"Test TableExt Field Relation"/TableExt_CaptionOfRelatedTable_InValidateErrorText).
+    al_validate: bool,
+}
+
+/// The refusal of a relation the compile or the reader cannot apply.
+fn not_understood(table: &str, field: &str) -> String {
+    format!("the TableRelation of {table}.{field} has a shape that is not understood yet")
 }
 
 const AS_STORED: Reading<'static> = Reading {
     entered: None,
     quotes: false,
+    al_validate: false,
 };
 
 /// Whether condition `c` of the relation `arms` of field `pos` has the shape whose quoted value is measured: the one
@@ -143,10 +154,6 @@ impl Session {
             return false;
         };
         let field = &schema.fields[pos];
-        // A relation that mixes arms with and without conditions has two arms or more.
-        if !field.relation_mixed.is_empty() {
-            return true;
-        }
         let arms = || field.relation_arms.iter().chain(field.relation_runtime.iter());
         arms().count() > 1 || arms().any(|arm| !arm.conditions.is_empty())
     }
@@ -179,19 +186,12 @@ impl Session {
             &field.relation_arms
         };
         if arms.is_empty() {
-            return unsupported(format!(
-                "the TableRelation of {}.{} has a shape that is not understood yet",
-                t.name, field.name
-            ));
+            return unsupported(not_understood(&t.name, &field.name));
         }
         self.first_arm_that_applies(rec, t, (pos, &field.name), arms, reading)
     }
 
-    /// The arm that a Validate of field `pos` checks its value against. A relation whose arms `modify(..)` blocks mix
-    /// (`ir::Field::relation_mixed`) is measured for the Validate of AL code (corpus:"Test TableExt Field Relation"/PydTryValidate
-    /// calls FieldRef.Validate; Record.Validate makes the same check with the same error,
-    /// corpus:"Test TableExt Field Relation"/TableExt_CaptionOfRelatedTable_InValidateErrorText). A page control, an XmlPort and a
-    /// part link keep the refusal of `relation_arm`.
+    /// The arm that a Validate of field `pos` checks its value against.
     fn validated_arm(
         &self,
         rec: &Rec,
@@ -200,11 +200,7 @@ impl Session {
         given: bool,
         site: Option<ValidateSite>,
     ) -> Result<Option<ir::RelationArm>, Signal> {
-        let field = self.engine.program.objects[t.object as usize]
-            .table
-            .as_ref()
-            .map(|s| &s.fields[pos]);
-        let from_al = matches!(
+        let al_validate = matches!(
             site,
             Some(ValidateSite::AlRecordValidate | ValidateSite::AlRecordValidateVariant | ValidateSite::FieldRef)
         );
@@ -222,14 +218,9 @@ impl Session {
         let reading = Reading {
             entered: live.then_some((pos, value)),
             quotes: live,
+            al_validate,
         };
-        match field {
-            Some(f) if from_al && !f.relation_mixed.is_empty() => {
-                let reading = AS_STORED;
-                self.first_arm_that_applies(rec, t, (pos, &f.name), &f.relation_mixed, reading)
-            }
-            _ => self.arm_of(rec, t, pos, reading),
-        }
+        self.arm_of(rec, t, pos, reading)
     }
 
     /// The first of `arms`, the relation of the field `field_name`, whose conditions all hold for the buffer.
@@ -243,52 +234,102 @@ impl Session {
     ) -> Result<Option<ir::RelationArm>, Signal> {
         let schema = self.engine.program.objects[t.object as usize].table.as_ref();
         let field = schema.map(|s| &s.fields[pos]);
-        let r = rec.borrow();
-        for arm in arms {
-            let mut holds = true;
-            for c in &arm.conditions {
-                // BC evaluates conditions on Normal fields and FlowFields only
-                // (corpus:"Test Relation Field Class"/FieldRef_Relation_ConditionOnFlowFilterDiscriminator_FirstArmApplies, corpus:"Test Relation Field Class"/Validate_FlowFilter_UnknownValue_IsRefused, corpus:"Test Relation Field Class"/Validate_FlowFilter_KnownValue_IsAccepted).
-                if self.is_flow_filter(t.object, c.field) {
-                    continue;
-                }
-                let stored = &r.fields[c.field];
-                let quotes = reading.quotes && field.is_some_and(|f| quote_value_shape(f, pos, c));
-                let ok = match reading.entered {
-                    Some((_, value))
-                        if c.field == pos && field.is_some_and(|f| own_field_shape(f, pos, &t.fields[pos].ty)) =>
-                    {
-                        let ok = self.relation_cond_holds(t, field_name, c, value, quotes)?;
-                        // Marked where main, which tests the stored value as written, would answer otherwise or refuse.
-                        use al_builtins::assumptions::Assumption;
-                        match self.relation_cond_answer(t, field_name, c, stored, quotes) {
-                            Ok((held, reread)) => {
-                                if held != ok {
-                                    al_builtins::assumptions::assume(Assumption::RelationConditionOwnField);
-                                }
-                                if reread && (held != reread) != ok {
-                                    al_builtins::assumptions::assume(Assumption::RelationConditionQuoteValue);
-                                }
-                            }
-                            Err(_) => al_builtins::assumptions::assume(Assumption::RelationConditionOwnField),
-                        }
-                        ok
-                    }
-                    _ => self.relation_cond_holds(t, field_name, c, stored, quotes)?,
+        let holds = |arm: &ir::RelationArm| self.arm_holds(rec, t, (pos, field_name), field, arm, reading);
+        for (i, arm) in arms.iter().enumerate() {
+            if !holds(arm)? {
+                continue;
+            }
+            for a in &arm.assumes {
+                assume(*a);
+            }
+            if let Some(join) = field.map(|f| &f.relation_join) {
+                let mix = match join.mix {
+                    ir::RelationMix::Pinned => false,
+                    ir::RelationMix::ValidatePinned => !reading.al_validate,
+                    ir::RelationMix::Assumed => true,
                 };
-                if !ok {
-                    holds = false;
-                    break;
+                // Another order of the extensions counts only where it gives another arm.
+                let earlier_listed = |k: usize| join.listed_at.get(k) < join.listed_at.get(i);
+                let (moved, _) = al_builtins::assumptions::with_marks_apart(|| {
+                    (i + 1..arms.len()).any(|k| earlier_listed(k) && arms[k] != *arm && holds(&arms[k]).unwrap_or(true))
+                });
+                if mix && !self.mixed_column_fits(field, arm, reading) {
+                    return unsupported(not_understood(&t.name, field_name));
+                }
+                if mix || moved {
+                    assume(Assumption::ModifyRelationArmsInOrder);
                 }
             }
-            if holds {
-                for a in &arm.assumes {
-                    al_builtins::assumptions::assume(*a);
-                }
-                return Ok(Some(arm.clone()));
-            }
+            return Ok(Some(arm.clone()));
         }
         Ok(None)
+    }
+
+    /// Whether the column that `arm` of a mixed relation points at has the type of `field` and fits into it. With a longer one
+    /// only the Validate of AL code is served: a page words the length error in its own way.
+    fn mixed_column_fits(&self, field: Option<&ir::Field>, arm: &ir::RelationArm, reading: Reading<'_>) -> bool {
+        let related = arm.table.and_then(|r| self.engine.tables[r].as_ref());
+        let column = related.and_then(|r| {
+            let key = r.keys.first().and_then(|k| k.first()).copied();
+            arm.field.or(key).and_then(|p| r.fields.get(p))
+        });
+        match (field.map(|f| &f.ty), column.map(|c| &c.ty)) {
+            (Some(RtType::Code(f)), Some(RtType::Code(c))) | (Some(RtType::Text(f)), Some(RtType::Text(c))) => {
+                f.is_none() || c <= f || reading.al_validate
+            }
+            (Some(RtType::Text(_)), Some(RtType::Code(_))) => true,
+            (Some(f), Some(c)) => f == c,
+            // The reader refuses a table that is not there itself.
+            _ => true,
+        }
+    }
+
+    /// Whether every condition of `arm`, of the relation of `field` (at `pos`, named `field_name`), holds for the buffer.
+    fn arm_holds(
+        &self,
+        rec: &Rec,
+        t: &TableDef,
+        (pos, field_name): (usize, &str),
+        field: Option<&ir::Field>,
+        arm: &ir::RelationArm,
+        reading: Reading<'_>,
+    ) -> Result<bool, Signal> {
+        let r = rec.borrow();
+        for c in &arm.conditions {
+            // BC evaluates conditions on Normal fields and FlowFields only
+            // (corpus:"Test Relation Field Class"/FieldRef_Relation_ConditionOnFlowFilterDiscriminator_FirstArmApplies, corpus:"Test Relation Field Class"/Validate_FlowFilter_UnknownValue_IsRefused, corpus:"Test Relation Field Class"/Validate_FlowFilter_KnownValue_IsAccepted).
+            if self.is_flow_filter(t.object, c.field) {
+                continue;
+            }
+            let stored = &r.fields[c.field];
+            let quotes = reading.quotes && field.is_some_and(|f| quote_value_shape(f, pos, c));
+            let ok = match reading.entered {
+                Some((_, value))
+                    if c.field == pos && field.is_some_and(|f| own_field_shape(f, pos, &t.fields[pos].ty)) =>
+                {
+                    let ok = self.relation_cond_holds(t, field_name, c, value, quotes)?;
+                    // Marked where main, which tests the stored value as written, would answer otherwise or refuse.
+                    use al_builtins::assumptions::Assumption;
+                    match self.relation_cond_answer(t, field_name, c, stored, quotes) {
+                        Ok((held, reread)) => {
+                            if held != ok {
+                                al_builtins::assumptions::assume(Assumption::RelationConditionOwnField);
+                            }
+                            if reread && (held != reread) != ok {
+                                al_builtins::assumptions::assume(Assumption::RelationConditionQuoteValue);
+                            }
+                        }
+                        Err(_) => al_builtins::assumptions::assume(Assumption::RelationConditionOwnField),
+                    }
+                    ok
+                }
+                _ => self.relation_cond_holds(t, field_name, c, stored, quotes)?,
+            };
+            if !ok {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Whether the condition `c` of a TableRelation arm holds for `value`, the value of its field in a row of `t`
@@ -368,7 +409,7 @@ impl Session {
                 _ => unsupported(format!("the relation of system field {}", t.fields[pos].name)),
             };
         }
-        match self.arm_of(rec, t, pos, Reading { entered: None, quotes })? {
+        match self.arm_of(rec, t, pos, Reading { quotes, ..AS_STORED })? {
             None => Ok(0),
             Some(arm) => match arm.table {
                 Some(table) => Ok(crate::object_ids::declared_id(self.engine.program.objects[table].id)? as i32),
@@ -878,7 +919,7 @@ impl Session {
             ir::ObjectFacts::of(target).has_system_id_key() && target.id.is_some_and(|id| id < 2_000_000_000);
         measured_arm
             && normal(field)
-            && field.relation_mixed.is_empty()
+            && field.relation_join.mix == ir::RelationMix::Pinned
             && normal_target
             // A relation that names only the table ("T" where(...)) has no cell.
             && arm.field.is_some()

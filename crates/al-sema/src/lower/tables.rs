@@ -3,13 +3,13 @@
 //! Entry points: `table_schema`, `relation_arms`, `lower_calc`.
 use super::*;
 
-/// The relation parts of an `ir::Field`: `relation_arms`, `relation_runtime`, `relation_mixed`, `relation_by_text` and
+/// The relation parts of an `ir::Field`: `relation_arms`, `relation_runtime`, `relation_join`, `relation_by_text` and
 /// `relation_meta`.
 #[derive(Default)]
 pub(crate) struct FieldRelations {
     pub(crate) arms: Vec<ir::RelationArm>,
     pub(crate) runtime: Vec<ir::RelationArm>,
-    pub(crate) mixed: Vec<ir::RelationArm>,
+    pub(crate) join: ir::RelationJoin,
     pub(crate) by_text: Vec<ir::RelationArm>,
     pub(crate) meta: Vec<ir::MetaRelationArm>,
 }
@@ -19,46 +19,20 @@ impl Lowerer<'_> {
         self.members[table].fields.iter().position(|f| f.id == id)
     }
 
-    /// The arms of a field's `TableRelation`, with names resolved from the declaring file's scope.
-    pub(crate) fn relation_arms(
+    /// The arms of a field's `TableRelation`, with names resolved from the declaring file's scope, and how the arms of
+    /// several texts were joined (`mixed_relation.rs`).
+    fn relation_arms(
         &self,
         oi: usize,
         f: &crate::members::FieldInfo,
         with_filters: bool,
-    ) -> Vec<ir::RelationArm> {
-        let texts: Vec<(&str, Option<usize>)> = f.relation_texts().collect();
-        if texts.len() > 1 {
-            return self.joined_relation_arms(oi, with_filters, &texts);
+    ) -> (Vec<ir::RelationArm>, ir::RelationJoin) {
+        let mut texts = f.relation_texts();
+        match (texts.next(), texts.next()) {
+            (None, _) => Default::default(),
+            (Some((text, scope)), None) => (self.relation_arms_of(oi, with_filters, text, scope), Default::default()),
+            _ => self.joined_relation(oi, f, with_filters),
         }
-        let Some(&(text, scope)) = texts.first() else {
-            return Vec::new();
-        };
-        self.relation_arms_of(oi, with_filters, text, scope)
-    }
-
-    /// The arms of a field whose relation a table extension's `modify` extended: the base's arms, then the extension's
-    /// (corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Unconditional_ValidateUsesWhichTable, corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Conditional_ValidatePerCondition). Pinned when every relation is one unconditional arm
-    /// (the first decides, corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Unconditional_ValidateUsesWhichTable) or every arm has a condition (corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Conditional_ValidatePerCondition). Any other combination has no arms
-    /// here: `mixed_relation.rs` gives the ones the corpus measures to Validate alone, and every other one is refused.
-    fn joined_relation_arms(
-        &self,
-        oi: usize,
-        with_filters: bool,
-        texts: &[(&str, Option<usize>)],
-    ) -> Vec<ir::RelationArm> {
-        let parts: Vec<Vec<ir::RelationArm>> = texts
-            .iter()
-            .map(|&(t, scope)| self.relation_arms_of(oi, with_filters, t, scope))
-            .collect();
-        if parts.iter().any(Vec::is_empty) {
-            return Vec::new();
-        }
-        let all_unconditional = parts.iter().all(|p| p.len() == 1 && p[0].conditions.is_empty());
-        let all_conditional = parts.iter().flatten().all(|a| !a.conditions.is_empty());
-        if !all_unconditional && !all_conditional {
-            return Vec::new();
-        }
-        parts.into_iter().flatten().collect()
     }
 
     /// The table numbers of an arm condition `const(Database::"X")` or `filter(Database::A | Database::B)` on an Integer field,
@@ -374,11 +348,20 @@ impl Lowerer<'_> {
 
     /// The relation of a field the runtime does not understand (`relation_arms` is empty), as far
     /// as the Table Relations Metadata table lists it: per arm the related table and field and the
-    /// own fields its conditions name, whatever their constants. Empty when even that is unclear.
+    /// own fields its conditions name, whatever their constants. The arms of every text, in order; empty when a text is unclear.
     pub(crate) fn relation_meta(&self, oi: usize, f: &crate::members::FieldInfo) -> Vec<ir::MetaRelationArm> {
-        let Some((text, scope)) = f.relation_texts().next() else {
+        let texts: Vec<_> = f
+            .relation_texts()
+            .map(|(text, scope)| self.relation_meta_of(oi, text, scope))
+            .collect();
+        if texts.iter().any(Vec::is_empty) {
             return Vec::new();
-        };
+        }
+        texts.into_iter().flatten().collect()
+    }
+
+    /// The arms of one relation text for [`Self::relation_meta`], its names read in the scope of object `scope`.
+    fn relation_meta_of(&self, oi: usize, text: &str, scope: Option<usize>) -> Vec<ir::MetaRelationArm> {
         let Some(parsed) = crate::relation::parse_lenient(text) else {
             return Vec::new();
         };
@@ -798,23 +781,24 @@ impl Lowerer<'_> {
     /// What a field's `TableRelation` gives the runtime. It reads the properties of the field as the table and its
     /// extensions leave them (a `modify` block can change `TableRelation`).
     pub(crate) fn field_relations(&self, oi: usize, f: &crate::members::FieldInfo) -> FieldRelations {
-        let arms = self.relation_arms(oi, f, false);
+        let (arms, join) = self.relation_arms(oi, f, false);
         if !arms.is_empty() || !f.table_relation {
             return FieldRelations {
                 arms,
+                join,
                 ..Default::default()
             };
         }
-        let runtime = self.relation_arms(oi, f, true);
+        let (runtime, join) = self.relation_arms(oi, f, true);
         FieldRelations {
             arms,
+            join,
             by_text: if runtime.is_empty() {
                 self.relation_arms_by_text(oi, f)
             } else {
                 Vec::new()
             },
             runtime,
-            mixed: self.mixed_relation_arms(oi, f),
             meta: self.relation_meta(oi, f),
         }
     }
@@ -981,7 +965,7 @@ impl Lowerer<'_> {
                     properties: f.properties.clone(),
                     relation_arms: relations.arms,
                     relation_runtime: relations.runtime,
-                    relation_mixed: relations.mixed,
+                    relation_join: relations.join,
                     relation_by_text: relations.by_text,
                     relation_meta: relations.meta,
                     relation_texts,

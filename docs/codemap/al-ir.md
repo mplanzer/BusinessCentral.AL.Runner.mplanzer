@@ -3,6 +3,7 @@ Line format and rules: the head of `docs/codemap.md`.
 
 ### al-ir
 
+- `app_walk.rs`: Order of apps (dependencies first) and of one table's extensions. Entry: `extensions_in_order`.
 - `body.rs`: `Body`, the statements of a routine.
 - `head.rs`: `ObjectHead`, what a pass over all objects reads… Entry: `ObjectHead::of`.
 - `keys.rs`: what key declarations say as text (names a property lists, TableTypes whose Key rows are measured). Entry: `listed_names`.

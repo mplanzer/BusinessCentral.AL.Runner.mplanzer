@@ -36,6 +36,9 @@ pub(crate) struct RenameRef {
     arm: ir::RelationArm,
     /// The field's relation has this one arm.
     sole_arm: bool,
+    /// `modify` blocks mix the relation from arms with and without conditions (`ir::RelationMix`): that a row follows
+    /// every arm whose own conditions hold is the assumption `modify-relation-arms-in-order`.
+    mixed: bool,
 }
 
 impl RenameRef {
@@ -382,6 +385,7 @@ impl Session {
                                     pos,
                                     arm: arm.clone(),
                                     sole_arm: false,
+                                    mixed: true,
                                 },
                                 why: why(),
                             }));
@@ -408,6 +412,7 @@ impl Session {
                                 pos,
                                 arm: arm.clone(),
                                 sole_arm: arms.len() == 1,
+                                mixed: f.relation_join.mix != ir::RelationMix::Pinned,
                             });
                         }
                         // An arm whose target the workspace does not declare may still be this table
@@ -609,7 +614,11 @@ impl Session {
         let raises = other_company && self.listened(child, after_event, None)?;
         // The Before events are not measured and are not raised: a subscriber of one flags the pass too.
         let flagged = raises || other_company && self.listened(child, before, None)?;
-        for mut row in self.rows_that_follow(cx, t, child, r, old_value.clone(), new)? {
+        let rows = self.rows_that_follow(cx, t, child, r, old_value.clone(), new)?;
+        if r.mixed && !rows.is_empty() {
+            assume(Assumption::ModifyRelationArmsInOrder);
+        }
+        for mut row in rows {
             // A subscriber of an earlier row may have written or removed this one.
             if raises {
                 let held = self

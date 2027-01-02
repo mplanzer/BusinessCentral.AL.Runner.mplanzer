@@ -34,10 +34,11 @@
 //!   `application-floor-implies-dependencies` where the list of the declared dependencies alone runs them in another order.
 
 use crate::Session;
-use crate::dispatch::{app_id_keys, dependency_walk};
+use crate::dispatch::app_id_keys;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::native::Signal;
 use al_data::TableDef;
+use al_ir::app_walk::{Extension, dependency_walk, extensions_in_order};
 use al_ir::{Objects, Stmt};
 
 type Triggers = Vec<(usize, usize)>;
@@ -157,25 +158,22 @@ impl Session {
     }
 
     /// The one ordered list of the table extensions of table `table`, worked out once ([`ExtLists`]): the apps that hold an
-    /// extension of the table are the roots of the walk of [`walk_in`], inside an app the ascending object id. Worked out
+    /// extension of the table are the roots of the walk, inside an app the ascending object id (`extensions_in_order`). Worked out
     /// with every edge and, when the program has implied edges, with the declared edges only.
     fn ext_lists(&self, table: usize) -> &ExtLists {
         let program = &self.engine.program;
         self.engine.table_facts[table].ext_order.get_or_init(|| {
-            let exts = crate::table_facts::extensions_of(program, table);
-            let mut roots: Vec<usize> = exts.iter().map(|&e| program.objects[e].app as usize).collect();
-            roots.sort_unstable();
-            roots.dedup();
+            let keys = app_id_keys(&program.apps);
+            let exts: Vec<Extension> = crate::table_facts::extensions_of(program, table)
+                .iter()
+                .map(|&e| Extension {
+                    object: e,
+                    app: program.objects[e].app as usize,
+                    id: program.objects[e].id,
+                })
+                .collect();
             let list = |view: crate::app_graph::View<'_>| -> Box<[usize]> {
-                let apps = walk_in(&program.apps, view, &roots);
-                let mut list = exts.to_vec();
-                list.sort_by_key(|&e| {
-                    (
-                        apps.iter().position(|&a| a == program.objects[e].app as usize),
-                        program.objects[e].id,
-                    )
-                });
-                list.into()
+                extensions_in_order(&keys, |a| view.direct(a), &exts).into()
             };
             let graph = &self.engine.events.apps;
             ExtLists {
@@ -326,7 +324,7 @@ pub(crate) struct ExtLists {
     declared: Option<Box<[usize]>>,
 }
 
-/// The apps (indexes into `apps_of_program`) a depth-first walk (`dispatch::dependency_walk`) reaches from `roots`, taken
+/// The apps (indexes into `apps_of_program`) a depth-first walk (`al_ir::app_walk::dependency_walk`) reaches from `roots`, taken
 /// in ascending app id, each app's dependencies (also apps that are no root) before it. Where the roots are the apps that
 /// hold an extension of a table, an app with no extension is no start: a lower id of such an app that depends on one of
 /// them does not move it (corpus PR 2284 `ExtensionTriggers_FiveApps_DependenciesFirst`). Where the roots are every app,
@@ -340,5 +338,5 @@ fn walk_in(apps_of_program: &[al_ir::AppInfo], view: crate::app_graph::View<'_>,
     // An app `Program::apps` does not hold is no start: it stays unplaced.
     let mut roots: Vec<usize> = roots.iter().copied().filter(|&a| a < keys.len()).collect();
     roots.sort_by(|&a, &b| keys[a].cmp(&keys[b]));
-    dependency_walk(apps_of_program.len(), view, &roots)
+    dependency_walk(apps_of_program.len(), |a| view.direct(a), &roots)
 }

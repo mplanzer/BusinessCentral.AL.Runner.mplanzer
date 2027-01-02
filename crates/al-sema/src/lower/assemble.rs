@@ -1529,7 +1529,7 @@ fn derive_relations(
         for (f, (relations, texts, set_by)) in table.fields.iter_mut().zip(relations) {
             f.relation_arms = relations.arms;
             f.relation_runtime = relations.runtime;
-            f.relation_mixed = relations.mixed;
+            f.relation_join = relations.join;
             f.relation_by_text = relations.by_text;
             f.relation_meta = relations.meta;
             f.relation_texts = texts;
@@ -1660,7 +1660,7 @@ fn split_tables(
             if !keep_relations {
                 f.relation_arms.clear();
                 f.relation_runtime.clear();
-                f.relation_mixed.clear();
+                f.relation_join = Default::default();
                 f.relation_by_text.clear();
                 f.relation_meta.clear();
             }

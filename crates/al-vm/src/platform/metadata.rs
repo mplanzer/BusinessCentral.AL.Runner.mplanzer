@@ -891,6 +891,10 @@ fn field_relations(
     // ValidateTableRelation = false is declared; a relation validates otherwise. Test Table
     // Relation is No for every declared relation (corpus:page:"Probe TR Page").
     let validate = al_ir::FieldFacts::of(f).validate_relation;
+    // That the table lists the arms of several texts that the corpus does not pin together, or not in this order.
+    let join = &f.relation_join;
+    let joined = f.relation_texts.len() > 1
+        && (f.relation_arms.is_empty() || join.mix != al_ir::RelationMix::Pinned || !join.listed_at.is_empty());
     for (n, arm) in arms_of(c, table, f, &what)?.iter().enumerate() {
         let mut row = fkey.clone();
         set!(row, t, 3, Value::Integer(n as i32 + 1));
@@ -941,6 +945,13 @@ fn field_relations(
                 None => Entry::ok(r),
             });
         }
+    }
+    if joined {
+        let assumption = al_builtins::assumptions::Assumption::ModifyRelationArmsInOrder;
+        let cols = columns(t, &[3, 4, 5, 6, 7, 8, 9, 14, 15]);
+        rows = (rows.into_iter())
+            .map(|e| e.assuming(assumption).and_in(assumption, cols.clone()))
+            .collect();
     }
     Ok(rows)
 }

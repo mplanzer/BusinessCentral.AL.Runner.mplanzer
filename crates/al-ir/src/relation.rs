@@ -14,6 +14,29 @@ pub enum RelationSetBy {
     SeveralModifies,
 }
 
+/// What the corpus pins of a combination of `TableRelation` texts ([`RelationJoin`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum RelationMix {
+    /// One text, or texts whose arms all have a condition, or that are one arm without a condition each.
+    #[default]
+    Pinned,
+    /// Arms with and without conditions, in one of the mixes pinned for a Validate of AL code alone.
+    ValidatePinned,
+    /// Any other mix of arms with and without conditions.
+    Assumed,
+}
+
+/// How the texts of a field's `TableRelation`, the table's own and those of `modify(..)` blocks, became one list of arms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct RelationJoin {
+    pub mix: RelationMix,
+    /// Per arm its place when the extensions stand in the order of the object list. Empty when that is the order of the
+    /// arms too: the corpus pins that order only.
+    pub listed_at: Vec<u32>,
+    /// The first text reads otherwise than the first one in the order of the object list.
+    pub first_text_moved: bool,
+}
+
 /// One arm of a `TableRelation`: `if (Kind = const(A)) Table.Field where(...)`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RelationArm {

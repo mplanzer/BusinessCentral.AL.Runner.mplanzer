@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 mod dump;
+mod extension_order;
 mod implied_use;
 mod moved_tables;
 pub(crate) use moved_tables::Naming;

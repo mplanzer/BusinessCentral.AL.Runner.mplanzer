@@ -47,7 +47,7 @@ pub struct FieldInfo {
     /// Every property of the field as written (`Caption`, `OptionCaption`, ...). A `modify` block overwrites a property
     /// the field has, `TableRelation` too, as al-link does; `relations` keeps every relation text.
     pub properties: Vec<(String, String)>,
-    /// Every `TableRelation` text of the field in order, with the table extension whose `modify` block set it, whose scope
+    /// Every `TableRelation` text of the field in the order BC applies them, with the table extension whose `modify` block set it, whose scope
     /// names its tables (al-runner issue 6059: a base field related to a table of the extension's own app). `None`: the
     /// field's own declaration (`declared_in`).
     pub relations: Vec<(String, Option<usize>)>,
@@ -60,6 +60,18 @@ impl FieldInfo {
         self.relations
             .iter()
             .map(|(text, scope)| (text.as_str(), scope.or(self.declared_in)))
+    }
+
+    /// Puts the relation texts of a field of table `table` into the order BC applies the extensions
+    /// ([`Workspace::extensions_in_order`]); they come in the order of the object list.
+    fn order_relations(&mut self, ws: &Workspace, table: usize) {
+        if self.relations.iter().filter(|(_, e)| e.is_some()).count() < 2 {
+            return;
+        }
+        let order = ws.extensions_in_order(table);
+        self.relations
+            .sort_by_key(|(_, e)| e.map(|e| order.iter().position(|&o| o == e)));
+        self.relation_table = self.relations.first().map(|(text, _)| relation_target(text));
     }
 
     /// What a table extension's `modify` did to the relation, for `ir::Field`: every `TableRelation` text when there is more than
@@ -282,6 +294,9 @@ fn merged_members(ws: &Workspace, i: usize) -> Members {
                 }
             }
         }
+    }
+    for field in &mut target.fields {
+        field.order_relations(ws, i);
     }
     drop_moved_duplicates(&mut target);
     target

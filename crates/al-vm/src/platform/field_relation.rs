@@ -34,8 +34,27 @@ pub(super) struct Rest {
 }
 
 /// Writes RelationTableNo and RelationFieldNo of field `f` of `table` into row `r`, with the assumption the values written
-/// rest on, if any. A column whose value is not known refuses its reads (`columns_unknown`).
+/// rest on, if any. A column whose value is not known refuses its reads (`columns_unknown`). They come from the first relation
+/// text, so they rest on the order of the table extensions where that order decides which text is the first.
 pub(super) fn relation_columns(
+    c: &Catalog,
+    table: &Object,
+    f: &Field,
+    t: &TableDef,
+    r: &mut al_data::Row,
+) -> Option<Rest> {
+    let rest = columns_of_the_first_text(c, table, f, t, r);
+    if !f.relation_join.first_text_moved {
+        return rest;
+    }
+    Some(Rest {
+        assumption: Assumption::ModifyRelationArmsInOrder,
+        table_too: true,
+    })
+}
+
+/// [`relation_columns`] of the relation texts as they stand.
+fn columns_of_the_first_text(
     c: &Catalog,
     table: &Object,
     f: &Field,

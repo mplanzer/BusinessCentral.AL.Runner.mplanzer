@@ -103,6 +103,7 @@ const PURE_SYSTEM: &[&str] = &[
     "EvaluateEnumTarget",
     "EvaluateNumber",
     "EvaluateOtherNumber",
+    "EvaluateVariant",
     "Format",
     "GetCollectedErrors",
     "GetLastErrorCallStack",

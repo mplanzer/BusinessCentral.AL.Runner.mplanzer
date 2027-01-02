@@ -1284,6 +1284,7 @@ impl Lowerer<'_> {
                             self.variant_into_text(&decl, v, FROM_VARIABLE | MEASURED)?
                         }
                         (Some(decl), Ty::Variant) => self.variant_into_measured(&decl, v, 0)?,
+                        (Some(decl), _) => self.field_value_into_action(&decl, v)?,
                         _ => v,
                     };
                     // A one-character literal returned as a number is a Char, as in `:=` (`convert_to`; LT Y31 Cv Literals

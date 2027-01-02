@@ -183,9 +183,10 @@ fn the_statement_form_raises_the_list_of_every_member() {
         "No/Page/'zzz' is not an option. The existing options are: TableData, Table, Form, Report, Codeunit, XmlPort, MenuSuite, \
          Page, Query, Enum/InvalidOptionString"
     );
+    // BC writes the TAB itself (corpus "DTY Action Values Tests"/Evaluate_Statement_WhiteSpaceInside_StaysInTheError).
     assert_eq!(
         statement("Verbosity", "Verbose", "a\tb"),
-        "No/Verbose/'a\\tb' is not an option. The existing options are: Critical, Error, Warning, Normal, Verbose/InvalidOptionString"
+        "No/Verbose/'a\tb' is not an option. The existing options are: Critical, Error, Warning, Normal, Verbose/InvalidOptionString"
     );
     assert_eq!(statement("Verbosity", "Verbose", "5"), "Yes/Verbose//");
     assert_eq!(

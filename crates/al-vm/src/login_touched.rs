@@ -212,7 +212,7 @@ fn names_declared(id: BuiltinId) -> bool {
         // The ids of a number, a Boolean or a Date target are other ones.
         "System" => matches!(
             id.method(),
-            "Evaluate" | "EvaluateEnumField" | "EvaluateEnumTarget" | "EvaluateEnumVariable"
+            "Evaluate" | "EvaluateVariant" | "EvaluateEnumField" | "EvaluateEnumTarget" | "EvaluateEnumVariable"
         ),
         "Enum" => base.method() == "FromInteger",
         "Record" | "RecordRef" | "FieldRef" => matches!(

@@ -50,6 +50,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `datefns/numbers.rs`: Bare number formula above 9999. Entry: `too_large`.
 - `datefns/range.rs`: CalcDate at date range ends. Entry: `low_base`.
 - `autoformat11.rs`: AutoFormatType 11 `Format`. Entry: `format`.
+- `error_texts.rs`: an error text in the session languages measured. Entry: `Texts::of`.
 - `errorinfo.rs`: ErrorInfo, collection. Entry: `raise`.
 - `errorinfo/add_action.rs`: AddAction (`add_action/types.rs`). Entry: `check`.
 - `features.rs`: `catalog/alc-features.txt`. Entry: `feature`.
@@ -58,7 +59,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `evaluate/option_blank.rs`: `Evaluate` of blank text to an Option field. Entry: `blank_text`.
 - `evaluate/filter_text.rs`: `Evaluate` of filter text to a number.
 - `evaluate/guid_hex_groups.rs`: `Evaluate` of hex groups to Guid.
-- `evaluate/into_variant.rs`: `Evaluate` into a Variant that holds an Action.
+- `evaluate/into_variant.rs`: `Evaluate` into a Variant.
 - `evaluate/table_filter_names.rs`: TableFilter `Evaluate`: condition field.
 - `evaluate/table_filter_value.rs`: TableFilter `Evaluate`: filter value.
 - `evaluate/translated_caption.rs`: `Evaluate` into an Option field with translated captions.

@@ -61,3 +61,28 @@ FormatString	short name	corpus-pr0:"DTY Action Values Tests"/FormatString_ShortN
 FormatString	spelling	corpus-pr0:"DTY Action Values Tests"/FormatString_SpellingsOfTheServedCodes
 ErrorLanguage	1033	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_Raises
 ErrorLanguage	1031	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_German
+FieldRefPlace	variable	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefPlace	parameter	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoActionElsewhere
+FieldRefPlace	function result	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoActionElsewhere
+FieldRefPlace	array element	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoActionElsewhere
+FieldRefPlace	global	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoActionElsewhere
+EvaluateVariantContent	Integer	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	BigInteger	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Decimal	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Boolean	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Text	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Code	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Date	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Time	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	DateTime	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Duration	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Option	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Enum	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Guid	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnotherType_IsRejected
+EvaluateVariantContent	Action	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnAction_IsRejected
+ErrorLanguage	2057	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+ErrorLanguage	1036	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+ErrorLanguage	1043	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+ErrorLanguage	1030	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+ErrorLanguage	2055	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages
+ErrorLanguage	3079	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_OtherLanguages

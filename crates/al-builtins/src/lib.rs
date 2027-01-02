@@ -70,6 +70,7 @@ pub mod decimal_scale;
 pub mod describe;
 pub mod dotnet_sigs;
 pub mod enum_qualifier;
+mod error_texts;
 pub mod errorinfo;
 pub mod evaluate;
 mod evaluate_table_filter_forms;

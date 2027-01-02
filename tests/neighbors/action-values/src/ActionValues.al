@@ -5,6 +5,8 @@ table 50000 "NAV Row"
         field(1; "No."; Integer) { }
         field(2; Opt; Option) { OptionMembers = None,OK,Cancel,LookupOK,LookupCancel,Yes,No,RunObject,RunSystem; }
         field(3; Num; Integer) { }
+        field(4; Flag; Boolean) { }
+        field(5; Data; Guid) { }
     }
     keys { key(PK; "No.") { Clustered = true; } }
 }
@@ -266,13 +268,104 @@ codeunit 50000 "NAV Tests"
     end;
 
     [Test]
-    procedure Evaluate_VariantOfAnInteger_AsOnMain()
+    procedure Evaluate_VariantOfAnInteger()
     var
         Held: Variant;
         Ok: Boolean;
     begin
         Held := 1;
-        Ok := Evaluate(Held, 'x');
-        Check(Format(Held), '1');
+        Ok := Evaluate(Held, '3');
+        Check(Format(Ok) + Format(Held), 'No1');
+    end;
+
+    local procedure Result(FldRef: FieldRef): Action
+    begin
+        exit(FldRef.Value);
+    end;
+
+    [Test]
+    procedure FieldRefValue_Elsewhere()
+    var
+        RowRef: RecordRef;
+        FldRef: FieldRef;
+        List: array[2] of Action;
+    begin
+        RowRef.Open(Database::"NAV Row");
+        FldRef := RowRef.Field(3);
+        asserterror Check(Name(FldRef.Value), '');
+        Check(GetLastErrorCode(), 'Conversion');
+        ClearLastError();
+        asserterror Check(Format(Result(FldRef)), '');
+        Check(GetLastErrorCode(), 'Conversion');
+        ClearLastError();
+        asserterror List[1] := FldRef.Value;
+        Check(GetLastErrorCode(), 'Conversion');
+    end;
+
+    [Test]
+    procedure FieldRefValue_OfAnActionVariant()
+    var
+        RowRef: RecordRef;
+        FldRef: FieldRef;
+        Held: Variant;
+    begin
+        RowRef.Open(Database::"NAV Row");
+        FldRef := RowRef.Field(4);
+        Held := Action::OK;
+        FldRef.Value := Held;
+        Check(Format(FldRef.Value), 'Yes');
+    end;
+
+    [Test]
+    procedure FieldRefValue_OfAGuidField()
+    var
+        RowRef: RecordRef;
+        FldRef: FieldRef;
+        A: Action;
+    begin
+        RowRef.Open(Database::"NAV Row");
+        FldRef := RowRef.Field(5);
+        A := FldRef.Value;
+    end;
+
+    [Test]
+    procedure Format_VeryLongLength()
+    begin
+        Check(Format(StrLen(Format(Action::OK, 70000, '<Standard Format,0>')), 0, 9), '70000');
+    end;
+
+    local procedure ReadInto(var Held: Variant): Boolean
+    begin
+        exit(Evaluate(Held, 'b'));
+    end;
+
+    [Test]
+    procedure Evaluate_VariantParameter()
+    var
+        Held: Variant;
+    begin
+        Held := 'a';
+        Check(Format(ReadInto(Held)) + Format(Held), 'Noa');
+    end;
+
+    [Test]
+    procedure Evaluate_VariantOfAJsonObject()
+    var
+        Json: JsonObject;
+        Held: Variant;
+    begin
+        Held := Json;
+        Check(Format(Evaluate(Held, '{}')), 'No');
+    end;
+
+    [Test]
+    procedure Evaluate_OtherLanguageKeepsTheEnglishText()
+    var
+        Kind: ObjectType;
+    begin
+        GlobalLanguage(1040);
+        asserterror Evaluate(Kind, 'bogus');
+        GlobalLanguage(1033);
+        Check(Format(GetLastErrorText().Contains('is not an option')), 'Yes');
     end;
 }

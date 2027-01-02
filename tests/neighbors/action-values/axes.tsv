@@ -8,4 +8,6 @@ VariantContent	rule
 FieldRefType	cells	Boolean|Integer|BigInteger|Decimal|Text|Code|Date|Time|DateTime|Duration|Option|Enum
 StandardNumber	rule	0|3|9
 FormatString	rule
-ErrorLanguage	cells	1033|1031
+ErrorLanguage	cells	1033|1031|2057|1036|1043|1030|2055|3079
+FieldRefPlace	rule
+EvaluateVariantContent	cells	Integer|BigInteger|Decimal|Boolean|Text|Code|Date|Time|DateTime|Duration|Option|Enum|Guid|Action

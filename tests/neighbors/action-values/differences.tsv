@@ -1,9 +1,15 @@
 # key	entry
 NAV Tests::Case_Literals_AsOnMain	ASSUMED action-option-values
 NAV Tests::Case_ReadByName	ASSUMED action-option-values
+NAV Tests::Evaluate_OtherLanguageKeepsTheEnglishText	ASSUMED option-evaluate-white-space
+NAV Tests::Evaluate_VariantOfAnInteger	ASSUMED evaluate-into-variant
+NAV Tests::Evaluate_VariantParameter	ASSUMED evaluate-into-variant
 NAV Tests::Event_Parameter	ASSUMED action-option-values
+NAV Tests::FieldRefValue_Elsewhere	ASSUMED action-option-values
+NAV Tests::FieldRefValue_OfAGuidField	REFUSED the value of a field of this type into an Action (not pinned)
 NAV Tests::Format_StandardNumberFrench	ASSUMED action-option-values
+NAV Tests::Format_VeryLongLength	ASSUMED action-option-values
 NAV Tests::Interface_Parameter	ASSUMED action-option-values
+NAV Tests::Option_OfTheNineNames_FormatString	PINNED corpus:"LT FM Option"/Format_Option_1_1 an Option with the names of Action is an Option
 NAV Tests::Texts_StrSubstNoAndConcat	ASSUMED action-option-values
 NAV Tests::Try_VariantOfAnInteger	ASSUMED action-option-values
-NAV Tests::Option_OfTheNineNames_FormatString	PINNED corpus:"LT FM Option"/Format_Option_1_1 an Option with the names of Action is an Option

@@ -16,6 +16,7 @@
 //! - format numbers 0, 2 and 9 read alike (corpus:"LT SO Eval Hidden Members"/TryTelemetryScope, corpus:"LT SO Eval Hidden Members"/ShowTelemetryScope, corpus:"LT SO Eval Hidden Members"/ObsTelemetryScope, corpus:"LT SO Eval Hidden Members"/ObsTelemetryScopeFormat).
 
 use crate::assumptions::{Assumption, assume};
+use crate::error_texts::Texts;
 use crate::native::{Ctx, Signal, unsupported};
 use crate::value::Value;
 
@@ -317,20 +318,20 @@ pub fn rejected_error<T>(c: &dyn Ctx, members: &[String], text: &str) -> Result<
     let text = trimmed(text);
     let names: Vec<&str> = live_members(c, name, table).iter().map(|m| m.0).collect();
     let names = names.join(", ");
-    let code = "InvalidOptionString";
-    // The German text: corpus "DTY Action Values Tests"/Evaluate_Statement_RejectedText_German, corpus "DTY Platform Option
-    // Tests"/*_EvaluateWhiteSpaceAndMinusZero.
-    let message = match c.language() {
-        1033 => format!("'{text}' is not an option. The existing options are: {names}"),
-        1031 => {
-            assume(Assumption::OptionEvaluateWhiteSpace);
-            format!("'{text}' ist keine Option. Die vorhandenen Optionen sind: {names}")
-        }
-        _ => {
-            crate::native::unpinned_text_error(code, "the error of Evaluate into a platform option in this language")
-                .message
-        }
+    let (code, language) = ("InvalidOptionString", c.language());
+    if language != 1033 || text.contains('\t') {
+        assume(Assumption::OptionEvaluateWhiteSpace);
+    }
+    let texts = Texts {
+        en: format!("'{text}' is not an option. The existing options are: {names}"),
+        de: format!("'{text}' ist keine Option. Die vorhandenen Optionen sind: {names}"),
+        fr: format!("{text} n'est pas une option. Les options possibles sont : {names}"),
+        nl: format!("'{text}' is geen optie. De bestaande opties zijn: {names}"),
+        da: format!("'{text}' er ikke en indstilling. De tilgængelige indstillinger er: {names}"),
     };
+    let english = texts.en.clone();
+    // A language no test measured keeps the English text.
+    let message = texts.of(language).unwrap_or(english);
     crate::native::raise(message, code)
 }
 

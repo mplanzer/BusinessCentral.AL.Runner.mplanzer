@@ -102,7 +102,7 @@ fn time_of(n: i64) -> Result<Value, Signal> {
 
 /// A whole number as AsDate reads it (corpus-pr2860:"LT ADS Series Tests"): 0 is `0D`, 1 and 2 are 0001-01-02, and
 /// 737..7304850 are 0001-01-01 plus (number / 2 rounded up) - 367 days, an even number as that day's closing date.
-fn date_of(n: i64) -> Result<Value, Signal> {
+pub(super) fn date_of(n: i64) -> Result<Value, Signal> {
     // The number that is 9999-12-31 as a closing date.
     const LAST: i32 = 7_304_850;
     measured();

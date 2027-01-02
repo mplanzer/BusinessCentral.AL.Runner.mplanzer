@@ -188,7 +188,10 @@ impl Session {
         if matches!(page_of(&engine, st).controls[idx].binding, ir::Binding::Caption) {
             return super::control_as::unmeasured_as(v, to);
         }
-        super::control_as::control_value_as(v, to)
+        match self.option_control_as(st, idx, &v, to)? {
+            Some(answer) => Ok(answer),
+            None => super::control_as::control_value_as(v, to),
+        }
     }
 
     /// A control bound to the page's record reads blank when the page shows no row: whatever its
@@ -566,6 +569,7 @@ impl Session {
             Some(e) if e.is_empty() && from_control => Ok(ordinal.to_string()),
             Some(e) if e.is_empty() => unsupported("an empty entry of an Enum's comma-split captions (not pinned)"),
             Some(e) => Ok(e.clone()),
+            None if from_control => Ok(Self::number_past_enum_list(ordinal)),
             None => unsupported("an Enum value past the end of its control's option list (not pinned)"),
         }
     }
@@ -929,7 +933,7 @@ impl Session {
         }
         let mut text = match listed {
             Some(t) => t,
-            None => pagefmt::control_text(v, &f, &caption),
+            None => self.number_shown(st, idx, v, &f, pagefmt::control_text(v, &f, &caption))?,
         };
         // ExtendedDatatype = Ratio shows a percentage: zero is `0%` (corpus:"LT P119 Fields Tests"/P119_FieldState); another
         // value is not pinned.
@@ -1026,7 +1030,8 @@ impl Session {
         let expected_text = match &expected {
             Value::Text(t) | Value::Code(t) => t.clone(),
             other => {
-                let converted = match self.control_type(st, idx, &actual) {
+                let held = self.control_type(st, idx, &actual);
+                let converted = match held.or_else(|| Self::option_type_for_number(&actual, other)) {
                     Some(RtType::Text(_) | RtType::Code(_)) if matches!(other, Value::Enum(..)) => {
                         return unsupported(
                             "AssertEquals of an Enum on a text control (how BC writes it is not pinned)",
@@ -1065,6 +1070,8 @@ impl Session {
                 self.control_text(st, idx, &converted)?.into()
             }
         };
+        let (expected_text, actual_text) =
+            self.option_texts_compared(st, idx, &actual, &expected, (expected_text.to_string(), actual_text))?;
         // A text on a Code control is compared in upper case: 'abc' against 'ABC' passes
         // (corpus:"LT TAO Tests"/AssertEquals_CodeControl_NumbersAndText). The error shows the expected
         // text as written ('Wrong' against an empty Code control, corpus:"RPN Request Page Control Name"/PrecompiledReportExtension_TextControl_AssertEquals_Mismatch_NamesTheControl, corpus:"RPN Request Page Control Name"/Ext5803Handler).

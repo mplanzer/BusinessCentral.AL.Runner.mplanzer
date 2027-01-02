@@ -315,6 +315,7 @@ mod code_inserted_new_line;
 mod code_inserted_pinned;
 mod modal_close_save_error;
 mod oninit_view;
+mod option_without_caption;
 mod own_area_caption;
 mod triggerless_action;
 pub(crate) use code_close_veto::{CodeCloseVeto, PageTrigger, TriggerKind};

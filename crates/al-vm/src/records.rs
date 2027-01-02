@@ -2123,6 +2123,9 @@ impl Session {
                 }
                 Some(Value::Blob(src)) => {
                     let src = src.borrow();
+                    if src.bytes.is_empty() {
+                        al_builtins::stream_live_view::look_at_left(&src);
+                    }
                     let marks = (src.inserted, src.call_stack_text);
                     (
                         src.bytes.clone(),

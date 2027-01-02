@@ -1,6 +1,6 @@
 // A temporary record that left its row's Blob (another key, or its Insert failed): copies of it by 14 routes and what is done with them
 // (L), and streams opened before (S) or after (T, U) it left, or between two steps (V, N, Q), used after the record went on. Hand*: without a look at the rows.
-// G, M, P: ways to leave and fill loops; I: what an Insert after that stores. The last seven tests are refused here, and but for two on main.
+// G, M, P: ways to leave and fill loops; I, Y: what an Insert or a Modify after that stores. Z: two streams in turns. The last eight tests are refused, here and on main.
 // The expected values are those of a local BC 28.5 (the Blob in hand | row 1 | row 2, '-' no value, [n] the Length, ins: inserted).
 // Corpus PR 3304 holds the same families (codeunit "REC Blob Left Row Tests", Blob_LeftRow_*).
 table 50120 "NB BLC Row"
@@ -6924,6 +6924,645 @@ codeunit 50126 "NB BLC Tests"
     end;
 
     [Test]
+    procedure Z_Run0_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yzc[3] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Z_FailIns0_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Z_FailInsKey_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Z_Ref_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R); R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yzc[3] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Z_RunEmpty_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yz[2] | - | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Assign_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Calc_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; R.CalcFields(Data); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Calc_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; R.CalcFields(Data); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Txt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_ClearTxt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Assign_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Calc_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; R.CalcFields(Data); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_FailInsKey_Calc_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.Key1 := 2; R.CalcFields(Data); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qbc[3] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qbc[3] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_None_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2;  R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Assign_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Calc_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; R.CalcFields(Data); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Calc_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; R.CalcFields(Data); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | -', Res);
+    end;
+
+    [Test]
+    procedure Y_Run0_None_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then;  R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Run0_Txt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pqc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Run0_ClearTxt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; Clear(R.Data); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Run0_Assign_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Run0_Calc_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.CalcFields(Data); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_None_Modify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then;  R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_None_Modify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then;  R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_None_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then;  R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_Txt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_ClearTxt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; Clear(R.Data); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_Assign_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_Calc_Modify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.CalcFields(Data); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qbc[3] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_Calc_Modify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.CalcFields(Data); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_FailIns0_Calc_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); if R.Insert() then; R.CalcFields(Data); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Part_None_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Write(Src, 'abc'); R.Data := Src.Data; R.CalcFields(Data);  R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zzc[3] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Part_Txt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Write(Src, 'abc'); R.Data := Src.Data; R.CalcFields(Data); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zzc[3] | pqc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Part_ClearTxt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Write(Src, 'abc'); R.Data := Src.Data; R.CalcFields(Data); Clear(R.Data); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zzc[3] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Part_Assign_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Write(Src, 'abc'); R.Data := Src.Data; R.CalcFields(Data); Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zzc[3] | pqc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Part_Calc_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Write(Src, 'abc'); R.Data := Src.Data; R.CalcFields(Data); R.CalcFields(Data); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zzc[3] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Ref_None_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R);  R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Ref_Txt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pqc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Ref_ClearTxt_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R); Clear(R.Data); Lib.Write(R, 'pq'); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Ref_Assign_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R); Lib.Write(Src, 'pq'); R.Data := Src.Data; R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | pq[2] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Ref_Calc_Modify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); A.GetTable(R); A.SetTable(R); R.CalcFields(Data); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
     procedure HandL_InsKey_W_Own_none()
     var R, R2: Record "NB BLC Row" temporary; Res: Text; 
     begin
@@ -8945,6 +9584,222 @@ codeunit 50126 "NB BLC Tests"
     end;
 
     [Test]
+    procedure Y_Key_Txt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Txt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Txt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Txt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Txt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_Txt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qqc[3] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qqc[3] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_Txt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pqc[3]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_Insert_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_Insert_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_Insert_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_InsertModify_New()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Qq[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_InsertModify_ClearWrite()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Clear(R.Data); R.Data.CreateOutStream(O); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('Q[1] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
+    procedure Y_RunKey_ClearTxt_InsertModify_Assign()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc');Commit(); if Codeunit.Run(Codeunit::"NB BLC Fail", R) then; R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Insert(); R.Modify(); Lib.Write(Src, 'zz'); R.Data := Src.Data;
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('zz[2] | abc[3] | pq[2]', Res);
+    end;
+
+    [Test]
     procedure HandL_InsKey_W_Own_empty()
     var R, R2: Record "NB BLC Row" temporary; Res: Text; 
     begin
@@ -9019,15 +9874,6 @@ codeunit 50126 "NB BLC Tests"
     end;
 
     [Test]
-    procedure I_Key_Calc_OldStream()
-    var R, R2, Src: Record "NB BLC Row" temporary; Res: Text; O, O2: OutStream; A: RecordRef;
-    begin
-        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; R.CalcFields(Data); R.Data.CreateOutStream(O); R.Insert(); O.WriteText('Q');
-        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
-        Lib.Expect('Q[1] | abc[3] | -', Res);
-    end;
-
-    [Test]
     procedure I_FailIns_Calc_Write()
     var R, R2, Src: Record "NB BLC Row" temporary; Res: Text; O, O2: OutStream; A: RecordRef;
     begin
@@ -9042,6 +9888,24 @@ codeunit 50126 "NB BLC Tests"
     begin
         R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; R.Data.CreateOutStream(O); R.Key1 := 1; Lib.Write(R, 'pq'); Lib.Write(Src, 'xyz'); R.Data := Src.Data; O.WriteText('0123456'); Res += Lib.InHand(R) + ' | ' + Lib.Row(R, 1);
         Lib.Expect('0123456[7] | abc[3]', Res);
+    end;
+
+    [Test]
+    procedure Z_Key_Two()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; R.Data.CreateOutStream(O); O.WriteText('x'); R.Data.CreateOutStream(O2); O2.WriteText('y'); O.WriteText('z');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('yz[2] | abc[3] | none', Res);
+    end;
+
+    [Test]
+    procedure Y_Key_ClearTxt_Insert_Old()
+    var R, R2, Src: Record "NB BLC Row" temporary; Res, X: Text; O, O2: OutStream; A: RecordRef;
+    begin
+        R.Key1 := 1; R.Insert(); Lib.Fill(R, 'W', 'abc'); R.Key1 := 2; Clear(R.Data); Lib.Write(R, 'pq'); R.Data.CreateOutStream(O); O.WriteText('x'); R.Insert(); O.WriteText('Q');
+        Res := Lib.InHand(R) + ' | ' + Lib.Row(R, 1) + ' | ' + Lib.Row(R, 2);
+        Lib.Expect('xQ[2] | abc[3] | xq[2]', Res);
     end;
 
 }

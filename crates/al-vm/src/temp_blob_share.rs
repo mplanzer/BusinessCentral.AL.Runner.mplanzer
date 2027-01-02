@@ -488,11 +488,11 @@ impl Session {
                 }
                 _ => continue,
             };
-            // After a failed Insert nothing is left behind, and the row stored a Blob of its own all the same.
+            // After a failed Insert nothing is left behind.
             if let Some(rc) = open
                 .record
                 .upgrade()
-                .filter(|_| !left && al_builtins::stream_live_view::stored_apart(&b))
+                .filter(|_| !left && al_builtins::stream_live_view::stored_apart(&b, made, false))
             {
                 return Err(refusal(&*self.table(&rc)?, open.field));
             }
@@ -500,8 +500,11 @@ impl Session {
                 let same_key = same_key(&*self.table(&rc)?, &rc, &open);
                 let known = al_builtins::stream_live_view::position_known(&b, made);
                 let apart = self.note_write_apart(&b, &rc, open.field, same_key, false)?;
-                if !known
-                    || apart && (al_builtins::stream_live_view::stored_apart(&b) || got_unread(&rc, open.field, &b))
+                // On the key of the open, with no row that holds the Blob it left, main serves the write.
+                if !known && (apart || !same_key)
+                    || apart
+                        && (al_builtins::stream_live_view::stored_apart(&b, made, true)
+                            || got_unread(&rc, open.field, &b))
                 {
                     return Err(refusal(&*self.table(&rc)?, open.field));
                 }

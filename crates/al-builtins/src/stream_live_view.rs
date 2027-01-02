@@ -64,8 +64,12 @@ pub struct LiveView {
     pub(crate) read_before_write: bool,
     /// The record stored that copy, which a row holds then.
     left_stored: bool,
-    /// The record stored another content of the buffer it went on with: which row a later write reaches is not served.
-    stored_apart: bool,
+    /// The record left a Blob by `blob-new-after-failed-call` before it held this one, also through a Clear.
+    left_by_rule: bool,
+    /// `CalcFields` loaded that copy, or emptied it where there is no row.
+    calculated: bool,
+    /// An Insert stored another content than that copy's, or the Blob of a failed call ([`stored_apart`]).
+    stored_apart: Option<StoredApart>,
     /// The buffer is the new Blob a record got at a failed call (`blob_replaced::new_after_failed_call`);
     /// whether the row of a temporary record held the one before.
     after_failed_call: Option<bool>,
@@ -103,6 +107,15 @@ impl Clone for LiveView {
     fn clone(&self) -> Self {
         LiveView::default()
     }
+}
+
+/// What an Insert stored after the record left a Blob.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoredApart {
+    /// What `CalcFields` loaded; the buffer's `content_edits` at the Insert.
+    Calculated(u32),
+    /// A written or cleared Blob, or the one of a failed call.
+    Other,
 }
 
 impl LiveView {
@@ -390,10 +403,21 @@ pub fn left_copy(b: &BlobRef) -> bool {
     left_unread(b) || b.borrow().live_view.loaded_after_left()
 }
 
-/// Whether the record stored `b` after it left another buffer. In BC the row then holds a Blob of its own in most of the measured
-/// forms (a Clear, an empty text or a CalcFields before the Insert), which the runtime does not serve.
-pub fn stored_apart(b: &BlobRef) -> bool {
-    b.borrow().live_view.stored_apart
+/// Whether the record inserted `b` after it left another buffer, for a write of the OutStream `made`. In BC the row then holds a Blob
+/// of its own in most of the measured forms (corpus PR 3304, Blob_LeftRow_Insert_*), which the runtime does not serve: a write that
+/// main refuses stays refused. Main serves one through a stream opened between a `CalcFields` and the Insert, and, where the record
+/// left at a failed Insert (`held` is false: no row holds the Blob it left), all but the others after a `CalcFields`.
+pub fn stored_apart(b: &BlobRef, made: Option<u32>, held: bool) -> bool {
+    match b.borrow().live_view.stored_apart {
+        Some(StoredApart::Calculated(edits)) => made.is_none_or(|made| made > edits),
+        Some(StoredApart::Other) => held,
+        None => false,
+    }
+}
+
+/// Whether `b` is such a copy that the record did not write: a Modify leaves the row's Blob where it is.
+pub fn unwritten_copy(b: &BlobBuf) -> bool {
+    b.live_view.left_unread && !b.written
 }
 
 /// An assignment put another buffer in the place of `b` in its field, which the streams on a buffer the record left before would
@@ -443,6 +467,7 @@ pub(crate) fn cleared(b: &mut BlobBuf, fresh: &mut BlobBuf) {
         assume(Assumption::BlobNewAfterFailedCall);
     }
     fresh.live_view.stored_apart = b.live_view.stored_apart;
+    fresh.live_view.left_by_rule = b.live_view.left_by_rule;
     fresh.live_view.came_from = std::mem::take(&mut b.live_view.came_from);
     fresh.live_view.writers = (b.live_view.writers.0.clone(), true);
 }
@@ -478,11 +503,18 @@ pub fn read_from_row(b: &BlobBuf, row: &BlobBuf) {
 }
 
 /// The record that holds `b` stores it.
-pub fn saved(b: &mut BlobBuf) {
+pub fn saved(b: &mut BlobBuf, insert: bool) {
     let unread = b.live_view.left_unread && !b.loaded && !b.written;
     b.live_view.left_stored = b.live_view.left_unread;
-    b.live_view.stored_apart |= !unread && !b.live_view.came_from.is_empty();
-    if came_back(b) || (b.live_view.left_unread && !b.loaded && !b.written) {
+    if insert && !unread && b.live_view.left_by_rule {
+        b.live_view.stored_apart = Some(match b.live_view.calculated {
+            true => StoredApart::Calculated(b.content_edits),
+            false => StoredApart::Other,
+        });
+    }
+    // A first write shorter than the content it took the place of: without the rule the rest of that would be stored.
+    let shorter = b.live_view.left_unread && b.replaced_longer.is_some();
+    if came_back(b) || insert && (unread || shorter) {
         assume(Assumption::BlobNewAfterFailedCall);
     }
 }
@@ -515,7 +547,11 @@ pub fn left_for(old: &BlobRef, new: &BlobRef, assumption: Assumption) {
         came_from.retain(|(left, since)| left.strong_count() > 0 || Arc::strong_count(since) > 1);
     }
     came_from.push((Arc::downgrade(old), since.clone()));
-    new.borrow_mut().live_view.came_from = came_from;
+    {
+        let new = &mut new.borrow_mut().live_view;
+        new.came_from = came_from;
+        new.left_by_rule = view.left_by_rule || assumption == Assumption::BlobNewAfterFailedCall;
+    }
     view.changed();
     view.left_for = Some((Arc::downgrade(new), assumption));
     view.left_since = Some(since);
@@ -599,6 +635,7 @@ pub fn write_to_left(b: &BlobRef) {
 /// `CalcFields` loaded `bytes` into `buf` in place (InStreamBeforeBlobWrite.al:670): a stream past their end reads freed
 /// memory in BC (`refuse_read_past_end`).
 pub fn load_bytes(buf: &mut BlobBuf, bytes: Vec<u8>) {
+    buf.live_view.calculated = buf.live_view.left_by_rule;
     if buf.bytes != bytes {
         buf.live_view.reloads = buf.live_view.reloads.wrapping_add(1);
         // After CreateOutStream or a Clear the record would hold a buffer of its own without the rule too.

@@ -145,16 +145,23 @@ impl Session {
                 let differs = b.borrow().bytes != o.borrow().bytes || o.borrow().never_loaded_insert;
                 if Self::never_loaded(v) && differs {
                     al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::BlobNeverLoadedNotStored);
+                    if al_builtins::stream_live_view::unwritten_copy(&b.borrow()) {
+                        al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::BlobNewAfterFailedCall);
+                    }
                     let kept = al_builtins::stream::copy_blob(o, true);
                     // A row the assumption stored with no Blob keeps the mark that flags its reads.
                     kept.borrow_mut().never_loaded_insert = o.borrow().never_loaded_insert;
                     // A read of a temporary row gets its own copy, not the row's Blob (`load`).
                     kept.borrow_mut().persisted = rec.borrow().temp_id.is_some();
                     stored[i] = Value::Blob(kept);
+                } else if !differs && al_builtins::stream_live_view::unwritten_copy(&b.borrow()) {
+                    // The record holds a copy of the row's Blob since it left the row: a later write does not reach the row
+                    // (measured; grid wk14 Y_FailIns0_None_Modify_*, Y_FailIns0_Calc_Modify_*).
+                    stored[i] = old[i].clone();
                 }
             }
         }
-        Self::look_at_saved(rec);
+        Self::look_at_saved(rec, false);
         Self::mark_blobs_inserted(rec, stored, false);
     }
 
@@ -175,10 +182,10 @@ impl Session {
     }
 
     /// An Insert or Modify stores the Blobs of `rec` (assumption `blob-new-after-failed-call`).
-    fn look_at_saved(rec: &Rec) {
+    fn look_at_saved(rec: &Rec, insert: bool) {
         for v in &rec.borrow().fields {
             if let Value::Blob(b) = v {
-                al_builtins::stream_live_view::saved(&mut b.borrow_mut());
+                al_builtins::stream_live_view::saved(&mut b.borrow_mut(), insert);
             }
         }
     }
@@ -189,7 +196,7 @@ impl Session {
     /// `never_loaded_insert` only here, and the test is flagged only here: a failed Insert leaves no mark and no flag
     /// (codeunit 73783 F1 to F4).
     pub(crate) fn blobs_after_insert(rec: &Rec, t: &TableDef, empty_blob: bool, never_loaded: &[usize]) {
-        Self::look_at_saved(rec);
+        Self::look_at_saved(rec, true);
         for &i in never_loaded {
             al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::BlobNeverLoadedNotStored);
             if let Value::Blob(b) = &rec.borrow().fields[i] {

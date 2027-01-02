@@ -4176,8 +4176,6 @@
 86200 PX_Lookup_LkPageOverRel
 86200 PX_Lookup_LkWhere
 86200 PX_Lookup_SharedSecond
-86237 PX_TableNo_BareNamesInOnRun
-86237 PX_TableNo_BareNamesOutsideOnRun
 86307 PlainRegLabel_Peeked_OwnerRun
 86307 PlainRegLabel_Primed_OwnerRun
 86307 PlainRegLabel_RunBeforeShare_OwnerRun

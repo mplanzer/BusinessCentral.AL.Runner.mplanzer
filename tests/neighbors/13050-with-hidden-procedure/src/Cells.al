@@ -1,5 +1,5 @@
 // Neighbor shapes of `with R do` over a procedure of R that the code cannot access (assumption with-hidden-procedure).
-// The same tests as the corpus file WithStatementHiddenProcedure.al, which is to join corpus PR 3316. Every expected value
+// The same tests as the corpus file WithStatementHiddenProcedure.al, corpus PR 3358. Every expected value
 // was measured on BC 28.5.54976.60678.
 
 // local object: the access of its own procedures is under test

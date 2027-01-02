@@ -33,7 +33,8 @@ what the handler does before the close	locks	corpus-pr3353:"CEM Run Beside Tests
 what the handler does before the close	writes after it typed a value	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertAfterTyping
 what the handler does before the close	runs another page	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
 the page's row at the close of a typed value	as the page read it	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
-write pending before the run	yes	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_WriteBeforeRun
+write pending before the run	of another row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_WriteBeforeRun
+write pending before the run	of the page's row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOwnBefore
 write pending before the run	no	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
 kind of a further handler the test binds	none	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
 kind of a further handler the test binds	ConfirmHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Confirm

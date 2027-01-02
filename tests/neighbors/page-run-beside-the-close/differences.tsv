@@ -117,3 +117,7 @@ CEM Run Beside Tests::CardRun_Returns_QueryError_Settings	ASSUMED page-run-close
 CEM Run Beside Tests::CardRun_Returns_QueryError_StrMenu	ASSUMED page-run-close-beside (corpus PR 3353)
 CEM Run Beside Tests::CardRun_Returns_QueryError_ViaCodeunitInsert	ASSUMED page-run-close-beside (corpus PR 3353)
 CEM Run Beside Tests::CardRun_Returns_QueryError_WriteBeforeRun	ASSUMED page-run-close-beside (corpus PR 3353)
+CEM Run Beside Tests::CardRun_EditReturns_ModifyRecordError_ModifyOwnBefore	ASSUMED page-run-close-beside (corpus PR 3353)
+CEM Run Beside Tests::CardRun_Returns_CloseConfirm_ModifyOwnBefore	ASSUMED page-run-close-beside (corpus PR 3353)
+CEM Run Beside Tests::CardRun_Returns_CloseError_ModifyOwnBefore	ASSUMED page-run-close-beside (corpus PR 3353)
+CEM Run Beside Tests::CardRun_Returns_QueryError_ModifyOwnBefore	ASSUMED page-run-close-beside (corpus PR 3353)

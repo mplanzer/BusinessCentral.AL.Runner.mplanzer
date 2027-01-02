@@ -247,6 +247,15 @@ codeunit 88308 "CEM Run Beside Tests"
 
     [Test]
     [HandlerFunctions('CardRun')]
+    procedure CardRun_Returns_NoError_ModifyOwnBefore()
+    begin
+        Initialize();
+
+        RunCard('none', 0, 45, 'ran Q-card OK; C-card; R1=start/ (1 rows) L1=1 L2=2 | Dialog | returned | Q-card OK; C-card; | R1=start/ (1 rows) L1=1 L2=2');
+    end;
+
+    [Test]
+    [HandlerFunctions('CardRun')]
     procedure CardRun_Returns_QueryError_Nothing()
     begin
         Initialize();
@@ -714,6 +723,15 @@ codeunit 88308 "CEM Run Beside Tests"
     end;
 
     [Test]
+    [HandlerFunctions('CardRun')]
+    procedure CardRun_Returns_QueryError_ModifyOwnBefore()
+    begin
+        Initialize();
+
+        RunCard('query', 0, 45, 'ran Q-card OK; R1=start/ (1 rows) L1=1 L2=2 | Dialog | returned | Q-card OK; | R1=start/ (1 rows) L1=1 L2=2');
+    end;
+
+    [Test]
     [HandlerFunctions('CardRun,SettingsTaken')]
     procedure CardRun_Returns_QueryError_Settings()
     begin
@@ -787,6 +805,15 @@ codeunit 88308 "CEM Run Beside Tests"
 
     [Test]
     [HandlerFunctions('CardRun')]
+    procedure CardRun_Returns_CloseError_ModifyOwnBefore()
+    begin
+        Initialize();
+
+        RunCard('close', 0, 45, 'ran Q-card OK; C-card; R1=start/ (1 rows) L1=1 L2=2 | Dialog | returned | Q-card OK; C-card; | R1=start/ (1 rows) L1=1 L2=2');
+    end;
+
+    [Test]
+    [HandlerFunctions('CardRun')]
     procedure CardRun_Returns_CloseConfirm_InsertOther()
     begin
         Initialize();
@@ -837,6 +864,15 @@ codeunit 88308 "CEM Run Beside Tests"
         Initialize();
 
         RunCard('confirm', 0, 52, 'ran Q-card OK; C-card; R1=start/ (1 rows) L1=1 L2=2 L9=9 | Dialog | returned | Q-card OK; C-card; | R1=start/ (1 rows) L1=1 L2=2');
+    end;
+
+    [Test]
+    [HandlerFunctions('CardRun')]
+    procedure CardRun_Returns_CloseConfirm_ModifyOwnBefore()
+    begin
+        Initialize();
+
+        RunCard('confirm', 0, 45, 'ran Q-card OK; C-card; R1=start/ (1 rows) L1=1 L2=2 | Dialog | returned | Q-card OK; C-card; | R1=start/ (1 rows) L1=1 L2=2');
     end;
 
     [Test]
@@ -1080,6 +1116,15 @@ codeunit 88308 "CEM Run Beside Tests"
         Initialize();
 
         RunCard('modrec', 4, 52, 'ran M-card EDIT; R1=start/ (1 rows) L1=1 L2=2 L9=9 | Dialog | returned | M-card EDIT; | R1=start/ (1 rows) L1=1 L2=2');
+    end;
+
+    [Test]
+    [HandlerFunctions('CardRun')]
+    procedure CardRun_EditReturns_ModifyRecordError_ModifyOwnBefore()
+    begin
+        Initialize();
+
+        RunCard('modrec', 4, 45, 'ran M-card EDIT; R1=start/ (1 rows) L1=1 L2=2 | Dialog | returned | M-card EDIT; | R1=start/ (1 rows) L1=1 L2=2');
     end;
 
     [Test]
@@ -2069,7 +2114,7 @@ codeunit 88309 "CEM Beside"
                 end;
             4, 44, 63:
                 AddRow();
-            5, 62:
+            5, 45, 62:
                 begin
                     Row.Get('R1');
                     Row.Note := 'beside';

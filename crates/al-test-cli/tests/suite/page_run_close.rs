@@ -370,8 +370,6 @@ fn refused_with(o: &Outcome, reason: &str) {
 /// main's refusal of an error of OnClosePage at a close by an action or the platform.
 const ON_CLOSE_PAGE_REFUSED: &str =
     "an error in OnClosePage at a close by an action or a handler while the page closes";
-/// main's refusal of a page that stays open at the platform's close.
-const VETO_REFUSED: &str = "a page whose OnQueryClosePage refused the platform's close";
 /// main's refusal of a failed save at the platform's close of a page that is not modal.
 const SAVE_REFUSED: &str =
     "an error raised while the page saved its edited row as the platform closed it after the handler returned";
@@ -750,7 +748,7 @@ fn a_save_that_did_not_write_exactly_the_row_keeps_mains_outcome() {
 
 // Review round 2, MED 5: the handler's calls and the record. The pinned handlers do nothing, type Name, invoke OK or Cancel,
 // call Close or raise an error (corpus:"CEM Page Handler Tests"/CemCardRun, corpus:"CEM Page Handler Tests"/CemListRun, corpus:"CEM Page Handler Tests"/CemWizardRun), and every run gets the record (corpus:"CEM Runner"/RunCardStatic, corpus:"CEM Runner"/RunCardVariable, corpus:"CEM Runner"/RunWizard, corpus:"CEM Runner"/RunListStatic).
-// A page action invoked first (the wizard of al-runner issue 7480 included), a read, two typed values, a write by the handler,
+// A page action invoked first (the wizard of al-runner issue 7480 included), a read, two typed values,
 // another call before OK and a run without the record keep main's outcome.
 #[test]
 fn other_handler_calls_and_a_run_without_the_record_keep_mains_outcome() {
@@ -802,15 +800,6 @@ fn other_handler_calls_and_a_run_without_the_record_keep_mains_outcome() {
         15,
         "error=Dialog|RV handler error log=H; Q OK; C; C-done;  others=0 name=one",
     );
-    main_gives(
-        PINNED,
-        "CardH",
-        "card",
-        "none",
-        16,
-        "error=Dialog|RV handler error log=H;  others=1 name=one",
-    );
-    main_gives(PINNED, "CardH", "card", "c-error", 17, &refused(ON_CLOSE_PAGE_REFUSED));
     main_gives(PINNED, "CardH", "card", "c-error", 18, &refused(ON_CLOSE_PAGE_REFUSED));
     main_gives(
         PINNED,
@@ -915,8 +904,7 @@ fn other_error_sources_keep_mains_outcome() {
 }
 
 // Other pages, runs and rows than the cells measure keep main's outcome: a Worksheet, a List by a Page variable, a NavigatePage
-// by `Page.Run(Id, Rec)`, a handler error on a Card by a Page variable, a failed save on a Card by a Page variable or a List,
-// a typed value on a List, Cancel on a List, a typed value before the handler's error.
+// by `Page.Run(Id, Rec)`, a failed save on a Card by a Page variable or a List, a typed value on a List, a typed value before the handler's error.
 #[test]
 fn other_pages_runs_and_rows_keep_mains_outcome() {
     main_gives(
@@ -943,14 +931,6 @@ fn other_pages_runs_and_rows_keep_mains_outcome() {
         0,
         &refused(ON_CLOSE_PAGE_REFUSED),
     );
-    main_gives(
-        PINNED,
-        "CardH",
-        "card-var",
-        "none",
-        2,
-        "error=Dialog|RV handler error log=H;  others=0 name=one",
-    );
     main_gives(PINNED, "CardH", "card-var", "m-error", 6, &refused(SAVE_REFUSED));
     main_gives(PINNED, "ListH", "list", "m-error", 6, &refused(SAVE_REFUSED));
     main_gives(
@@ -963,14 +943,6 @@ fn other_pages_runs_and_rows_keep_mains_outcome() {
     );
     main_gives(
         PINNED,
-        "ListH",
-        "list",
-        "none",
-        3,
-        "error=TestActionNotFound|The built-in action = Cancel is not found on the page. log=H;  others=0 name=one",
-    );
-    main_gives(
-        PINNED,
         "CardH",
         "card",
         "none",
@@ -979,52 +951,118 @@ fn other_pages_runs_and_rows_keep_mains_outcome() {
     );
 }
 
-// No pin binds a MessageHandler or a ConfirmHandler (every test of corpus:"CEM Page Handler Tests" binds only its PageHandler): with
-// one bound, main's outcome stays.
+// What the handler does beside the close, a write pending before the run and further handlers bound change no cell
+// (assumption `page-run-close-beside`; corpus PR 3353, CemRunBesideTests.al, the test named in each row). A bound ConfirmHandler
+// answers the page's Confirm; a bound MessageHandler gets the error of OnQueryClosePage, and after OK the page is asked again.
+// The run stands in a TryFunction here, so the error the test reads is the handler's.
 #[test]
-fn a_bound_message_or_confirm_handler_keeps_mains_outcome() {
-    main_gives(PINNED, "CardH,MsgH", "card", "q-error", 0, &refused(VETO_REFUSED));
-    main_gives(PINNED, "CardH,MsgH", "card", "q-error", 1, &refused(VETO_REFUSED));
-    main_gives(
-        PINNED,
-        "CardH,MsgH",
-        "card",
-        "c-message",
-        0,
-        "returned log=H; Q OK; C; MSG; C-done;  others=0 name=one",
-    );
-    main_gives(
-        PINNED,
-        "CardH,ConfH",
-        "card",
-        "c-confirm",
-        0,
-        "returned log=H; Q OK; C; CONF; C-done;  others=0 name=one",
-    );
-    main_gives(
-        PINNED,
-        "CardH,ConfH",
-        "card",
-        "c-error",
-        0,
-        &refused(ON_CLOSE_PAGE_REFUSED),
-    );
-    main_gives(
-        PINNED,
-        "CardH,MsgH",
-        "card",
-        "c-error",
-        1,
-        &refused(ON_CLOSE_PAGE_REFUSED),
-    );
-    main_gives(
-        PINNED,
-        "CardH,MsgH",
-        "card",
-        "none",
-        2,
-        "error=Dialog|RV handler error log=H;  others=0 name=one",
-    );
+fn what_happens_beside_the_close_changes_no_cell() {
+    let handler_error = "error=Dialog|RV handler error log=H; Q OK; C; C-done;  others=0 name=one";
+    let returned = "returned log=H; Q OK; C;  others=0 name=one";
+    let cells = [
+        // CardRun_Error_NoError_InsertOther, CardRun_Returns_CloseError_InsertOther.
+        (
+            "CardH",
+            "card",
+            "none",
+            16,
+            "error=Dialog|RV handler error log=H; Q OK; C; C-done;  others=1 name=one",
+        ),
+        (
+            "CardH",
+            "card",
+            "c-error",
+            17,
+            "returned log=H; Q OK; C;  others=1 name=one",
+        ),
+        // CardRun_Returns_CloseError_InsertCommit, CardRun_Error_NoError_Commit.
+        ("CardH", "card", "c-error", 45, returned),
+        ("CardH", "card", "none", 46, handler_error),
+        // CardRun_Returns_CloseError_WriteBeforeRun, CardRun_Error_NoError_WriteBeforeRun, CardRun_EditReturns_QueryError_WriteBeforeRun;
+        // the page's own row written before: CardRun_Returns_CloseError_ModifyOwnBefore and its siblings.
+        ("CardH", "card-uncommitted", "c-error", 0, returned),
+        ("CardH", "card-uncommitted", "none", 2, handler_error),
+        (
+            "CardH",
+            "card-uncommitted",
+            "q-error",
+            6,
+            "returned log=H; M EDIT; T-mod EDIT; Q OK;  others=0 name=EDIT",
+        ),
+        (
+            "CardH",
+            "card-pretouch",
+            "c-error",
+            0,
+            "returned log=H; Q OK; C;  others=1 name=one",
+        ),
+        (
+            "CardH",
+            "card-pretouch",
+            "q-error",
+            6,
+            "returned log=H; M EDIT; T-mod EDIT; Q OK;  others=1 name=EDIT",
+        ),
+        // CardRun_Error_CloseError_Nothing, CardVarRun_Error_NoError_Nothing, ListRun_Cancel_NoError_Nothing.
+        (
+            "CardH",
+            "card",
+            "c-error",
+            2,
+            "error=Dialog|RV handler error log=H; Q OK; C;  others=0 name=one",
+        ),
+        ("CardH", "card-var", "none", 2, handler_error),
+        (
+            "ListH",
+            "list",
+            "none",
+            3,
+            "error=TestActionNotFound|The built-in action = Cancel is not found on the page. log=H; Q OK; C; C-done;  others=0 name=one",
+        ),
+        // CardRun_Returns_QueryError_Message, CardRun_Ok_QueryError_Message, CardRun_Ok_CloseError_Message, CardRun_Error_NoError_Message.
+        (
+            "CardH,MsgH",
+            "card",
+            "q-error",
+            0,
+            "returned log=H; Q OK; MSG;  others=0 name=one",
+        ),
+        (
+            "CardH,MsgH",
+            "card",
+            "q-error",
+            1,
+            "returned log=H; Q OK; MSG; Q OK; MSG;  others=0 name=one",
+        ),
+        (
+            "CardH,MsgH",
+            "card",
+            "c-error",
+            1,
+            "error=TestWrapped|One or more errors occurred while closing the page.\\\\RV close error log=H; Q OK; C;  others=0 name=one",
+        ),
+        ("CardH,MsgH", "card", "none", 2, handler_error),
+        (
+            "CardH,MsgH",
+            "card",
+            "c-message",
+            0,
+            "returned log=H; Q OK; C; MSG; C-done;  others=0 name=one",
+        ),
+        // CardRun_Returns_CloseConfirm_Confirm, CardRun_Returns_CloseError_Confirm.
+        (
+            "CardH,ConfH",
+            "card",
+            "c-confirm",
+            0,
+            "returned log=H; Q OK; C; CONF; C-done;  others=0 name=one",
+        ),
+        ("CardH,ConfH", "card", "c-error", 0, returned),
+    ];
+    for (handlers, run, source, mode, expected) in cells {
+        let o = outcome(PINNED, handlers, run, source, mode);
+        assert_eq!(o, obs(expected), "{handlers} {run} {source} {mode}");
+    }
 }
 
 // The record of the run: every pin gives the row with one filter, on its key (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_NoError `Row.Get('R1');
@@ -1076,7 +1114,6 @@ fn other_save_errors_keep_mains_refusal() {
 // close that then fails outside the pinned cells, is refused by OnQueryClosePage or writes is not pinned: refused.
 #[test]
 fn a_handler_error_then_an_unpinned_close_on_a_pinned_page_is_refused() {
-    refused_with(&card("c-error", 2), ON_CLOSE_PAGE_REFUSED);
     refused_with(&card("c-message", 2), ON_CLOSE_PAGE_REFUSED);
     refused_with(&card("q-veto", 2), HANDLER_ERROR_CLOSE_REFUSED);
     refused_with(&card("q-confirm", 2), HANDLER_ERROR_CLOSE_REFUSED);
@@ -1144,41 +1181,11 @@ const MOD_VAR: Shape = Shape {
 };
 
 // Review round 3, MED 1: the transaction. Every pin commits before the run (corpus:"CEM Help"/Setup `Commit()` in `Setup`,
-// corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_NoError) and nothing commits after it. An uncommitted write before the run and a Commit in the
-// handler, in a close trigger or in the codeunit the save calls keep main's outcome (measured with the main binary
+// corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_NoError) and nothing commits after it. A Commit in a close trigger or
+// in the codeunit the save calls keeps main's outcome (measured with the main binary
 // 2d19bd631, BC 27).
 #[test]
-fn an_uncommitted_write_before_the_run_or_a_commit_in_it_keeps_mains_outcome() {
-    let query_edit = "error=MissingUIHandler|Unhandled UI: Message RV query error log=H; M EDIT; T-mod EDIT; Q OK;  others=0 name=EDIT";
-    let handler_error = "error=Dialog|RV handler error log=H;  others=0 name=one";
-    main_gives(
-        PINNED,
-        "CardH",
-        "card-uncommitted",
-        "c-error",
-        0,
-        &refused(ON_CLOSE_PAGE_REFUSED),
-    );
-    main_gives(PINNED, "CardH", "card-uncommitted", "q-error", 6, query_edit);
-    main_gives(PINNED, "CardH", "card-uncommitted", "none", 2, handler_error);
-    main_gives(
-        PINNED,
-        "CardH",
-        "card-pretouch",
-        "c-error",
-        0,
-        &refused(ON_CLOSE_PAGE_REFUSED),
-    );
-    main_gives(
-        PINNED,
-        "CardH",
-        "card-pretouch",
-        "q-error",
-        6,
-        "error=MissingUIHandler|Unhandled UI: Message RV query error log=H; M EDIT; T-mod EDIT; Q OK;  others=1 name=EDIT",
-    );
-    main_gives(PINNED, "CardH", "card", "c-error", 45, &refused(ON_CLOSE_PAGE_REFUSED));
-    main_gives(PINNED, "CardH", "card", "none", 46, handler_error);
+fn a_commit_in_the_close_keeps_mains_outcome() {
     main_gives(PINNED, "CardH", "card", "c-commit", 0, &refused(ON_CLOSE_PAGE_REFUSED));
     main_gives(PINNED, "CardH", "card", "c-commit", 1, &refused(ON_CLOSE_PAGE_REFUSED));
     main_gives(

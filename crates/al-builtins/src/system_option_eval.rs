@@ -199,6 +199,20 @@ pub fn action(name: &str) -> Value {
     Value::Option(ordinal, members.clone())
 }
 
+/// The name of member `position`: of an Action also one AL cannot name. A blank or missing member of another option is as the
+/// list has it.
+pub fn member_name(members: &[String], position: i32) -> Option<&str> {
+    if crate::sysenum::is_action(members)
+        && let Some(name) = hidden_name(members, position)
+    {
+        return Some(name);
+    }
+    usize::try_from(position)
+        .ok()
+        .and_then(|i| members.get(i))
+        .map(String::as_str)
+}
+
 /// The name `Format` shows for member `name` of these members when another member has its ordinal first: Updated is the code
 /// 200 of Get and shows as Get (corpus:"LT SO Eval Hidden Members"/WebServiceActionResultCode_FormatOfMembers WebServiceActionResultCode_FormatOfMembers `Updated`
 /// `Get/Get/200/200`).

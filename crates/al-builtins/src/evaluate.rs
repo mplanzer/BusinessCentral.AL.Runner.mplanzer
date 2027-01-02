@@ -14,6 +14,7 @@ mod filter_text;
 mod format_number;
 mod guid_hex_groups;
 use duration::duration;
+pub mod into_variant;
 mod option_blank;
 mod option_text;
 mod platform_options;

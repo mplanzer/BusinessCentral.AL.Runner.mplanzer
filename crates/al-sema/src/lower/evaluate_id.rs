@@ -46,6 +46,10 @@ impl Lowerer<'_> {
         if matches!(self.ty_of(a), Ty::Date | Ty::DateTime) && matches!(self.res(a), Some(Res::Local(_))) {
             return "System.EvaluateDateVariable#1";
         }
+        // A Variant target: what it holds decides (al-builtins `evaluate/into_variant.rs`).
+        if matches!(self.ty_of(a), Ty::Variant) {
+            return "System.EvaluateVariant#1";
+        }
         // An Enum target: the blank-text readers of al-builtins `evaluate::enum_text` tell a variable of the routine's `var`
         // section, a record field named directly and another variable apart (corpus:"LT NB Evaluate",
         // corpus:"LT OBC Evaluate"/OBC_Enum_Last; al-runner issue 8356). Another variable is a global, a parameter, the named

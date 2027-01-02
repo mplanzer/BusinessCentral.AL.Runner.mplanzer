@@ -1228,6 +1228,12 @@ impl Lowerer<'_> {
                     Ok(ir::Expr::Const(ir::Const::Enum(object as u32, value)))
                 }
                 Some(Res::OptionValue(i)) => match self.ty_of(n) {
+                    // `Action::RunObject` is 9 and `Action::RunSystem` 10 (corpus "DTY Action Values
+                    // Tests"/Members_VariantToInteger_IsTheirNumber).
+                    Ty::Option(m) if i >= 9 && al_builtins::sysenum::is_action(&m) => {
+                        self.assume(al_builtins::assumptions::Assumption::ActionOptionValues);
+                        Ok(ir::Expr::Const(ir::Const::Option(i, m)))
+                    }
                     Ty::Option(m) => Ok(ir::Expr::Const(ir::Const::Option(i, m))),
                     Ty::Builtin(b) if al_builtins::sysenum::members(&b).is_some() => Ok(ir::Expr::Const(
                         ir::Const::Option(i, al_builtins::sysenum::option_members(&b).expect("checked")),

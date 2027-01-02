@@ -17,6 +17,7 @@ mod variant_raises;
 mod variant_records;
 pub(crate) mod variant_scalars;
 
+pub(crate) use action::into_boolean as action_into_boolean;
 pub use action::{FIELD_INTO_ACTION, INTO_ACTION};
 pub use arith::arith_cell;
 pub(crate) use arith::datetime_fraction_error;

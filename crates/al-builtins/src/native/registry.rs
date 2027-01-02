@@ -194,6 +194,10 @@ pub(super) const REGISTRY: &[(&str, NativeFn)] = &[
         "System.EvaluateMemberlessVarOptionElement#1",
         crate::evaluate::evaluate_memberless_var_option_element,
     ),
+    (
+        "System.EvaluateVariant#1",
+        crate::evaluate::into_variant::evaluate_into_variant,
+    ),
     ("System.EvaluateBounded#1", crate::evaluate::evaluate_bounded),
     ("System.EvaluateDateVariable#1", crate::evaluate::evaluate_variable),
     ("System.EvaluateEnumField#1", crate::evaluate::evaluate_enum_field),

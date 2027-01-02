@@ -36,6 +36,11 @@ pub(super) fn reading_number(
     if let Some(n) = pinned_number(number, target, variable_option) {
         return Ok(n);
     }
+    // An Action reads alike with every number (corpus "DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike; its reader marks
+    // assumption `action-option-values`).
+    if matches!(number, 1 | 3 | 4 | 10) && matches!(target, Value::Option(_, m) if crate::sysenum::is_action(m)) {
+        return Ok(0);
+    }
     // BC reads a Decimal, Integer, Time and Boolean under de-DE as without a region, as the readers of 0 do here.
     let region_reads = crate::format::en_us_session(c)
         || german_document(c)

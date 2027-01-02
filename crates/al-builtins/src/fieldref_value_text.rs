@@ -14,13 +14,13 @@ pub fn fieldref_value_into_text(
 ) -> Option<Result<Value, Signal>> {
     if let (Value::Option(o, names), RtType::Text(_) | RtType::Code(_)) = (v, t) {
         // The Option a FieldRef hands out carries its captions; an ordinal past them is not pinned.
-        let Some(caption) = usize::try_from(*o).ok().and_then(|i| names.get(i)) else {
+        let Some(caption) = crate::system_option_eval::member_name(names, *o) else {
             return Some(Err(Signal::unsupported(format!(
                 "FieldRef.Value of Option ordinal {o} without a caption into a {}",
                 crate::describe::Describe::describe(t)
             ))));
         };
-        return Some(crate::ops::convert(Value::Text(caption.as_str().into()), t));
+        return Some(crate::ops::convert(Value::Text(caption.into()), t));
     }
     crate::ops::number_into_text_field(v, t, ctx)
 }

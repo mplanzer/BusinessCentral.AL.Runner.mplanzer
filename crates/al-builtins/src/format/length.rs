@@ -21,6 +21,12 @@ pub(super) fn rest(v: &Value, standard: i32, s: String, length: i32, language: i
     if length == 0 {
         return Ok(s);
     }
+    // An Action: cut to a length of either sign, padded on the right in a longer positive one, kept in a longer negative one
+    // (corpus "DTY Action Values Tests"/Format_Lengths).
+    if matches!(v, Value::Option(_, m) if crate::sysenum::is_action(m)) {
+        crate::assumptions::assume(crate::assumptions::Assumption::ActionOptionValues);
+        return Ok(crate::formatstr::action::in_length(s, length));
+    }
     if measured(v, standard, fit, length > 0)
         || measured_length(v, standard, chars, length)
         || date_standard_cell(v, standard, fit, length > 0, language)

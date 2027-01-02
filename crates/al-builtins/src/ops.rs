@@ -755,6 +755,9 @@ fn convert_rare(v: Value, t: &RtType) -> Result<Value, Signal> {
         // A Variant holding true assigned to a Decimal is 1 (corpus:"LT Variant Time Enum":
         // Variant_CodeAndOtherTypes_ToDecimal `boolean`); false is not pinned.
         (Value::Boolean(true), RtType::Decimal) => Ok(Value::Decimal(Decimal::ONE)),
+        (Value::Option(ordinal, members), RtType::Boolean) if crate::sysenum::is_action(members) => {
+            Ok(crate::conv::action_into_boolean(*ordinal))
+        }
         // A Variant holding a Text or Code assigned to a Decimal reads the text. Pinned: `-111.69`, `5`, `1,000.5`, `1,000`,
         // `100,5` (commas drop out), ` 7 ` (blanks around) read; an empty text, letters only and `1e3` raise
         // (corpus:"LT Variant Time Enum"/Variant_Text_ToDecimal, format-evaluate/

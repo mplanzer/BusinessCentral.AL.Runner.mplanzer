@@ -49,6 +49,7 @@ const PLAIN_SYSTEM: &[&str] = &[
     "EvaluateMemberlessVarOptionElement",
     "EvaluateOptionField",
     "EvaluateVariableOption",
+    "EvaluateVariant",
     "Format",
     "FormatAutoFormatField",
     "FormatDecimalField",

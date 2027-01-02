@@ -129,7 +129,8 @@ pub(super) fn format(
     Ok(in_length(out, length))
 }
 
-fn in_length(text: String, length: i32) -> String {
+/// `text` cut to the length, and padded on the right to a positive one.
+pub(crate) fn in_length(text: String, length: i32) -> String {
     let width = length.unsigned_abs() as usize;
     match length {
         0 => text,

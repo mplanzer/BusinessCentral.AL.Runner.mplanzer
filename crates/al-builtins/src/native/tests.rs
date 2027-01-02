@@ -190,6 +190,7 @@ fn every_registered_id_is_in_the_catalog() {
     // Ids lowering picks for a call of a catalog overload that needs another implementation (`Evaluate` into an Option variable).
     let derived = [
         "System.EvaluateVariableOption#1",
+        "System.EvaluateVariant#1",
         "System.EvaluateMemberlessVarOption#1",
         "System.EvaluateMemberlessVarOptionElement#1",
         "System.EvaluateBounded#1",

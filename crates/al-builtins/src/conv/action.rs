@@ -27,6 +27,13 @@ fn error(language: i32, code: &str, english: String, german: Option<&str>) -> Si
     }))
 }
 
+/// A Variant that holds an Action into a Boolean: No for None, Yes for every other member (corpus "DTY Action Values
+/// Tests"/Members_VariantToBoolean).
+pub(crate) fn into_boolean(ordinal: i32) -> Value {
+    assume(Assumption::ActionOptionValues);
+    Value::Boolean(ordinal != 0)
+}
+
 /// A Variant that holds an Action gives it. Any other content raises, also an Option with the same member names.
 pub(super) fn from_variant(language: i32, v: Value) -> Result<Value, Signal> {
     match &v {

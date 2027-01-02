@@ -800,7 +800,7 @@ impl Session {
     /// The name of the member an Option or Enum value holds.
     fn member_name(&self, v: &Value) -> Option<String> {
         match v {
-            Value::Option(o, names) => usize::try_from(*o).ok().and_then(|i| names.get(i)).cloned(),
+            Value::Option(o, names) => al_builtins::system_option_eval::member_name(names, *o).map(str::to_string),
             Value::Enum(id, o) => self.engine.program.objects.get(*id as usize).and_then(|obj| {
                 obj.enum_values
                     .iter()

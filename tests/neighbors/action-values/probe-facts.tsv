@@ -1,0 +1,63 @@
+# axis	value	cell
+Member	None	corpus-pr0:"DTY Action Values Tests"/Members_VariantToInteger_IsTheirNumber
+Member	RunObject	corpus-pr0:"DTY Action Values Tests"/Members_VariantToInteger_IsTheirNumber
+Member	RunSystem	corpus-pr0:"DTY Action Values Tests"/Members_VariantToInteger_IsTheirNumber
+Member	CloseOK	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+Member	FormHelp	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+Member	Print	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+Member	Preview	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+Member	ExcelDataset	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+EvaluateText	name	corpus-pr0:"DTY Action Values Tests"/Evaluate_NamesAlCannotName_GiveTheMember
+EvaluateText	other case	corpus-pr0:"DTY Action Values Tests"/Evaluate_OtherCase_GivesTheMember
+EvaluateText	beginning of a name	corpus-pr0:"DTY Action Values Tests"/Evaluate_BeginningOfAName_GivesTheFirstMember
+EvaluateText	number	corpus-pr0:"DTY Action Values Tests"/Evaluate_Numbers_GiveTheMember
+EvaluateText	number form	corpus-pr0:"DTY Action Values Tests"/Evaluate_NumberForms
+EvaluateText	blank	corpus-pr0:"DTY Action Values Tests"/Evaluate_BlankText_GivesNone
+EvaluateText	white space around	corpus-pr0:"DTY Action Values Tests"/Evaluate_WhiteSpaceAroundTheText_IsIgnored
+EvaluateText	other text	corpus-pr0:"DTY Action Values Tests"/Evaluate_OtherTexts_AreRejectedAndKeepTheValue
+EvaluateTarget	local variable	corpus-pr0:"DTY Action Values Tests"/Evaluate_Targets
+EvaluateTarget	global	corpus-pr0:"DTY Action Values Tests"/Evaluate_Targets
+EvaluateTarget	array element	corpus-pr0:"DTY Action Values Tests"/Evaluate_Targets
+EvaluateTarget	var parameter	corpus-pr0:"DTY Action Values Tests"/Evaluate_Targets
+EvaluateTarget	function result	corpus-pr0:"DTY Action Values Tests"/Evaluate_Targets
+EvaluateTarget	Variant	corpus-pr0:"DTY Action Values Tests"/Evaluate_VariantThatHoldsAnAction_IsRejected
+EvaluateResult	used	corpus-pr0:"DTY Action Values Tests"/Evaluate_OtherTexts_AreRejectedAndKeepTheValue
+EvaluateResult	unused	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_Raises
+EvaluateFormatNumber	0	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	1	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	2	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	3	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	4	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	9	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+EvaluateFormatNumber	10	corpus-pr0:"DTY Action Values Tests"/Evaluate_FormatNumbers_ReadAlike
+VariantContent	Integer	corpus-pr0:"DTY Action Values Tests"/VariantOfNumbers_IntoAction_Raises
+VariantContent	Option with the same names	corpus-pr0:"DTY Action Values Tests"/VariantOfNumbers_IntoAction_Raises
+VariantContent	Text	corpus-pr0:"DTY Action Values Tests"/VariantOfTexts_IntoAction_Raises
+VariantContent	Record	corpus-pr0:"DTY Action Values Tests"/VariantOfObjects_IntoAction_Raises
+VariantContent	blank	corpus-pr0:"DTY Action Values Tests"/VariantNeverAssigned_IntoAction_Raises
+VariantContent	Action	corpus-pr0:"DTY Action Values Tests"/VariantOfAction_IntoAction_KeepsTheMember
+FieldRefType	Boolean	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Integer	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	BigInteger	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Decimal	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Text	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Code	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Date	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Time	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	DateTime	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Duration	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Option	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+FieldRefType	Enum	corpus-pr0:"DTY Action Values Tests"/FieldRefValue_IntoAction
+StandardNumber	0	corpus-pr0:"DTY Action Values Tests"/Format_Lengths
+StandardNumber	1	corpus-pr0:"DTY Action Values Tests"/Format_Lengths
+StandardNumber	2	corpus-pr0:"DTY Action Values Tests"/Format_Lengths
+StandardNumber	9	corpus-pr0:"DTY Action Values Tests"/Format_Lengths
+StandardNumber	3	corpus-pr0:"DTY Action Values Tests"/Format_StandardNumbersThatDoNotExist_Raise
+FormatString	served codes	corpus-pr0:"DTY Action Values Tests"/FormatString_ServedStrings
+FormatString	other codes	corpus-pr0:"DTY Action Values Tests"/FormatString_Codes_Raise
+FormatString	served and other codes	corpus-pr0:"DTY Action Values Tests"/FormatString_CodesBesideOthers_Raise
+FormatString	incomplete code	corpus-pr0:"DTY Action Values Tests"/FormatString_IncompleteCodes_Raise
+FormatString	short name	corpus-pr0:"DTY Action Values Tests"/FormatString_ShortNamesOfTheServedCodes
+FormatString	spelling	corpus-pr0:"DTY Action Values Tests"/FormatString_SpellingsOfTheServedCodes
+ErrorLanguage	1033	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_Raises
+ErrorLanguage	1031	corpus-pr0:"DTY Action Values Tests"/Evaluate_Statement_RejectedText_German

@@ -1668,6 +1668,38 @@ mod tests {
         assert!(!take_hits().contains(&a));
     }
 
+    /// Rows with other values under two assumptions: a filter marks the one whose value answers it differently, not both.
+    #[test]
+    fn a_filter_marks_only_the_assumption_whose_other_value_answers_differently() {
+        use al_builtins::assumptions::{Assumption, take_hits};
+        let (long, upper) = (Assumption::LongObjectName, Assumption::PermissionSetObjectName);
+        let t = table();
+        let with = |a, id, name: &str, other: &str| {
+            Entry::ok(row(id, name))
+                .and_in(a, vec![1])
+                .with_other(a, vec![(1, Value::Text(other.into()))])
+        };
+        let m = Mat::new(&t, vec![with(long, 1, "aa", "aaz"), with(upper, 2, "BB", "Bb")]);
+        let count = |v: &str| {
+            let filter = FieldFilter {
+                equal_ends: None,
+                lang: al_builtins::filter::filter_language(),
+                field: 1,
+                expr: FilterExpr::Eq(Value::Text(v.into())),
+                group: 0,
+            };
+            take_hits();
+            let n = m.count(&t, &[filter]).unwrap();
+            let hits = take_hits();
+            (n, hits.contains(&long), hits.contains(&upper))
+        };
+        assert_eq!(count("aa"), (1, true, false));
+        assert_eq!(count("aaz"), (0, true, false));
+        assert_eq!(count("BB"), (1, false, true));
+        assert_eq!(count("Bb"), (0, false, true));
+        assert_eq!(count("cc"), (0, false, false));
+    }
+
     /// With a poisoned neighbor row (the band is then the whole table), a scan that filters or orders on an assumed column
     /// marks the assumed row only when every filter on a real column (the key, a known column of a poisoned row, a column
     /// outside the row's assumed ones) keeps the row.

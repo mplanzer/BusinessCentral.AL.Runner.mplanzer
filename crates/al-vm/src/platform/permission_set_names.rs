@@ -1,7 +1,7 @@
 //! The name of a permission set in AllObj and AllObjWithCaption, and what rests on assumption `permission-set-object-name`.
 //!
 //! "Object Name", from BC 29 on "Name", and "Object Caption" hold the name in upper case; the declared Caption is not read
-//! (corpus-pr99999:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase). Only ASCII names are served so: another
+//! (corpus-pr3368:"Test AllObj Virtual Table"/AllObj_PermissionSet_NameIsUpperCase). Only ASCII names are served so: another
 //! name stays as declared, with its caption.
 //!
 //! A read of such a value from a returned row marks the assumption when it differs from the declared one ([`value_mark`]). A

@@ -594,8 +594,8 @@ pub(super) fn entries(
 }
 
 /// The entry of `row`, the row of object `o` in platform table `t`, with the marks of its names. In AllObj and AllObjWithCaption
-/// a table declared `ObsoleteState = Removed` has no row (corpus-pr99999:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow,
-/// corpus-pr99999:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow): a read that would have found it is flagged.
+/// a table declared `ObsoleteState = Removed` has no row (corpus-pr3368:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow,
+/// corpus-pr3368:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow): a read that would have found it is flagged.
 fn listed(t: &TableDef, o: &ObjectHead, row: Row) -> Entry {
     let e = object_names::marked(t, o, Entry::ok(row));
     let table = match &*t.name {

@@ -1,0 +1,8 @@
+# gate: al-vm/src/translation_order.rs, steps and Step::counts. A caption in a file for Chinese without a region is refused before the gate (unplaced_neutral).
+file that gives the text	rule
+neutral file	rule
+translate attribute	rule
+source of the unit	rule
+original of the file	rule
+reader	rule
+kind of text	rule

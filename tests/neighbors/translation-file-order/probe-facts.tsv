@@ -1,0 +1,28 @@
+# axis	value	cell
+file that gives the text	the culture	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+file that gives the text	the primary language	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+file that gives the text	the neutral language	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_NeutralFile_BeforeThePrimaryFile
+file that gives the text	en-US	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_EnglishFile_InEveryLanguage
+file that gives the text	none	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_EnglishFile_InEveryLanguage
+neutral file	nl	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_NeutralFile_BeforeThePrimaryFile
+neutral file	de	corpus-pr2716:"LT XS Sibling Tests"/Captions_Read_OnlyDeFile_TranslatedUnder1031And3079And2055
+translate attribute	yes	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+translate attribute	missing	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+translate attribute	no	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+source of the unit	the declared text	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+source of the unit	an older text	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+original of the file	the name of the app	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+original of the file	another name	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_FileOfAnotherApp_EveryUnitCounts
+original of the file	missing	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_FileOfAnotherApp_EveryUnitCounts
+reader	Label	corpus-pr9999:"LT XS Sibling Tests"/Label_Read_OwnFiles_CultureThenPrimaryThenEnglish
+reader	FieldCaption	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_OwnFiles_CultureThenPrimaryThenEnglish
+reader	Format of an Enum	corpus-pr9999:"LT XS Sibling Tests"/EnumFormat_Read_OwnFiles_CultureThenPrimaryThenEnglish
+reader	Evaluate of an Enum	corpus-pr9999:"LT XS Sibling Tests"/Evaluate_Enum_CaptionInForceOnly
+reader	Format of an Option	corpus-pr9999:"LT XS Sibling Tests"/OptionFormat_Read_SameFilesAndUnits
+reader	control caption	corpus-pr9999:"LT XS Sibling Tests"/ControlCaption_Read_SameFilesAndUnits
+reader	page caption	corpus-pr9999:"LT XS Sibling Tests"/PageCaption_Read_SameFilesAndUnits
+reader	TableCaption	corpus-pr9999:"LT XS Sibling Tests"/TableCaption_Read_SameFilesAndUnits
+reader	RecordRef.Caption	corpus-pr9999:"LT XS Sibling Tests"/RecordRefCaption_Read_SameFilesAndUnits
+reader	query column	corpus-pr9999:"LT XS Sibling Tests"/ColumnCaption_Read_SameFilesAndUnits
+kind of text	caption	corpus-pr9999:"LT XS Sibling Tests"/FieldCaption_Read_NeutralFile_BeforeThePrimaryFile
+kind of text	Label	corpus-pr9999:"LT XS Sibling Tests"/Label_Read_NeutralFile_PassedOver

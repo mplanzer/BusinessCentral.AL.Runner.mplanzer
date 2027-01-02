@@ -2397,8 +2397,8 @@ pub enum SavesAtPartCall {
 /// The row a call on a part stored (`PageState::saved_by_part_call`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SavedAtPartCall {
-    /// The control that had the focus.
-    pub control: usize,
+    /// The control that had the focus; `None`: the focus went to the host, and BC stores what is typed into any control next.
+    pub control: Option<usize>,
     /// The row was new: the call inserted it.
     pub inserted: bool,
 }

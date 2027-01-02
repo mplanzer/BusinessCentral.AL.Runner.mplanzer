@@ -53,8 +53,14 @@ impl Session {
         with_args: bool,
         call: impl FnOnce(&mut Self) -> Result<Value, Signal>,
     ) -> Result<Value, Signal> {
-        if target.is_none() && part_host(st).is_some() {
-            return self.part_move_beside_failed_link(st, m, call);
+        if part_host(st).is_some() {
+            return match target {
+                None => self.part_move_beside_failed_link(st, m, call),
+                Some(ControlTarget::Filter) => {
+                    self.part_filter_beside_failed_link(st, step_of(m, target, with_args).is_some(), call)
+                }
+                Some(_) => call(self),
+            };
         }
         let running = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.save_asked.is_some());
         if !Self::failed_link_measured(st) || running || !self.closed_by_test(st) {
@@ -135,9 +141,10 @@ impl Session {
         Ok(Value::Null)
     }
 
-    /// The test call `m` on part `st` itself. A move that leaves no row saves nothing. Where the save fails, and after an edit that was
-    /// given up, BC keeps the part on its row: Next, Previous and the field searches answer No, Last Yes, First Yes on the first row and
-    /// No on another (`*_TwoLines_*`, `*_OneLine_*`). GoToKey and GoToRecord: `part_key_in_place_beside_failed_link`.
+    /// The test call `m` on part `st` itself. It saves the typed row only when it would leave it. Where that save fails, and after an edit
+    /// that was given up, BC keeps the part on its row: Last answers Yes, First Yes on the first row, every other move No, and a field
+    /// search raises nothing as a statement (`*_TwoLines_*`, `*_OneLine_*`, `*_ThreeLines_*`). GoToKey and GoToRecord:
+    /// `part_key_in_place_beside_failed_link`.
     fn part_move_beside_failed_link(
         &mut self,
         st: &St,
@@ -149,52 +156,43 @@ impl Session {
         let Some((host, index)) = part_host(st) else {
             return call(self);
         };
-        let moves = matches!(
-            m,
-            First | Last | Next | Previous | GoToKey | GoToRecord | FindFirstField | FindNextField | FindPreviousField
-        );
+        let step = matches!(m, First | Last | Next | Previous | FindNextField | FindPreviousField);
+        let moves = step || matches!(m, GoToKey | GoToRecord | FindFirstField);
         if !moves || !Self::failed_link_measured(&host) {
             return call(self);
         }
         let given_up = st.borrow().part_save_swallowed.is_some();
-        if given_up && !matches!(m, GoToKey | GoToRecord) {
-            let (on_first, _) = self.part_row_at_ends(st)?;
-            let answer = match m {
-                Previous | FindNextField | FindPreviousField => false,
-                Next if on_first => false,
-                Last if on_first => true,
-                First => on_first,
-                _ => {
-                    return unsupported(format!(
-                        "TestPart.{m} after the edit of its row was given up beside a failed link value (not pinned)"
-                    ));
-                }
-            };
-            assume(Assumption::PartLinkErrorSwallowed);
-            return Ok(Value::Boolean(answer));
+        if given_up && m == FindFirstField {
+            return unsupported(
+                "TestPart.FindFirstField after the edit of its row was given up beside a failed link value (not pinned)",
+            );
         }
-        if m == FindPreviousField && Self::swallowed_beside_failed_link(&host) && self.part_row_at_ends(st)?.0 {
-            // No row is above the first one, typed or not.
-            assume(Assumption::PartLinkErrorSwallowed);
-            return Ok(Value::Boolean(false));
-        }
-        if matches!(m, Previous | FindNextField | FindPreviousField) && self.part_edit_measured(st, &host) {
+        // No row is above the first one, typed or not, and none below the last one.
+        let search_ends = match m {
+            FindPreviousField => Self::swallowed_beside_failed_link(&host),
+            FindNextField => self.part_row_vetoed(st, &host, index)?,
+            _ => false,
+        };
+        if step && (given_up || search_ends || self.part_edit_measured(st, &host)) {
             let (on_first, on_last) = self.part_row_at_ends(st)?;
-            let leaves = if m == FindNextField { !on_last } else { !on_first };
-            if !leaves || self.part_stays_after_save(st, &host)? {
+            let leaves = match m {
+                First | Previous | FindPreviousField => !on_first,
+                _ => !on_last,
+            };
+            let typed = !given_up && st.borrow().dirty;
+            if given_up || !leaves || typed && self.part_stays_after_save(st, &host)? {
                 assume(Assumption::PartLinkErrorSwallowed);
-                return Ok(Value::Boolean(false));
+                return Ok(Value::Boolean(m == Last || m == First && on_first));
             }
+        }
+        if !matches!(m, GoToKey | GoToRecord) {
+            Self::refuse_after_lost_part_filter(st, &host)?;
         }
         let before = self.row_key(&self.page_rec(st))?;
         let answer = call(self)?;
         let key = self.row_key(&self.page_rec(st))?;
         if !open_pinned(&host) && st.borrow().cursor == Cursor::Row && !Self::same_values(&before, &key) {
-            let back = (host.borrow().failed_link.as_ref()).is_some_and(|l| {
-                l.veto_rows
-                    .iter()
-                    .any(|(i, k)| *i == index && Self::same_values(k, &key))
-            });
+            let back = self.part_row_vetoed(st, &host, index)?;
             if back {
                 return unsupported(
                     "a move of a part back to a row that OnModifyRecord answered false for, beside a failed link value (BC still shows the typed value, not implemented)",
@@ -223,11 +221,66 @@ impl Session {
             let (on_first, on_last) = self.part_row_at_ends(st)?;
             let leaves = !on_first || !own && !on_last;
             if leaves && !self.part_stays_after_save(st, &host)? {
+                Self::refuse_after_lost_part_filter(st, &host)?;
                 return Ok(None);
             }
         }
         assume(Assumption::PartLinkErrorSwallowed);
         Ok(Some(own))
+    }
+
+    /// `call`, a test call on the filter of part `st`; `sets`: a filter, a key or an order. It asks for the save of the typed row, and where
+    /// that fails or the edit was given up before, BC drops it (`*_QuietFilter*` and `*_QuietAscending*` of "PGF Host Save Error Tests").
+    fn part_filter_beside_failed_link(
+        &mut self,
+        st: &St,
+        sets: bool,
+        call: impl FnOnce(&mut Self) -> Result<Value, Signal>,
+    ) -> Result<Value, Signal> {
+        let Some((host, index)) = part_host(st) else {
+            return call(self);
+        };
+        if !Self::failed_link_measured(&host) {
+            return call(self);
+        }
+        if sets {
+            let given_up = st.borrow().part_save_swallowed.is_some();
+            if given_up || self.part_edit_measured(st, &host) && self.part_stays_after_save(st, &host)? {
+                assume(Assumption::PartLinkErrorSwallowed);
+                if let Some(link) = host.borrow_mut().failed_link.as_mut() {
+                    link.lost_part_filters.push(index);
+                }
+                return Ok(Value::Null);
+            }
+        }
+        Self::refuse_after_lost_part_filter(st, &host)?;
+        call(self)
+    }
+
+    /// Refuses what would show whether a filter that part `st` lost counts once its row is stored or left: no cell measures it.
+    fn refuse_after_lost_part_filter(st: &St, host: &St) -> Result<(), Signal> {
+        let index = part_host(st).map(|(_, i)| i);
+        let lost =
+            (host.borrow().failed_link.as_ref()).is_some_and(|l| l.lost_part_filters.iter().any(|&i| Some(i) == index));
+        if lost {
+            return unsupported(
+                "a move or a filter of a part after a filter that its failed save dropped, beside a failed link value (not pinned)",
+            );
+        }
+        Ok(())
+    }
+
+    /// Whether part `st`, control `index` of `host`, stands on a row that OnModifyRecord answered false for.
+    fn part_row_vetoed(&self, st: &St, host: &St, index: usize) -> Result<bool, Signal> {
+        if st.borrow().cursor != Cursor::Row {
+            return Ok(false);
+        }
+        let key = self.row_key(&self.page_rec(st))?;
+        Ok((host.borrow().failed_link.as_ref()).is_some_and(|l| {
+            l.veto_rows
+                .iter()
+                .any(|(i, k)| *i == index && Self::same_values(k, &key))
+        }))
     }
 
     /// Whether part `st` of `host` shows a typed row whose save has a measured form, beside a host without a typed row.
@@ -241,11 +294,38 @@ impl Session {
 
     /// Saves the typed row of part `st` before a move; whether the part stays on it because the save failed.
     fn part_stays_after_save(&mut self, st: &St, host: &St) -> Result<bool, Signal> {
+        let held = st.borrow().saved_by_part_call;
         self.save_at_part_call(host, st)?;
         let mut s = st.borrow_mut();
-        // The call is the part's own: the focus stays there, and the next edit is not held for Close.
-        s.saved_by_part_call = None;
-        Ok(s.dirty || s.part_save_swallowed.is_some())
+        // The call is the part's own: the focus stays there, and the next edit is held for Close only if it was before.
+        s.saved_by_part_call = held;
+        let stays = s.dirty || s.part_save_swallowed.is_some();
+        if let (true, None, Some((_, index))) = (s.dirty, held, s.host.as_ref()) {
+            if let Some(link) = host.borrow_mut().failed_link.as_mut() {
+                link.own_moves.push((*index, false));
+            }
+        }
+        Ok(stays)
+    }
+
+    /// Whether the last save of the typed row of part `st` was asked for by its own move and failed; `true`: typed into again since.
+    pub(super) fn own_move_of(st: &St) -> Option<bool> {
+        let (host, index) = part_host(st)?;
+        let host = host.borrow();
+        let moves = &host.failed_link.as_ref()?.own_moves;
+        moves.iter().find(|(i, _)| *i == index).map(|&(_, typed)| typed)
+    }
+
+    /// The test types into `st`, which can be a part that `own_move_of` tells about.
+    pub(in crate::pages) fn note_typing_after_own_move(st: &St) {
+        let Some((host, index)) = part_host(st) else {
+            return;
+        };
+        if let Some(link) = host.borrow_mut().failed_link.as_mut() {
+            for (_, typed) in link.own_moves.iter_mut().filter(|(i, _)| *i == index) {
+                *typed = true;
+            }
+        }
     }
 
     /// Whether the row part `st` shows is the first and the last one of its view.
@@ -281,6 +361,9 @@ impl Session {
     /// How often OK tries the failing save of the typed row of `part`: twice, once after a call on a part tried it
     /// (`*_LineTestField_LinesLast_Ok`). `None`: typed again since.
     fn tries_of_part_save(&self, host: &St, part: &St) -> Option<u8> {
+        if Self::own_move_of(part) == Some(false) {
+            return Some(2);
+        }
         let index = part.borrow().host.as_ref().map(|&(_, i)| i)?;
         let host = host.borrow();
         let tried = (host.failed_link.as_ref()?.tried_parts.iter()).find(|(i, _)| *i == index);
@@ -335,6 +418,7 @@ impl Session {
     pub(super) fn note_tried_part(host: &St, index: usize, stays: bool, fields: &[Value]) {
         if let Some(link) = host.borrow_mut().failed_link.as_mut() {
             link.tried_parts.retain(|(i, _)| *i != index);
+            link.own_moves.retain(|(i, _)| *i != index);
             if stays {
                 link.tried_parts.push((index, fields.to_vec()));
             }

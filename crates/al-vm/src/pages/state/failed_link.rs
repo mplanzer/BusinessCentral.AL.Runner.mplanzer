@@ -28,6 +28,8 @@ pub struct FailedLink {
     pub vetoed: Vec<Option<usize>>,
     /// The rows of parts that OnModifyRecord answered false for, by part and key: BC still shows the typed values there.
     pub veto_rows: Vec<(usize, Vec<Value>)>,
+    /// The parts (their controls) that dropped a filter, a key or an order because the save of their row failed.
+    pub lost_part_filters: Vec<usize>,
     /// The last call that stored the host's row took the focus to a part: the next edit is not held for Close.
     pub focus_moved: bool,
     /// What asks for the save of the host's row that runs now; `None`: a call on a part without a write to a row, or another step.
@@ -40,6 +42,8 @@ pub struct FailedLink {
     pub filter_lost: bool,
     /// The parts whose typed row stays after a failed save, with its values.
     pub tried_parts: Vec<(usize, Vec<Value>)>,
+    /// The parts among them whose own move asked for that save, so that the focus is still there; `true`: typed into again since.
+    pub own_moves: Vec<(usize, bool)>,
 }
 
 impl FailedLink {

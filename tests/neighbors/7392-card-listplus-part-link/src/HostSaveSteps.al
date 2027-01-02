@@ -1439,6 +1439,180 @@ codeunit 78750 "NFL Host Save Steps"
     end;
 
     [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietFindNext_Statement()
+    begin
+        CardWalks('QTwo,q:error,LLast,QFindNZS,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFindNZS={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_QuietFindNext_Statement()
+    begin
+        CardWalks('QTwo,q:error,QFindNZS,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QFindNZS={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_SecondLineError_QuietFindPrevious_Statement()
+    begin
+        CardWalks('QTwo,QNext,q:error,QFindPZS,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q] q:error={}[n,-,q+q] QFindPZS={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_QuietLast()
+    begin
+        CardWalks('QTwo,q:error,QLast,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QLast=Yes{QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineNoError_QuietFirst()
+    begin
+        CardWalks('QTwo,q:ok,QFirst,QRow,q:fine,LLast,close', 'q:ok={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=ok{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietFilterOther()
+    begin
+        CardWalks('QTwo,q:error,LLast,QF2,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF2={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_QuietFilterOther()
+    begin
+        CardWalks('QTwo,q:error,QF2,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QF2={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietFilterOther()
+    begin
+        CardWalks('QTwo,q:testfield,QF2,QRow,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] QF2={QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietAscending()
+    begin
+        CardWalks('QTwo,q:error,LLast,QFA,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFA={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietSortKey()
+    begin
+        CardWalks('QTwo,q:error,LLast,QFK,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFK={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_ThreeLines_SecondLineError_LinesLast_QuietNext()
+    begin
+        CardWalks('QThree,QNext,q:error,LLast,QNext,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QNext=No{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Card_ThreeLines_SecondLineError_LinesLast_QuietLast()
+    begin
+        CardWalks('QThree,QNext,q:error,LLast,QLast,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QLast=Yes{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Card_ThreeLines_SecondLineError_LinesLast_QuietFirst()
+    begin
+        CardWalks('QThree,QNext,q:error,LLast,QFirst,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QFirst=No{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietNext_TypeNote_LinesLast()
+    begin
+        CardWalks('QTwo,q:testfield,QNext,n:ok,LLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] LLast=No{MOD(ok)}[ok,-,q+q] close={QMOD(testfield)}[ok,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietNext_TypeNote_TypedAgain_LinesLast()
+    begin
+        CardWalks('QTwo,q:testfield,QNext,n:ok,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] q:fine={MOD(ok)}[ok,-,q+q] LLast=No{QMOD(fine)}[ok,-,fine+q] close={}[ok,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietNext_Ok()
+    begin
+        CardWalks('QTwo,q:testfield,QNext,HOK,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] HOK={QMOD(testfield) QMOD(testfield)}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietKeyOther_TypeNote_LinesLast()
+    begin
+        CardWalks('QTwo,q:testfield,QKey2,n:ok,LLast,close', 'q:testfield={}[n,-,q+q] QKey2=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] LLast=No{MOD(ok)}[ok,-,q+q] close={QMOD(testfield)}[ok,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietFilterOther_QuietNext()
+    begin
+        CardWalks('QTwo,q:error,LLast,QF2,QNext,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF2={}[n,-,q+q] QNext=No{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietFilterOwn_QuietLast()
+    begin
+        CardWalks('QTwo,q:error,LLast,QF1,QLast,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF1={}[n,-,q+q] QLast=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_QuietNext_TypeNote_HostLast()
+    begin
+        CardWalks('QTwo,q:testfield,QNext,n:fine,HLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:fine={QMOD(testfield)}[n,-,q+q] HLast=Yes{MOD(fine)}[fine,-,q+q] close={QMOD(testfield)}[fine,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_LinesLast_QuietNext_Ok()
+    begin
+        CardWalks('QTwo,q:testfield,LLast,QNext,HOK,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] HOK={QMOD(testfield)}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineError_LinesLast_QuietFilterAll_QuietFirst()
+    begin
+        CardWalks('QTwo,q:error,LLast,QF0,QFirst,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF0={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_SecondLineError_LinesLast_QuietFilterOther_QuietLast()
+    begin
+        CardWalks('QTwo,QNext,q:error,LLast,QF1,QLast,QRow,close', 'QNext=Yes{}[n,-,q+q] q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF1={}[n,-,q+q] QLast=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_LinesLast_QuietAscending_QuietNext()
+    begin
+        CardWalks('QTwo,q:testfield,LLast,QFA,QNext,QRow,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QFA={QMOD(testfield)}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineTestField_LinesLast_QuietFilterOther()
+    begin
+        CardWalks('QTwo,q:testfield,LLast,QF2,QRow,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QF2={QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={QMOD(fine)}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_HostError_LinesLast_Typed_QuietFindPrevious()
+    begin
+        CardWalks('QTwo,n:error,LLast,n:fine,QFindP,QRow,q:fine,LLast,close', 'n:error={}[n,-,q+q] LLast=No{MOD(error)}[n,-,q+q] n:fine={}[n,-,q+q] QFindP=No{}[n,-,q+q] QRow=q{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_HostTestField_LinesLast_Typed_QuietFindPrevious()
+    begin
+        CardWalks('QTwo,n:testfield,LLast,n:fine,QFindP,QRow,q:fine,LLast,close', 'n:testfield={}[n,-,q+q] LLast=No{MOD(testfield)}[n,-,q+q] n:fine={}[n,-,q+q] QFindP=No{}[n,-,q+q] QRow=q{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={MOD(fine) QMOD(fine)}[fine,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_TwoLines_LineVeto_QuietFirst()
+    begin
+        CardWalks('QTwo,q:veto,QFirst,QRow,q:fine,LLast,close', 'q:veto={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=veto{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Card_ThreeLines_SecondLineTestField_QuietNext()
+    begin
+        CardWalks('QThree,QNext,q:testfield,QNext,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:testfield={}[n,-,q+q+q] QNext=No{QMOD(testfield)}[n,-,q+q+q] QRow=testfield{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{QMOD(fine)}[n,-,q+fine+q] close={}[n,-,q+fine+q]');
+    end;
+
+    [Test]
     procedure Document_TwoLines_LineError_QuietKeyOther()
     begin
         DocumentWalks('QTwo,q:error,QKey2,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QKey2=No{QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
@@ -1570,6 +1744,180 @@ codeunit 78750 "NFL Host Save Steps"
         DocumentWalks('QTwo,n:error,LLast,QKey2,QRow,q:fine,LLast,close', 'n:error={}[n,-,q+q] LLast=No{MOD(error)}[n,-,q+q] QKey2=Yes{}[n,-,q+q] QRow=q{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
     end;
 
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietFindNext_Statement()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QFindNZS,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFindNZS={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_QuietFindNext_Statement()
+    begin
+        DocumentWalks('QTwo,q:error,QFindNZS,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QFindNZS={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_SecondLineError_QuietFindPrevious_Statement()
+    begin
+        DocumentWalks('QTwo,QNext,q:error,QFindPZS,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q] q:error={}[n,-,q+q] QFindPZS={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_QuietLast()
+    begin
+        DocumentWalks('QTwo,q:error,QLast,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QLast=Yes{QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineNoError_QuietFirst()
+    begin
+        DocumentWalks('QTwo,q:ok,QFirst,QRow,q:fine,LLast,close', 'q:ok={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=ok{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietFilterOther()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QF2,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF2={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_QuietFilterOther()
+    begin
+        DocumentWalks('QTwo,q:error,QF2,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] QF2={QMOD(error)}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietFilterOther()
+    begin
+        DocumentWalks('QTwo,q:testfield,QF2,QRow,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] QF2={QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietAscending()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QFA,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFA={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietSortKey()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QFK,QRow,q:fine,LLast,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QFK={}[n,-,q+q] QRow=error{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_ThreeLines_SecondLineError_LinesLast_QuietNext()
+    begin
+        DocumentWalks('QThree,QNext,q:error,LLast,QNext,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QNext=No{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Document_ThreeLines_SecondLineError_LinesLast_QuietLast()
+    begin
+        DocumentWalks('QThree,QNext,q:error,LLast,QLast,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QLast=Yes{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Document_ThreeLines_SecondLineError_LinesLast_QuietFirst()
+    begin
+        DocumentWalks('QThree,QNext,q:error,LLast,QFirst,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:error={}[n,-,q+q+q] LLast=No{QMOD(error)}[n,-,q+q+q] QFirst=No{}[n,-,q+q+q] QRow=error{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{}[n,-,q+q+q] close={}[n,-,q+q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietNext_TypeNote_LinesLast()
+    begin
+        DocumentWalks('QTwo,q:testfield,QNext,n:ok,LLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] LLast=No{MOD(ok)}[ok,-,q+q] close={QMOD(testfield)}[ok,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietNext_TypeNote_TypedAgain_LinesLast()
+    begin
+        DocumentWalks('QTwo,q:testfield,QNext,n:ok,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] q:fine={MOD(ok)}[ok,-,q+q] LLast=No{QMOD(fine)}[ok,-,fine+q] close={}[ok,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietNext_Ok()
+    begin
+        DocumentWalks('QTwo,q:testfield,QNext,HOK,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] HOK={QMOD(testfield) QMOD(testfield)}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietKeyOther_TypeNote_LinesLast()
+    begin
+        DocumentWalks('QTwo,q:testfield,QKey2,n:ok,LLast,close', 'q:testfield={}[n,-,q+q] QKey2=No{QMOD(testfield)}[n,-,q+q] n:ok={QMOD(testfield)}[n,-,q+q] LLast=No{MOD(ok)}[ok,-,q+q] close={QMOD(testfield)}[ok,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietFilterOther_QuietNext()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QF2,QNext,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF2={}[n,-,q+q] QNext=No{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietFilterOwn_QuietLast()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QF1,QLast,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF1={}[n,-,q+q] QLast=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_QuietNext_TypeNote_HostLast()
+    begin
+        DocumentWalks('QTwo,q:testfield,QNext,n:fine,HLast,close', 'q:testfield={}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] n:fine={QMOD(testfield)}[n,-,q+q] HLast=Yes{MOD(fine)}[fine,-,q+q] close={QMOD(testfield)}[fine,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_LinesLast_QuietNext_Ok()
+    begin
+        DocumentWalks('QTwo,q:testfield,LLast,QNext,HOK,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] HOK={QMOD(testfield)}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineError_LinesLast_QuietFilterAll_QuietFirst()
+    begin
+        DocumentWalks('QTwo,q:error,LLast,QF0,QFirst,QRow,close', 'q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF0={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_SecondLineError_LinesLast_QuietFilterOther_QuietLast()
+    begin
+        DocumentWalks('QTwo,QNext,q:error,LLast,QF1,QLast,QRow,close', 'QNext=Yes{}[n,-,q+q] q:error={}[n,-,q+q] LLast=No{QMOD(error)}[n,-,q+q] QF1={}[n,-,q+q] QLast=Yes{}[n,-,q+q] QRow=error{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_LinesLast_QuietAscending_QuietNext()
+    begin
+        DocumentWalks('QTwo,q:testfield,LLast,QFA,QNext,QRow,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QFA={QMOD(testfield)}[n,-,q+q] QNext=No{QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] close={QMOD(testfield)}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineTestField_LinesLast_QuietFilterOther()
+    begin
+        DocumentWalks('QTwo,q:testfield,LLast,QF2,QRow,q:fine,LLast,close', 'q:testfield={}[n,-,q+q] LLast=No{QMOD(testfield)}[n,-,q+q] QF2={QMOD(testfield)}[n,-,q+q] QRow=testfield{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={QMOD(fine)}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_HostError_LinesLast_Typed_QuietFindPrevious()
+    begin
+        DocumentWalks('QTwo,n:error,LLast,n:fine,QFindP,QRow,q:fine,LLast,close', 'n:error={}[n,-,q+q] LLast=No{MOD(error)}[n,-,q+q] n:fine={}[n,-,q+q] QFindP=No{}[n,-,q+q] QRow=q{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={}[n,-,q+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_HostTestField_LinesLast_Typed_QuietFindPrevious()
+    begin
+        DocumentWalks('QTwo,n:testfield,LLast,n:fine,QFindP,QRow,q:fine,LLast,close', 'n:testfield={}[n,-,q+q] LLast=No{MOD(testfield)}[n,-,q+q] n:fine={}[n,-,q+q] QFindP=No{}[n,-,q+q] QRow=q{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{}[n,-,q+q] close={MOD(fine) QMOD(fine)}[fine,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_TwoLines_LineVeto_QuietFirst()
+    begin
+        DocumentWalks('QTwo,q:veto,QFirst,QRow,q:fine,LLast,close', 'q:veto={}[n,-,q+q] QFirst=Yes{}[n,-,q+q] QRow=veto{}[n,-,q+q] q:fine={}[n,-,q+q] LLast=No{QMOD(fine)}[n,-,fine+q] close={}[n,-,fine+q]');
+    end;
+
+    [Test]
+    procedure Document_ThreeLines_SecondLineTestField_QuietNext()
+    begin
+        DocumentWalks('QThree,QNext,q:testfield,QNext,QRow,q:fine,LLast,close', 'QNext=Yes{}[n,-,q+q+q] q:testfield={}[n,-,q+q+q] QNext=No{QMOD(testfield)}[n,-,q+q+q] QRow=testfield{}[n,-,q+q+q] q:fine={}[n,-,q+q+q] LLast=No{QMOD(fine)}[n,-,q+fine+q] close={}[n,-,q+fine+q]');
+    end;
+
     // Main's answers: a page with a subscriber is a form no cell has, so the rules beside a failed link value do not reach it.
     [Test]
     procedure Subscribed_Error_QuietFirst_HostLast_Ok()
@@ -1592,8 +1940,13 @@ codeunit 78750 "NFL Host Save Steps"
     begin
         Seed();
         if Steps.StartsWith('QTwo,') then begin
-            SecondLine();
+            AddLine(20000);
             Steps := Steps.Substring(6);
+        end;
+        if Steps.StartsWith('QThree,') then begin
+            AddLine(20000);
+            AddLine(30000);
+            Steps := Steps.Substring(8);
         end;
         P.OpenEdit();
         Log.Take();
@@ -1684,6 +2037,20 @@ codeunit 78750 "NFL Host Save Steps"
                 end;
             StepName = 'QRow':
                 Answer := P.Quiet.Descr.Value();
+            StepName = 'QFindNZS':
+                P.Quiet.FindNextField(P.Quiet.Descr, 'none');
+            StepName = 'QFindPZS':
+                P.Quiet.FindPreviousField(P.Quiet.Descr, 'none');
+            StepName = 'QF0':
+                P.Quiet.Filter.SetFilter("Line No.", '');
+            StepName = 'QF1':
+                P.Quiet.Filter.SetFilter("Line No.", '10000');
+            StepName = 'QF2':
+                P.Quiet.Filter.SetFilter("Line No.", '20000');
+            StepName = 'QFA':
+                P.Quiet.Filter.Ascending(false);
+            StepName = 'QFK':
+                P.Quiet.Filter.SetCurrentKey("Line No.");
             StepName = 'QFirst':
                 Answer := Format(P.Quiet.First());
             StepName = 'HNext':
@@ -1710,8 +2077,13 @@ codeunit 78750 "NFL Host Save Steps"
     begin
         Seed();
         if Steps.StartsWith('QTwo,') then begin
-            SecondLine();
+            AddLine(20000);
             Steps := Steps.Substring(6);
+        end;
+        if Steps.StartsWith('QThree,') then begin
+            AddLine(20000);
+            AddLine(30000);
+            Steps := Steps.Substring(8);
         end;
         P.OpenEdit();
         Log.Take();
@@ -1802,6 +2174,20 @@ codeunit 78750 "NFL Host Save Steps"
                 end;
             StepName = 'QRow':
                 Answer := P.Quiet.Descr.Value();
+            StepName = 'QFindNZS':
+                P.Quiet.FindNextField(P.Quiet.Descr, 'none');
+            StepName = 'QFindPZS':
+                P.Quiet.FindPreviousField(P.Quiet.Descr, 'none');
+            StepName = 'QF0':
+                P.Quiet.Filter.SetFilter("Line No.", '');
+            StepName = 'QF1':
+                P.Quiet.Filter.SetFilter("Line No.", '10000');
+            StepName = 'QF2':
+                P.Quiet.Filter.SetFilter("Line No.", '20000');
+            StepName = 'QFA':
+                P.Quiet.Filter.Ascending(false);
+            StepName = 'QFK':
+                P.Quiet.Filter.SetCurrentKey("Line No.");
             StepName = 'QFirst':
                 Answer := Format(P.Quiet.First());
             StepName = 'HNext':
@@ -1828,8 +2214,13 @@ codeunit 78750 "NFL Host Save Steps"
     begin
         Seed();
         if Steps.StartsWith('QTwo,') then begin
-            SecondLine();
+            AddLine(20000);
             Steps := Steps.Substring(6);
+        end;
+        if Steps.StartsWith('QThree,') then begin
+            AddLine(20000);
+            AddLine(30000);
+            Steps := Steps.Substring(8);
         end;
         P.OpenEdit();
         Log.Take();
@@ -1920,6 +2311,20 @@ codeunit 78750 "NFL Host Save Steps"
                 end;
             StepName = 'QRow':
                 Answer := P.Quiet.Descr.Value();
+            StepName = 'QFindNZS':
+                P.Quiet.FindNextField(P.Quiet.Descr, 'none');
+            StepName = 'QFindPZS':
+                P.Quiet.FindPreviousField(P.Quiet.Descr, 'none');
+            StepName = 'QF0':
+                P.Quiet.Filter.SetFilter("Line No.", '');
+            StepName = 'QF1':
+                P.Quiet.Filter.SetFilter("Line No.", '10000');
+            StepName = 'QF2':
+                P.Quiet.Filter.SetFilter("Line No.", '20000');
+            StepName = 'QFA':
+                P.Quiet.Filter.Ascending(false);
+            StepName = 'QFK':
+                P.Quiet.Filter.SetCurrentKey("Line No.");
             StepName = 'QFirst':
                 Answer := Format(P.Quiet.First());
             StepName = 'HNext':
@@ -1946,8 +2351,13 @@ codeunit 78750 "NFL Host Save Steps"
     begin
         Seed();
         if Steps.StartsWith('QTwo,') then begin
-            SecondLine();
+            AddLine(20000);
             Steps := Steps.Substring(6);
+        end;
+        if Steps.StartsWith('QThree,') then begin
+            AddLine(20000);
+            AddLine(30000);
+            Steps := Steps.Substring(8);
         end;
         P.OpenEdit();
         Log.Take();
@@ -2038,6 +2448,20 @@ codeunit 78750 "NFL Host Save Steps"
                 end;
             StepName = 'QRow':
                 Answer := P.Quiet.Descr.Value();
+            StepName = 'QFindNZS':
+                P.Quiet.FindNextField(P.Quiet.Descr, 'none');
+            StepName = 'QFindPZS':
+                P.Quiet.FindPreviousField(P.Quiet.Descr, 'none');
+            StepName = 'QF0':
+                P.Quiet.Filter.SetFilter("Line No.", '');
+            StepName = 'QF1':
+                P.Quiet.Filter.SetFilter("Line No.", '10000');
+            StepName = 'QF2':
+                P.Quiet.Filter.SetFilter("Line No.", '20000');
+            StepName = 'QFA':
+                P.Quiet.Filter.Ascending(false);
+            StepName = 'QFK':
+                P.Quiet.Filter.SetCurrentKey("Line No.");
             StepName = 'QFirst':
                 Answer := Format(P.Quiet.First());
             StepName = 'HNext':
@@ -2064,8 +2488,13 @@ codeunit 78750 "NFL Host Save Steps"
     begin
         Seed();
         if Steps.StartsWith('QTwo,') then begin
-            SecondLine();
+            AddLine(20000);
             Steps := Steps.Substring(6);
+        end;
+        if Steps.StartsWith('QThree,') then begin
+            AddLine(20000);
+            AddLine(30000);
+            Steps := Steps.Substring(8);
         end;
         P.OpenEdit();
         Log.Take();
@@ -2156,6 +2585,20 @@ codeunit 78750 "NFL Host Save Steps"
                 end;
             StepName = 'QRow':
                 Answer := P.Quiet.Descr.Value();
+            StepName = 'QFindNZS':
+                P.Quiet.FindNextField(P.Quiet.Descr, 'none');
+            StepName = 'QFindPZS':
+                P.Quiet.FindPreviousField(P.Quiet.Descr, 'none');
+            StepName = 'QF0':
+                P.Quiet.Filter.SetFilter("Line No.", '');
+            StepName = 'QF1':
+                P.Quiet.Filter.SetFilter("Line No.", '10000');
+            StepName = 'QF2':
+                P.Quiet.Filter.SetFilter("Line No.", '20000');
+            StepName = 'QFA':
+                P.Quiet.Filter.Ascending(false);
+            StepName = 'QFK':
+                P.Quiet.Filter.SetCurrentKey("Line No.");
             StepName = 'QFirst':
                 Answer := Format(P.Quiet.First());
             StepName = 'HNext':
@@ -2202,12 +2645,12 @@ codeunit 78750 "NFL Host Save Steps"
         exit('[' + Head.Note + ',' + Mark + ',' + Lines.Substring(2) + ']');
     end;
 
-    local procedure SecondLine()
+    local procedure AddLine(LineNo: Integer)
     var
         Line: Record "NFL Quiet Line";
     begin
         Line."Head Code" := 'H1';
-        Line."Line No." := 20000;
+        Line."Line No." := LineNo;
         Line.Descr := 'q';
         Line.Insert();
         Commit();

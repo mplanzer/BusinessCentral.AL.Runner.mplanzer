@@ -133,9 +133,11 @@ impl Session {
             swallowed: false,
             vetoed: Vec::new(),
             veto_rows: Vec::new(),
+            lost_part_filters: Vec::new(),
             step_failed: false,
             filter_lost: false,
             tried_parts: Vec::new(),
+            own_moves: Vec::new(),
             focus_moved: false,
             save_asked: None,
             read_again: false,
@@ -592,7 +594,9 @@ impl Session {
                     "a call on a part while another part holds a typed row, beside a link value that failed its validation as the host opened (not pinned)",
                 );
             }
-            self.store_early_flagged(host, &sibling, assumption, false)?;
+            // A part of the same table can show the row: its answers then rest on this save.
+            let shown = self.same_table(st, &sibling)?;
+            self.store_early_flagged(host, &sibling, assumption, shown)?;
         }
         Ok(())
     }
@@ -607,7 +611,20 @@ impl Session {
             let asked = h.failed_link.as_ref().and_then(|l| l.save_asked);
             asked.filter(|a| !h.dirty || !matches!(a, SaveAsked::HostStep | SaveAsked::HostKey))
         });
-        let asked = st.borrow().part_call_saving.is_some() || by_host.is_some();
+        let mut asked = st.borrow().part_call_saving.is_some() || by_host.is_some();
+        if let (false, Err(Signal::Error(_)), Some(typed_again)) = (asked, &saved, Self::own_move_of(st)) {
+            if typed_again {
+                return unsupported(
+                    "an error in the save of a row that the test typed again after a move of its part kept it, beside a failed link value (not pinned)",
+                );
+            }
+            // The test types into the host: BC asks once more and swallows that as well (`*_QuietNext_Type*`).
+            asked = true;
+            st.borrow_mut().saved_by_part_call = Some(SavedAtPartCall {
+                control: None,
+                inserted: false,
+            });
+        }
         if asked && self.save_form_measured(st) {
             self.refuse_swallow_beside_waiting_insert(&saved)?;
         }
@@ -619,6 +636,7 @@ impl Session {
                 assume(Assumption::PartLinkErrorSwallowed);
                 st.borrow_mut().dirty = false;
             }
+            let stored = self.holds_stored_values(st);
             let key = self.row_key(&self.page_rec(st))?;
             if let Some((host, part)) = part_host(st) {
                 Self::note_tried_part(&host, part, false, &[]);
@@ -626,6 +644,9 @@ impl Session {
                     link.note_veto(Some(part), vetoed);
                     if vetoed {
                         link.veto_rows.push((part, key));
+                    } else if stored {
+                        link.veto_rows
+                            .retain(|(p, k)| *p != part || !Self::same_values(k, &key));
                     }
                 }
             }
@@ -696,8 +717,8 @@ impl Session {
         let pending = h.failed_link.as_ref().is_some_and(|l| l.save_pending);
         let focus = h.focus;
         if moves_focus || pending {
-            h.saved_by_part_call = focus.map(|control| SavedAtPartCall {
-                control,
+            h.saved_by_part_call = focus.map(|idx| SavedAtPartCall {
+                control: Some(idx),
                 inserted: false,
             });
         }

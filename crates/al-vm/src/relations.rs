@@ -265,7 +265,7 @@ impl Session {
         Ok(None)
     }
 
-    /// Whether the column that `arm` of a mixed relation points at has the type of `field` and fits into it. With a longer one
+    /// Whether the column that `arm` of a mixed relation points at is a Code column and fits into `field`. With a longer one
     /// only the Validate of AL code is served: a page words the length error in its own way.
     fn mixed_column_fits(&self, field: Option<&ir::Field>, arm: &ir::RelationArm, reading: Reading<'_>) -> bool {
         let related = arm.table.and_then(|r| self.engine.tables[r].as_ref());
@@ -274,11 +274,10 @@ impl Session {
             arm.field.or(key).and_then(|p| r.fields.get(p))
         });
         match (field.map(|f| &f.ty), column.map(|c| &c.ty)) {
-            (Some(RtType::Code(f)), Some(RtType::Code(c))) | (Some(RtType::Text(f)), Some(RtType::Text(c))) => {
+            (Some(RtType::Code(f) | RtType::Text(f)), Some(RtType::Code(c))) => {
                 f.is_none() || c <= f || reading.al_validate
             }
-            (Some(RtType::Text(_)), Some(RtType::Code(_))) => true,
-            (Some(f), Some(c)) => f == c,
+            (Some(_), Some(_)) => false,
             // The reader refuses a table that is not there itself.
             _ => true,
         }

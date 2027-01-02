@@ -125,7 +125,8 @@ page 71600 "MRO Card"
     }
 }
 
-codeunit 71610 "MRO Served Tests"
+// A test after a refused one is flagged: first what both binaries pass, then what main refuses, then what stays refused.
+codeunit 71610 "MRO Unchanged Tests"
 {
     Subtype = Test;
     TestPermissions = Disabled;
@@ -145,6 +146,236 @@ codeunit 71610 "MRO Served Tests"
         Check(Line.FieldNo(CondPlain), Line.Kind::Y, 'ONLYB');
         Same(Seen, 'taken|MRO C|taken|');
     end;
+
+    [Test]
+    procedure Validate_OrderSame()
+    // Both extensions name one table.
+    var
+        Line: Record "MRO Line";
+    begin
+        Seed();
+        Check(Line.FieldNo(OrderSame), Line.Kind::X, 'ONLYA');
+        Check(Line.FieldNo(OrderSame), Line.Kind::X, 'ONLYB');
+        Same(Seen, 'taken|MRO C|');
+    end;
+
+    [Test]
+    procedure Validate_Listed()
+    // The lower object id stands first in this file: a clean pass before and after.
+    var
+        Line: Record "MRO Line";
+    begin
+        Seed();
+        Check(Line.FieldNo(Listed), Line.Kind::X, 'ONLYA');
+        Check(Line.FieldNo(Listed), Line.Kind::X, 'ONLYB');
+        Same(Seen, 'taken|MRO C|');
+    end;
+
+    [Test]
+    procedure Rename_NoRowHolds()
+    // No row holds the key: a clean pass before and after.
+    var
+        Line: Record "MRO Line";
+        Related: Record "MRO C";
+        Id: Integer;
+    begin
+        Seed();
+        Insert(Line.FieldNo(CondPlain), 1, Line.Kind::X, 'BOTH');
+        Insert(Line.FieldNo(CondPlain), 2, Line.Kind::Y, 'BOTH');
+        Related.Get('ONLYA');
+        Related.Rename('NEW');
+        for Id := 1 to 2 do begin
+            Line.Get(Id);
+            Seen += Line.CondPlain + '|';
+        end;
+        Same(Seen, 'BOTH|BOTH|');
+    end;
+
+    [Test]
+    procedure Rename_ConditionFails()
+    // The condition of the arm fails for the row: a clean pass before and after.
+    var
+        Line: Record "MRO Line";
+        Related: Record "MRO C";
+        Id: Integer;
+    begin
+        Seed();
+        Insert(Line.FieldNo(CondPlain), 1, Line.Kind::Y, 'BOTH');
+        Related.Get('BOTH');
+        Related.Rename('NEW');
+        for Id := 1 to 1 do begin
+            Line.Get(Id);
+            Seen += Line.CondPlain + '|';
+        end;
+        Same(Seen, 'BOTH|');
+    end;
+
+    [Test]
+    procedure Columns_Listed()
+    // The order of the file.
+    var
+        Line: Record "MRO Line";
+        FieldRow: Record Field;
+    begin
+        Seed();
+        FieldRow.Get(Database::"MRO Line", Line.FieldNo(Listed));
+        Seen := Format(FieldRow.RelationTableNo);
+        Same(Seen, '71601');
+    end;
+
+    [Test]
+    procedure Metadata_Listed()
+    // The order of the file: a clean pass before and after.
+    var
+        Line: Record "MRO Line";
+        Relations: Record "Table Relations Metadata";
+    begin
+        Seed();
+        Relations.SetRange("Table ID", Database::"MRO Line");
+        Relations.SetRange("Field No.", Line.FieldNo(Listed));
+        Relations.FindSet();
+        repeat
+            Seen += Format(Relations."Related Table ID") + '|';
+        until Relations.Next() = 0;
+        Same(Seen, '71601|71602|');
+    end;
+
+    [Test]
+    procedure Apps_Bare()
+    // P has the lower app id.
+    var
+        Line: Record "MRO Apps Line";
+        LineRef: RecordRef;
+    begin
+        Seed();
+        LineRef.GetTable(Line);
+        Seen := Format(LineRef.Field(Line.FieldNo(Bare)).Relation) + '|';
+        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
+        if TryCheck(LineRef, Line.FieldNo(Bare), 'ONLYA') then
+            Seen += 'taken|'
+        else
+            Seen += Related() + '|';
+        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
+        if TryCheck(LineRef, Line.FieldNo(Bare), 'ONLYB') then
+            Seen += 'taken|'
+        else
+            Seen += Related() + '|';
+        Same(Seen, '71700|taken|MRO A|');
+    end;
+
+    [Test]
+    procedure Apps_Owned()
+    // The own relation stands first: a clean pass before and after.
+    var
+        Line: Record "MRO Apps Line";
+        LineRef: RecordRef;
+    begin
+        Seed();
+        LineRef.GetTable(Line);
+        Seen := Format(LineRef.Field(Line.FieldNo(Owned)).Relation) + '|';
+        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
+        if TryCheck(LineRef, Line.FieldNo(Owned), 'ONLYA') then
+            Seen += 'taken|'
+        else
+            Seen += Related() + '|';
+        Same(Seen, '71700|taken|');
+    end;
+
+    local procedure Seed()
+    var
+        Line: Record "MRO Line";
+        A: Record "MRO A";
+        B: Record "MRO B";
+        C: Record "MRO C";
+        D: Record "MRO D";
+    begin
+        Seen := '';
+        Line.DeleteAll();
+        A.DeleteAll();
+        B.DeleteAll();
+        C.DeleteAll();
+        D.DeleteAll();
+        A.Code := 'ONLYA';
+        A.Insert();
+        A.Code := 'BOTH';
+        A.Insert();
+        B.Code := 'ONLYB';
+        B.Insert();
+        B.Code := 'BOTH';
+        B.Insert();
+        C.Code := 'ONLYA';
+        C.Insert();
+        C.Code := 'BOTH';
+        C.Insert();
+        D.Code := 'ONLYB';
+        D.Insert();
+        D.Code := 'BOTH';
+        D.Insert();
+        Commit();
+    end;
+
+    local procedure Check(FieldNo: Integer; Kind: Option; Value: Text)
+    var
+        Line: Record "MRO Line";
+        LineRef: RecordRef;
+    begin
+        Line.Kind := Kind;
+        LineRef.GetTable(Line);
+        if TryCheck(LineRef, FieldNo, Value) then
+            Seen += 'taken|'
+        else
+            Seen += Related() + '|';
+    end;
+
+    [TryFunction]
+    local procedure TryCheck(LineRef: RecordRef; FieldNo: Integer; Value: Text)
+    begin
+        if LineRef.Field(FieldNo).Type = FieldType::Integer then
+            LineRef.Field(FieldNo).Validate(7)
+        else
+            LineRef.Field(FieldNo).Validate(Value);
+    end;
+
+    /// The related table that the last error names, or the error.
+    local procedure Related(): Text
+    var
+        Words: Text;
+        Start: Integer;
+    begin
+        Words := 'cannot be found in the related table (';
+        Start := StrPos(GetLastErrorText(), Words);
+        if Start = 0 then
+            exit(GetLastErrorText());
+        Words := CopyStr(GetLastErrorText(), Start + StrLen(Words));
+        exit(CopyStr(Words, 1, StrPos(Words, ')') - 1));
+    end;
+
+    local procedure Insert(FieldNo: Integer; Id: Integer; Kind: Option; Value: Code[20])
+    var
+        Line: Record "MRO Line";
+        LineRef: RecordRef;
+    begin
+        Line.Id := Id;
+        Line.Kind := Kind;
+        LineRef.GetTable(Line);
+        LineRef.Field(FieldNo).Value := Value;
+        LineRef.Insert();
+    end;
+
+    local procedure Same(Actual: Text; Expected: Text)
+    begin
+        if Actual <> Expected then
+            Error('%1 instead of %2', Actual, Expected);
+    end;
+}
+
+codeunit 71611 "MRO Served Tests"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    var
+        Seen: Text;
 
     [Test]
     procedure Validate_PlainCond()
@@ -203,30 +434,6 @@ codeunit 71610 "MRO Served Tests"
         Check(Line.FieldNo(OrderPlain), Line.Kind::X, 'ONLYA');
         Check(Line.FieldNo(OrderPlain), Line.Kind::X, 'ONLYB');
         Same(Seen, 'MRO D|taken|');
-    end;
-
-    [Test]
-    procedure Validate_OrderSame()
-    // Both extensions name one table.
-    var
-        Line: Record "MRO Line";
-    begin
-        Seed();
-        Check(Line.FieldNo(OrderSame), Line.Kind::X, 'ONLYA');
-        Check(Line.FieldNo(OrderSame), Line.Kind::X, 'ONLYB');
-        Same(Seen, 'taken|MRO C|');
-    end;
-
-    [Test]
-    procedure Validate_Listed()
-    // The lower object id stands first in this file: a clean pass before and after.
-    var
-        Line: Record "MRO Line";
-    begin
-        Seed();
-        Check(Line.FieldNo(Listed), Line.Kind::X, 'ONLYA');
-        Check(Line.FieldNo(Listed), Line.Kind::X, 'ONLYB');
-        Same(Seen, 'taken|MRO C|');
     end;
 
     [Test]
@@ -313,45 +520,6 @@ codeunit 71610 "MRO Served Tests"
     end;
 
     [Test]
-    procedure Rename_NoRowHolds()
-    // No row holds the key: a clean pass before and after.
-    var
-        Line: Record "MRO Line";
-        Related: Record "MRO C";
-        Id: Integer;
-    begin
-        Seed();
-        Insert(Line.FieldNo(CondPlain), 1, Line.Kind::X, 'BOTH');
-        Insert(Line.FieldNo(CondPlain), 2, Line.Kind::Y, 'BOTH');
-        Related.Get('ONLYA');
-        Related.Rename('NEW');
-        for Id := 1 to 2 do begin
-            Line.Get(Id);
-            Seen += Line.CondPlain + '|';
-        end;
-        Same(Seen, 'BOTH|BOTH|');
-    end;
-
-    [Test]
-    procedure Rename_ConditionFails()
-    // The condition of the arm fails for the row: a clean pass before and after.
-    var
-        Line: Record "MRO Line";
-        Related: Record "MRO C";
-        Id: Integer;
-    begin
-        Seed();
-        Insert(Line.FieldNo(CondPlain), 1, Line.Kind::Y, 'BOTH');
-        Related.Get('BOTH');
-        Related.Rename('NEW');
-        for Id := 1 to 1 do begin
-            Line.Get(Id);
-            Seen += Line.CondPlain + '|';
-        end;
-        Same(Seen, 'BOTH|');
-    end;
-
-    [Test]
     procedure Columns_OrderPlain()
     var
         Line: Record "MRO Line";
@@ -377,19 +545,6 @@ codeunit 71610 "MRO Served Tests"
         if FieldRow.IsEmpty() then
             Seen := 'empty';
         Same(Seen, 'empty');
-    end;
-
-    [Test]
-    procedure Columns_Listed()
-    // The order of the file.
-    var
-        Line: Record "MRO Line";
-        FieldRow: Record Field;
-    begin
-        Seed();
-        FieldRow.Get(Database::"MRO Line", Line.FieldNo(Listed));
-        Seen := Format(FieldRow.RelationTableNo);
-        Same(Seen, '71601');
     end;
 
     [Test]
@@ -425,46 +580,6 @@ codeunit 71610 "MRO Served Tests"
     end;
 
     [Test]
-    procedure Metadata_Listed()
-    // The order of the file: a clean pass before and after.
-    var
-        Line: Record "MRO Line";
-        Relations: Record "Table Relations Metadata";
-    begin
-        Seed();
-        Relations.SetRange("Table ID", Database::"MRO Line");
-        Relations.SetRange("Field No.", Line.FieldNo(Listed));
-        Relations.FindSet();
-        repeat
-            Seen += Format(Relations."Related Table ID") + '|';
-        until Relations.Next() = 0;
-        Same(Seen, '71601|71602|');
-    end;
-
-    [Test]
-    procedure Apps_Bare()
-    // P has the lower app id.
-    var
-        Line: Record "MRO Apps Line";
-        LineRef: RecordRef;
-    begin
-        Seed();
-        LineRef.GetTable(Line);
-        Seen := Format(LineRef.Field(Line.FieldNo(Bare)).Relation) + '|';
-        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
-        if TryCheck(LineRef, Line.FieldNo(Bare), 'ONLYA') then
-            Seen += 'taken|'
-        else
-            Seen += Related() + '|';
-        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
-        if TryCheck(LineRef, Line.FieldNo(Bare), 'ONLYB') then
-            Seen += 'taken|'
-        else
-            Seen += Related() + '|';
-        Same(Seen, '71700|taken|MRO A|');
-    end;
-
-    [Test]
     procedure Apps_Mixed()
     // P has a condition, Q has none.
     var
@@ -485,24 +600,6 @@ codeunit 71610 "MRO Served Tests"
         else
             Seen += Related() + '|';
         Same(Seen, '71700|MRO A|taken|');
-    end;
-
-    [Test]
-    procedure Apps_Owned()
-    // The own relation stands first: a clean pass before and after.
-    var
-        Line: Record "MRO Apps Line";
-        LineRef: RecordRef;
-    begin
-        Seed();
-        LineRef.GetTable(Line);
-        Seen := Format(LineRef.Field(Line.FieldNo(Owned)).Relation) + '|';
-        LineRef.Field(Line.FieldNo(Kind)).Value := 0;
-        if TryCheck(LineRef, Line.FieldNo(Owned), 'ONLYA') then
-            Seen += 'taken|'
-        else
-            Seen += Related() + '|';
-        Same(Seen, '71700|taken|');
     end;
 
     [Test]
@@ -616,8 +713,7 @@ codeunit 71610 "MRO Served Tests"
     end;
 }
 
-// A test after a refused one is flagged, so these stand last.
-codeunit 71611 "MRO Refused Tests"
+codeunit 71612 "MRO Refused Tests"
 {
     Subtype = Test;
     TestPermissions = Disabled;

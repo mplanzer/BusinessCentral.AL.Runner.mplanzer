@@ -90,13 +90,17 @@ fn an_arm_of_another_form_is_assumed() {
 }
 
 #[test]
-fn a_field_of_another_kind_is_assumed() {
+fn a_field_of_another_kind_is_assumed_or_has_no_arms() {
     let relation = format!("TableRelation = {COND};");
+    let text = format!("field(10; Ref; Text[20]) {{ {relation} }}");
+    assert_eq!(mix(&text, &[(50110, "B")]), Assumed);
     for field in [
-        format!("field(10; Ref; Text[20]) {{ {relation} }}"),
+        format!("field(10; Ref; Integer) {{ {relation} }}"),
         format!("field(10; Ref; Code[20]) {{ FieldClass = FlowFilter; {relation} }}"),
     ] {
-        assert_eq!(mix(&field, &[(50110, "B")]), Assumed, "{field}");
+        let f = lowered(&field, &[(50110, "B")]);
+        assert!(f.relation_arms.is_empty() && f.relation_runtime.is_empty(), "{field}");
+        assert_eq!(f.relation_by_text.len(), 2, "{field}");
     }
     // No relation of its own: the first extension's stands first.
     assert_eq!(

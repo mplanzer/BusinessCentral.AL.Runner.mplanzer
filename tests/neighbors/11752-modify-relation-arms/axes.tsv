@@ -1,0 +1,17 @@
+# gate: al-sema/src/lower/mixed_relation.rs, joined_relation; al-vm/src/relations.rs, mixed_column_fits
+mix of the texts	rule
+own relation	rule
+reader	cells	Validate|FieldRef.Relation|Record.Relation|SetValue|XmlPort|Lookup|Rename|Table Relations Metadata
+number of extensions	rule	1|2|3
+order of the extensions in the file	rule
+apps of the extensions	rule
+condition kind	rule
+condition field type	rule
+condition field class	rule
+conditions of an arm	rule
+where() of an arm	rule
+related field	rule
+ValidateTableRelation	rule
+field type	cells	Code|Text
+field class	cells	Normal
+fit of the related field	cells	fits into the field

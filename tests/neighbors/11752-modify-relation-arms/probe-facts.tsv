@@ -1,0 +1,49 @@
+# axis	value	cell
+mix of the texts	condition, plain	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+mix of the texts	plain, condition	corpus-pr3357:"MAO Joined Relation Tests"/Validate_PlainCond
+mix of the texts	else, condition	corpus-pr3357:"MAO Joined Relation Tests"/Validate_ElseCond
+mix of the texts	plain, else	corpus-pr3357:"MAO Joined Relation Tests"/Validate_PlainElse
+mix of the texts	condition, plain, plain	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlainPlain
+own relation	yes	corpus-pr3357:"MAO Joined Relation Tests"/Validate_OrderAfterOwn
+own relation	no	corpus-pr3357:"MAO Joined Relation Tests"/Validate_OrderCond
+reader	Validate	corpus-pr3357:"MAO Joined Relation Tests"/Validate_PlainCond
+reader	FieldRef.Relation	corpus-pr3357:"MAO Joined Relation Tests"/Relation_PlainCond
+reader	Record.Relation	corpus-pr3357:"MAO Joined Relation Tests"/RecordRelation_PlainCond
+reader	SetValue	corpus-pr3357:"MAO Joined Relation Tests"/SetValue_PlainCond
+reader	XmlPort	corpus-pr3357:"MAO Joined Relation Tests"/Import_PlainCond
+reader	Lookup	corpus-pr3357:"MAO Joined Relation Tests"/Lookup_PlainCond
+reader	Rename	corpus-pr3357:"MAO Joined Relation Tests"/RenameB_PlainCond
+reader	Table Relations Metadata	corpus-pr3357:"MAO Joined Relation Tests"/Metadata_PlainCond
+number of extensions	1	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+number of extensions	2	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlainPlain
+number of extensions	3	corpus-pr3357:"MAO Joined Relation Tests"/Validate_ThreeExtensions
+order of the extensions in the file	lower id later	corpus-pr3357:"MAO Joined Relation Tests"/Validate_OrderPlain
+order of the extensions in the file	lower id first	corpus-pr3357:"MAO Joined Relation Tests"/Validate_ThreeExtensions
+apps of the extensions	one app	corpus-pr3357:"MAO Joined Relation Tests"/Validate_OrderPlain
+apps of the extensions	one app depends on the other	corpus-pr3357:"MAO Relation Of Apps Tests"/Validate_Conditional_ConstFirst
+apps of the extensions	no dependency	corpus-pr3357:"MAO Relation Of Apps Tests"/Validate_Bare_BD
+condition kind	const	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+condition kind	filter	corpus-pr3357:"MAO Joined Relation Tests"/Validate_FilterCond
+condition field type	Option	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+condition field type	Enum	corpus-pr3357:"MAO Joined Relation Tests"/Validate_EnumCond
+condition field type	Integer	corpus-pr3357:"MAO Joined Relation Tests"/Validate_NumberCond
+condition field class	Normal	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+condition field class	FlowFilter	corpus-pr3357:"MAO Joined Relation Tests"/Validate_FlowFilterCond
+condition field class	FlowField	corpus-pr3357:"MAO Joined Relation Tests"/Validate_FlowFieldCond
+conditions of an arm	none	corpus-pr3357:"MAO Joined Relation Tests"/Validate_PlainCond
+conditions of an arm	one	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+conditions of an arm	two	corpus-pr3357:"MAO Joined Relation Tests"/Validate_TwoConditions
+where() of an arm	none	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+where() of an arm	const	corpus-pr3357:"MAO Joined Relation Tests"/Validate_ConstWhere
+where() of an arm	field	corpus-pr3357:"MAO Joined Relation Tests"/Validate_LinkWhere
+related field	not named	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+related field	key field named	corpus-pr3357:"MAO Joined Relation Tests"/Validate_NamedKey
+related field	second key field	corpus-pr3357:"MAO Joined Relation Tests"/Validate_SecondKey
+ValidateTableRelation	true	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+ValidateTableRelation	false	corpus-pr3357:"MAO Joined Relation Tests"/Validate_NotValidated
+field type	Code	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+field type	Text	corpus-pr3357:"MAO Joined Relation Tests"/Validate_TextField
+field class	Normal	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+fit of the related field	fits into the field	corpus-pr3357:"MAO Joined Relation Tests"/Validate_CondPlain
+fit of the related field	longer than the field	NOT MEASURED the probe has no such field
+fit of the related field	another type	NOT MEASURED the probe has no such field

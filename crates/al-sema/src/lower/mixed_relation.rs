@@ -66,7 +66,8 @@ impl Lowerer<'_> {
     /// unconditional arm (the first decides,
     /// corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Unconditional_ValidateUsesWhichTable) or every arm
     /// has a condition (corpus:"Test TableExt Field Relation"/TableExt_ModifyTableRelation_Conditional_ValidatePerCondition),
-    /// the extensions in the order of the object list. No arms when one text has none (`relation_arms_of`).
+    /// the extensions in the order of the object list. No arms when one text has none (`relation_arms_of`), and for an
+    /// assumed mix on a field of a kind that is not measured.
     pub(super) fn joined_relation(
         &self,
         oi: usize,
@@ -93,6 +94,11 @@ impl Lowerer<'_> {
         } else if listed.is_empty() && self.mix_as_measured(oi, f, &parts) {
             RelationMix::ValidatePinned
         } else {
+            // Measured on a stored Code or Text field (corpus PR 3357); a mix on another field has no arms.
+            let stored = f.class == crate::members::FieldClass::Normal;
+            if !(stored && matches!(f.ty, Ty::Code(_) | Ty::Text(_))) {
+                return (Vec::new(), join);
+            }
             RelationMix::Assumed
         };
         // The first place of each text's arms in the order of the object list.

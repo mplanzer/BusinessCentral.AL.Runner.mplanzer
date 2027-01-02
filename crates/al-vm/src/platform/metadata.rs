@@ -789,6 +789,14 @@ fn first_key_field(related: &ObjectHead, what: &str) -> Result<u32, String> {
         .ok_or_else(|| format!("{what}: related table '{}' has no key", related.name))
 }
 
+/// Whether the relation of `f` joins several texts in a way the corpus does not pin: the mix of their arms, a text with an arm
+/// kept for this table alone, or the order of the extensions.
+fn joined_by_assumption(f: &al_ir::Field) -> bool {
+    let join = &f.relation_join;
+    f.relation_texts.len() > 1
+        && (f.relation_arms.is_empty() || join.mix != al_ir::RelationMix::Pinned || !join.listed_at.is_empty())
+}
+
 fn arms_of(c: &Catalog, table: &al_ir::Table, f: &al_ir::Field, what: &str) -> Result<Vec<Arm>, String> {
     let mut out = Vec::new();
     if !f.relation_arms.is_empty() {
@@ -824,6 +832,7 @@ fn arms_of(c: &Catalog, table: &al_ir::Table, f: &al_ir::Field, what: &str) -> R
                 .map(|cond| match &cond.value {
                     al_ir::Const::Enum(_, v) => Some(v.to_string()),
                     al_ir::Const::Option(i, _) => Some(i.to_string()),
+                    al_ir::Const::Integer(n) if joined_by_assumption(f) => Some(n.to_string()),
                     _ => None,
                 })
                 .collect();
@@ -891,10 +900,6 @@ fn field_relations(
     // ValidateTableRelation = false is declared; a relation validates otherwise. Test Table
     // Relation is No for every declared relation (corpus:page:"Probe TR Page").
     let validate = al_ir::FieldFacts::of(f).validate_relation;
-    // That the table lists the arms of several texts that the corpus does not pin together, or not in this order.
-    let join = &f.relation_join;
-    let joined = f.relation_texts.len() > 1
-        && (f.relation_arms.is_empty() || join.mix != al_ir::RelationMix::Pinned || !join.listed_at.is_empty());
     for (n, arm) in arms_of(c, table, f, &what)?.iter().enumerate() {
         let mut row = fkey.clone();
         set!(row, t, 3, Value::Integer(n as i32 + 1));
@@ -946,7 +951,7 @@ fn field_relations(
             });
         }
     }
-    if joined {
+    if joined_by_assumption(f) {
         let assumption = al_builtins::assumptions::Assumption::ModifyRelationArmsInOrder;
         let cols = columns(t, &[3, 4, 5, 6, 7, 8, 9, 14, 15]);
         rows = (rows.into_iter())

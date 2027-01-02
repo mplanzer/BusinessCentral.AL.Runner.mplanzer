@@ -3,9 +3,9 @@
 //! It stands around the code of a page and a page extension, the OnRun trigger of a codeunit with TableNo and the triggers
 //! of a report data item. A procedure of the record that the code can access and a built-in record method then come before
 //! a procedure of the object, of its base page, a page method and a system function of that name
-//! (corpus-pr3316:"LT ImplWith Tests"). In a page, page extension and codeunit the app feature NoImplicitWith or
+//! (corpus-pr3358:"LT ImplWith Tests"). In a page, page extension and codeunit the app feature NoImplicitWith or
 //! `#pragma implicitwith disable` switches it off, and the object's own procedure runs; a data item keeps it
-//! (corpus-pr3316:"LT ImplOff Tests"). Assumption `implicit-record-first` until they are in the pin.
+//! (corpus-pr3358:"LT ImplOff Tests"). Assumption `implicit-record-first` until they are in the pin.
 //!
 //! An app whose manifest was not read (a dependency package) keeps the order it had: the object's own procedure first.
 //!
@@ -80,8 +80,10 @@ impl Checker<'_> {
         }
         // IsDirty in OnRun is pinned (corpus:"LT WithAmb"/BN_With_ImplicitWithInTableNoCodeunit, codeunit 82156 at
         // corpus:"LT BN Implicit IsDirty"; on runtime 16.1 and 17.1 BC refuses the call, must-not-compile case 1407).
-        // Outside OnRun the lowering refuses a call of an own IsDirty (`Lowerer::bare_is_dirty_unpinned`).
-        if !is_dirty && !self.pinned_in_data_item(sc, n, &left) {
+        // So are the built-in methods without arguments (corpus:"LT PX TableNo Names Tests"/PX_TableNo_BareNamesInOnRun).
+        // Outside OnRun the codeunit's own runs (corpus:"LT PX TableNo Names Tests"/PX_TableNo_BareNamesOutsideOnRun).
+        let built_in_in_on_run = sc.codeunit_on_run && arguments == 0 && !left.iter().any(is_procedure);
+        if !built_in_in_on_run && !is_dirty && !self.pinned_in_data_item(sc, n, &left) {
             self.passed_over.note(sc.file, node, Assumption::ImplicitRecordFirst);
         }
         Some(left)

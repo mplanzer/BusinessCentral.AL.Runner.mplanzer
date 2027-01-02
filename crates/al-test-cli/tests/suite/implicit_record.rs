@@ -1,5 +1,5 @@
-//! The implicit `with Rec do` of a page, OnRun and a report data item (al-runner issue 13050,
-//! corpus-pr3316:"LT ImplWith Tests"). The measured cells are in tests/neighbors/implicit-record-first; here are the ones no
+//! The implicit `with Rec do` of a page, OnRun and a report data item (al-runner issue 13069,
+//! corpus-pr3358:"LT ImplWith Tests"). The measured cells are in tests/neighbors/13069-implicit-record-first; here are the ones no
 //! BC test holds: an app whose manifest is not read, and the shapes that keep their answer without an assumed step.
 
 use al_builtins::assumptions::Assumption;

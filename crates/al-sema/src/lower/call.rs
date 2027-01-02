@@ -575,7 +575,6 @@ impl Lowerer<'_> {
                     None if self.supplied_by_with(node) => Some(Box::new(ir::Expr::Load(self.implicit_rec(node)?))),
                     None if object == self.oi => {
                         self.declared_in_both_proc(object, offset)?;
-                        self.bare_is_dirty_unpinned(node, object, offset)?;
                         self.report_item_same_name_refusal(node)?;
                         None
                     }
@@ -1287,30 +1286,6 @@ impl Lowerer<'_> {
                 "a Char into a {param} parameter of a {receiver} procedure called on a variable: the conversion is not pinned"
             )),
         }
-    }
-
-    /// A bare call of a codeunit's own IsDirty in a codeunit with TableNo, outside its OnRun: whether the call is the
-    /// codeunit's procedure or Record.IsDirty of the implicit Rec is not pinned (only OnRun is:
-    /// corpus:"LT WithAmb"/BN_With_ImplicitWithInTableNoCodeunit, see `Checker::lookup_callable`).
-    fn bare_is_dirty_unpinned(&self, node: &SyntaxNode, object: usize, offset: usize) -> L<()> {
-        if self.ws.objects[object].kind != ObjKind::Codeunit || self.rec_slot.is_none() {
-            return Ok(());
-        }
-        let named_is_dirty = self.members[object]
-            .procedures
-            .iter()
-            .any(|p| p.offset == offset && p.name.eq_ignore_ascii_case("IsDirty"));
-        if !named_is_dirty {
-            return Ok(());
-        }
-        let in_on_run = node
-            .ancestors()
-            .find_map(ast::Routine::cast)
-            .is_some_and(|r| r.is_trigger() && r.name().eq_ignore_ascii_case("OnRun"));
-        if in_on_run {
-            return Ok(());
-        }
-        Err("a bare IsDirty() outside OnRun of a codeunit with TableNo: its own procedure or Record.IsDirty is not pinned".into())
     }
 
     /// Whether a bare call in an extension may run the base object's procedure it binds.

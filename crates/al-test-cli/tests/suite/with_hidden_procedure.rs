@@ -46,3 +46,43 @@ fn a_hidden_procedure_is_passed_over_and_only_that_is_assumed() {
         assert_eq!(flagged, name.starts_with("Assumed"), "{name}: {marks:?}");
     }
 }
+
+const OVERLOADS: &str = "
+    table 63162 \"WH Over\" { fields { field(1; K; Integer) { } } keys { key(PK; K) { } }
+        procedure Describe(I: Integer): Text begin exit('integer'); end;
+        protected procedure Describe(T: Text): Text begin exit('text'); end;
+        protected procedure Delete(Why: Text) begin Error('the procedure'); end;
+        procedure Pick(D: Decimal): Text begin exit('decimal'); end;
+        local procedure Pick(I: Integer): Text begin exit('integer'); end;
+        local procedure Count(): Integer begin exit(77); end;
+        procedure PickInRec() R: Text begin with Rec do R := Pick(5); end;
+        procedure CountInRec() R: Integer begin with Rec do R := Count(); end; }
+    codeunit 63163 T { Subtype = Test;
+        [Test] procedure ProtectedOverloadOnAnElement() var Rows: array[2] of Record \"WH Over\"; R: Text; begin
+            with Rows[1] do R := Describe(1);
+            if R <> 'integer' then Error(R);
+        end;
+        [Test] procedure ProtectedNamedLikeABuiltInOnAnElement() var Rows: array[2] of Record \"WH Over\"; begin
+            Rows[1].Insert();
+            with Rows[1] do Delete(true);
+            if not Rows[1].IsEmpty() then Error('not deleted');
+        end;
+        [Test] procedure LocalOverloadThatFitsInRec() var A: Record \"WH Over\"; begin
+            if A.PickInRec() <> 'integer' then Error(A.PickInRec());
+        end;
+        [Test] procedure LocalNamedLikeABuiltInInRec() var A: Record \"WH Over\"; begin
+            if A.CountInRec() <> 77 then Error('%1', A.CountInRec());
+        end;
+    }";
+
+/// Overloads of which the code cannot access some were measured only where they do not change the choice, so these keep
+/// main's answer, and no step is assumed.
+#[test]
+fn overloads_beside_a_hidden_procedure_keep_their_answer() {
+    let found = al_testkit::outcomes_and_marks_alone_in(OVERLOADS, "T");
+    assert_eq!(found.len(), 4);
+    for (name, outcome, marks) in found {
+        assert_eq!(outcome, Outcome::Pass, "{name}");
+        assert!(!marks.contains(&Assumption::WithHiddenProcedure), "{name}: {marks:?}");
+    }
+}

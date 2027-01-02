@@ -14,13 +14,11 @@ use super::with_region::With;
 use super::*;
 use al_builtins::assumptions::Assumption;
 
-/// The names that a `with` statement passed over, by file and start offset.
+/// The names that a `with` statement passed over and that mean something else than the hidden procedure, by file and start
+/// offset.
 #[derive(Default)]
 pub(crate) struct PassedOver {
-    /// The ones that mean something else than the hidden procedure.
     names: HashSet<(usize, usize)>,
-    /// The hidden overloads of the ones of which the record has a visible overload too.
-    overloads: HashMap<(usize, usize), Vec<Cand>>,
 }
 
 impl PassedOver {
@@ -37,14 +35,8 @@ impl PassedOver {
         !self.names.is_empty() && self.names.contains(&(file, node.text_range().start().into()))
     }
 
-    /// The hidden overloads of the name at `node` beside its visible ones.
-    pub(super) fn overloads_at(&self, file: usize, node: &SyntaxNode) -> &[Cand] {
-        let at = (file, node.text_range().start().into());
-        self.overloads.get(&at).map_or(&[], Vec::as_slice)
-    }
-
     /// The name at `node` means something else than the hidden procedure.
-    pub(super) fn note(&mut self, file: usize, node: &SyntaxNode) {
+    fn note(&mut self, file: usize, node: &SyntaxNode) {
         self.names.insert((file, node.text_range().start().into()));
     }
 
@@ -78,22 +70,58 @@ impl Checker<'_> {
         let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
             return Some(cs);
         };
-        let (hidden, left): (Vec<Cand>, Vec<Cand>) = cs.into_iter().partition(|c| self.hidden_from(sc, ti, c));
-        if hidden.is_empty() {
-            return Some(left);
+        let (hidden, left): (Vec<Cand>, Vec<Cand>) = cs.iter().cloned().partition(|c| self.hidden_from(sc, ti, c));
+        let served = !hidden.is_empty()
+            && self.measured_caller(sc, node)
+            && !self.names_the_same(sc, with, &name_of(node), &hidden)
+            && (left.is_empty() || self.only_built_in_beside(node, &hidden, &left));
+        if !served {
+            return Some(cs);
         }
-        if left.iter().any(|c| c.hidden.is_none()) {
-            // Whether the call would have been a hidden overload is known once its arguments are (`Checker::pick`).
-            let at = (sc.file, node.text_range().start().into());
-            self.passed_over.overloads.insert(at, hidden);
-            // `X.Name`, which a region writes, would have the hidden ones back.
-            self.no_region();
-            return Some(left);
+        self.passed_over.note(sc.file, node);
+        (!left.is_empty()).then_some(left)
+    }
+
+    /// Whether BC was measured with a name passed over at this place: the code of a table, table extension, codeunit, page
+    /// or report, every `with` around it on a record, and no current record of a page, OnRun or data item that has a
+    /// procedure of the name too. Everything else keeps the answer it had.
+    fn measured_caller(&mut self, sc: &Scope, node: &SyntaxNode) -> bool {
+        let kind = self.ws.objects[sc.oi].kind;
+        let in_kind = matches!(
+            kind,
+            ObjKind::Table | ObjKind::TableExtension | ObjKind::Codeunit | ObjKind::Page | ObjKind::Report
+        );
+        let on_records = (sc.withs.iter()).all(|w| matches!(w.subject_type(), Ty::Record { .. }));
+        if !in_kind || !on_records || super::infer::in_request_page(node) {
+            return false;
         }
-        if !self.names_the_same(sc, with, &name_of(node), &hidden) {
-            self.passed_over.note(sc.file, node);
+        if !sc.rec_unqualified || matches!(kind, ObjKind::Table | ObjKind::TableExtension) {
+            return true;
         }
-        None
+        let Some(Ty::Record { table, .. }) = &sc.rec else {
+            return true;
+        };
+        let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
+            return false;
+        };
+        let name = name_of(node);
+        // Of the current record's and the object's: refused (`implicit_record_or_own`).
+        self.members[ti].procedures_named(&name).is_empty() || self.implicit_record_and_own(sc, &name)
+    }
+
+    /// Whether `left`, what the code can access beside the `hidden` procedures, is a built-in method and the call at `node`
+    /// one without arguments, as the hidden procedure is. Other overloads were not measured where the choice changes, and a
+    /// region (`X.Name`) would have the hidden procedure back.
+    fn only_built_in_beside(&self, node: &SyntaxNode, hidden: &[Cand], left: &[Cand]) -> bool {
+        let arguments = node.kind() == SyntaxKind::CallExpr
+            && node
+                .children()
+                .nth(1)
+                .is_some_and(|args| args.children().next().is_some());
+        !arguments
+            && self.with_draft.is_none()
+            && hidden.iter().all(|c| c.max == 0)
+            && left.iter().all(|c| !matches!(c.target, Res::Proc { .. }))
     }
 
     /// Whether candidate `c`, a member of a record of table `ti`, is a procedure that the code cannot call on a record.
@@ -129,27 +157,11 @@ impl Checker<'_> {
 
     /// AR1006, and the lowering refuses the call: a name that a `with` statement passed over, in a page or in the OnRun of
     /// a codeunit with TableNo, where both the implicit record and the object have a procedure of it. The implicit record's
-    /// runs (corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst,
-    /// corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_ImplicitRecordFirst), unless the app has the feature NoImplicitWith
-    /// or the code stands after `#pragma implicitwith disable`, which the checker does not read.
+    /// runs (tests/neighbors/13050-with-hidden-procedure: With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst,
+    /// With_Hidden_Page_ImplicitRecordFirst), unless the app has the feature NoImplicitWith or the code stands after
+    /// `#pragma implicitwith disable`, which the checker does not read.
     pub(super) fn implicit_record_or_own(&mut self, sc: &Scope, node: &SyntaxNode, name: &str) {
-        let on_page = matches!(self.ws.objects[sc.oi].kind, ObjKind::Page | ObjKind::PageExtension);
-        if !(sc.rec_unqualified && (on_page || sc.codeunit_on_run)) || !self.passed_over.holds(sc.file, node) {
-            return;
-        }
-        let Some(Ty::Record { table, .. }) = &sc.rec else {
-            return;
-        };
-        let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
-            return;
-        };
-        let of_record: Vec<Cand> = self.members[ti]
-            .procedures_named(name)
-            .iter()
-            .map(|p| proc_cand(p))
-            .collect();
-        let own = !self.members[sc.oi].procedures_named(name).is_empty() || !self.base_proc_cands(sc, name).is_empty();
-        if own && of_record.iter().any(|c| !self.hidden_from(sc, ti, c)) {
+        if self.passed_over.holds(sc.file, node) && self.implicit_record_and_own(sc, name) {
             self.diag(
                 sc,
                 node,
@@ -159,6 +171,24 @@ impl Checker<'_> {
                 ),
             );
         }
+    }
+
+    /// Whether the code stands in a page or in the OnRun of a codeunit with TableNo, and both the object and its implicit
+    /// record have a procedure `name`, the record's one that the code can access.
+    fn implicit_record_and_own(&mut self, sc: &Scope, name: &str) -> bool {
+        if !(sc.rec_unqualified && (self.ws.objects[sc.oi].kind == ObjKind::Page || sc.codeunit_on_run)) {
+            return false;
+        }
+        let Some(Ty::Record { table, .. }) = &sc.rec else {
+            return false;
+        };
+        let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
+            return false;
+        };
+        let of_record: Vec<Cand> = (self.members[ti].procedures_named(name).iter())
+            .map(|p| proc_cand(p))
+            .collect();
+        !self.members[sc.oi].procedures_named(name).is_empty() && of_record.iter().any(|c| !self.hidden_from(sc, ti, c))
     }
 
     /// The hidden procedure `name` of a `with` statement around `node`, for a name that means nothing else. BC reports
@@ -172,8 +202,7 @@ impl Checker<'_> {
                     .names
                     .remove(&(sc.file, node.text_range().start().into()));
                 self.supplied_by(w, node, &mut cs);
-                self.no_region();
-                return Some(E::Callable(cs));
+                return self.without_local_procedures(sc, w, name, cs).map(E::Callable);
             }
         }
         None

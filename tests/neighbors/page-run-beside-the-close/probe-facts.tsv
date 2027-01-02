@@ -1,59 +1,59 @@
 # axis	value	cell
-page and how it is run	Card by its id	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Returns_QueryError_InsertOther
-page and how it is run	Card from a variable	corpus-pr99999:"CEM Run Beside Others Tests"/CardVarRun_Returns_QueryError_InsertOther
-page and how it is run	List by its id	corpus-pr99999:"CEM Run Beside Others Tests"/ListRun_Returns_QueryError_InsertOther
-page and how it is run	NavigatePage from a variable	corpus-pr99999:"CEM Run Beside Others Tests"/WizardRun_Returns_QueryError_InsertOther
+page and how it is run	Card by its id	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Returns_QueryError_InsertOther
+page and how it is run	Card from a variable	corpus-pr3353:"CEM Run Beside Others Tests"/CardVarRun_Returns_QueryError_InsertOther
+page and how it is run	List by its id	corpus-pr3353:"CEM Run Beside Others Tests"/ListRun_Returns_QueryError_InsertOther
+page and how it is run	NavigatePage from a variable	corpus-pr3353:"CEM Run Beside Others Tests"/WizardRun_Returns_QueryError_InsertOther
 page and how it is run	Page.RunModal	NOT MEASURED another path, runner issue 10306
-how the handler ends	returns	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Returns_QueryError_InsertOther
-how the handler ends	OK	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Ok_QueryError_InsertOther
-how the handler ends	Cancel that the page does not have	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Cancel_QueryError_InsertOther
-how the handler ends	Close	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Close_CloseConfirm_InsertOther
-how the handler ends	types a value and returns	corpus-pr99999:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
-how the handler ends	types a value, then OK	corpus-pr99999:"CEM Run Beside Tests"/CardRun_EditOk_QueryError_InsertOther
-how the handler ends	raises an error	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
-what fails in the close	nothing	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_NoError_InsertOther
-what fails in the close	OnQueryClosePage raises	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
-what fails in the close	OnClosePage raises	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_CloseError_InsertOther
-what fails in the close	OnClosePage asks a Confirm nobody answers	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_CloseConfirm_InsertOther
-what fails in the close	the save of the typed value	corpus-pr99999:"CEM Run Beside Tests"/CardRun_EditReturns_ModifyRecordError_InsertOther
-what the handler does before the close	nothing	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
-what the handler does before the close	inserts a row of another table	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
-what the handler does before the close	modifies a row of another table	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOther
-what the handler does before the close	deletes a row of another table	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_DeleteOther
-what the handler does before the close	inserts a row of the page's table	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOwn
-what the handler does before the close	modifies the page's row	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOwnRow
-what the handler does before the close	deletes the page's row	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_DeleteOwnRow
-what the handler does before the close	inserts and commits	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertCommit
-what the handler does before the close	commits	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Commit
-what the handler does before the close	writes a temporary table	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertTemp
-what the handler does before the close	modifies no row	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyAllNoRow
-what the handler does before the close	writes in Codeunit.Run	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_RunWrites
-what the handler does before the close	inserts and deletes	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOwnDelete
-what the handler does before the close	locks	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_LockTable
-what the handler does before the close	writes after it typed a value	corpus-pr99999:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertAfterTyping
-what the handler does before the close	runs another page	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
-the page's row at the close of a typed value	as the page read it	corpus-pr99999:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
-write pending before the run	yes	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_WriteBeforeRun
-write pending before the run	no	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
-kind of a further handler the test binds	none	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
-kind of a further handler the test binds	ConfirmHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Confirm
-kind of a further handler the test binds	MessageHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Message
-kind of a further handler the test binds	StrMenuHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_StrMenu
-kind of a further handler the test binds	ModalPageHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Modal
-kind of a further handler the test binds	PageHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
-kind of a further handler the test binds	RequestPageHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_RequestPage
-kind of a further handler the test binds	ReportHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Report
-kind of a further handler the test binds	SendNotificationHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Notification
-kind of a further handler the test binds	RecallNotificationHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Recall
-kind of a further handler the test binds	HyperlinkHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Hyperlink
-kind of a further handler the test binds	FilterPageHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_FilterPage
-kind of a further handler the test binds	SessionSettingsHandler	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Settings
+how the handler ends	returns	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Returns_QueryError_InsertOther
+how the handler ends	OK	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Ok_QueryError_InsertOther
+how the handler ends	Cancel that the page does not have	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Cancel_QueryError_InsertOther
+how the handler ends	Close	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Close_CloseConfirm_InsertOther
+how the handler ends	types a value and returns	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
+how the handler ends	types a value, then OK	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditOk_QueryError_InsertOther
+how the handler ends	raises an error	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
+what fails in the close	nothing	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_NoError_InsertOther
+what fails in the close	OnQueryClosePage raises	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
+what fails in the close	OnClosePage raises	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_CloseError_InsertOther
+what fails in the close	OnClosePage asks a Confirm nobody answers	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_CloseConfirm_InsertOther
+what fails in the close	the save of the typed value	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_ModifyRecordError_InsertOther
+what the handler does before the close	nothing	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
+what the handler does before the close	inserts a row of another table	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
+what the handler does before the close	modifies a row of another table	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOther
+what the handler does before the close	deletes a row of another table	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_DeleteOther
+what the handler does before the close	inserts a row of the page's table	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOwn
+what the handler does before the close	modifies the page's row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOwnRow
+what the handler does before the close	deletes the page's row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_DeleteOwnRow
+what the handler does before the close	inserts and commits	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertCommit
+what the handler does before the close	commits	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Commit
+what the handler does before the close	writes a temporary table	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertTemp
+what the handler does before the close	modifies no row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyAllNoRow
+what the handler does before the close	writes in Codeunit.Run	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_RunWrites
+what the handler does before the close	inserts and deletes	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOwnDelete
+what the handler does before the close	locks	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_LockTable
+what the handler does before the close	writes after it typed a value	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertAfterTyping
+what the handler does before the close	runs another page	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
+the page's row at the close of a typed value	as the page read it	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
+write pending before the run	yes	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_WriteBeforeRun
+write pending before the run	no	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
+kind of a further handler the test binds	none	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
+kind of a further handler the test binds	ConfirmHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Confirm
+kind of a further handler the test binds	MessageHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Message
+kind of a further handler the test binds	StrMenuHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_StrMenu
+kind of a further handler the test binds	ModalPageHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Modal
+kind of a further handler the test binds	PageHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
+kind of a further handler the test binds	RequestPageHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_RequestPage
+kind of a further handler the test binds	ReportHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Report
+kind of a further handler the test binds	SendNotificationHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Notification
+kind of a further handler the test binds	RecallNotificationHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Recall
+kind of a further handler the test binds	HyperlinkHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Hyperlink
+kind of a further handler the test binds	FilterPageHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_FilterPage
+kind of a further handler the test binds	SessionSettingsHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Settings
 kind of a further handler the test binds	HttpClientHandler	NOT MEASURED not in the grid
-where Page.Run stands	in the asserterror itself	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
-where Page.Run stands	in a procedure of the test	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_ViaLocal
-where Page.Run stands	in another codeunit's procedure	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_ViaCodeunit
-reader of the last error	GetLastErrorText	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
-reader of the last error	GetLastErrorCode	corpus-pr99999:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
+where Page.Run stands	in the asserterror itself	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
+where Page.Run stands	in a procedure of the test	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ViaLocal
+where Page.Run stands	in another codeunit's procedure	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ViaCodeunit
+reader of the last error	GetLastErrorText	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
+reader of the last error	GetLastErrorCode	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Nothing
 reader of the last error	GetLastErrorCallStack	NOT MEASURED not read
 reader of the last error	GetLastErrorObject	NOT MEASURED not read
 reader of the last error	GetLastErrorText(true)	NOT MEASURED not read

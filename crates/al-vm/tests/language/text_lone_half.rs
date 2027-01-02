@@ -179,9 +179,9 @@ fn stream_bytes_of_a_pair_and_a_half() {
         assert_eq!(text(call(enc, false)), "97,63,63,98,", "{enc}");
     }
     assert_eq!(text(call(3, true)), "97,239,191,189,120,98,");
-    match call(1, true) {
-        Err(Signal::Unsupported(why)) => assert!(why.contains("half of a surrogate pair"), "{why}"),
-        other => panic!("{other:?}"),
+    // corpus:"LT SH Ops"/Stream_WriteText_HalfHi, Stream_WriteText_HalfLo.
+    for enc in 0..=2 {
+        assert_eq!(text(call(enc, true)), "97,63,120,98,", "{enc}");
     }
 }
 

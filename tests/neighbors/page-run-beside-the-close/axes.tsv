@@ -1,0 +1,10 @@
+# gate: al-vm/src/pages/page_run_close.rs, page_run_cell (which closes are a cell) and error_raised_last (which error an asserterror keeps)
+page and how it is run	cells	Card by its id|Card from a variable|List by its id|NavigatePage from a variable
+how the handler ends	cells	returns|OK|Cancel that the page does not have|Close|types a value and returns|types a value, then OK|raises an error
+what fails in the close	cells	nothing|OnQueryClosePage raises|OnClosePage raises|OnClosePage asks a Confirm nobody answers|the save of the typed value
+what the handler does before the close	rule
+the page's row at the close of a typed value	cells	as the page read it
+write pending before the run	rule
+kind of a further handler the test binds	cells	none|ConfirmHandler|MessageHandler|StrMenuHandler|ModalPageHandler|PageHandler|RequestPageHandler|ReportHandler|SendNotificationHandler|RecallNotificationHandler|HyperlinkHandler|FilterPageHandler|SessionSettingsHandler
+where Page.Run stands	rule
+reader of the last error	cells	GetLastErrorText|GetLastErrorCode

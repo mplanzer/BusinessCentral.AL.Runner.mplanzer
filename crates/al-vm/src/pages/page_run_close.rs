@@ -5,12 +5,14 @@
 //! One function decides: `page_run_cell`. A close takes a path of this module only when that function proves every fact of
 //! one cell of the corpus matrix (`cell`):
 //! - the page and how it was run (`pinned_run`, `PinnedRun`): the page's own code and properties, its table's code, the
-//!   record the run was given, the call that ran it (`PageRunCall`) from codeunit code, with no write pending;
+//!   record the run was given, the call that ran it (`PageRunCall`) from codeunit code;
 //! - what the handler did and how the close was asked (`handler_calls`, `CloseBy`);
 //! - the row when the close starts (`RowAtClose`), and that the close saved a typed value before the trigger that failed;
 //! - the error and where it came from (`close_error_of`, `CloseError`);
-//! - no write to the database since the run started but that save, and no Commit. An error the session caught since the
-//!   run started changes no cell (assumption `page-handler-caught-error-close`, `page_run_cell`).
+//! - no write to the database by the close but that save, and no Commit by it. What the handler does before the close
+//!   (`PageRunClose::beside`), a write pending before the run and the other handlers bound change no cell (assumption
+//!   `page-run-close-beside`), nor does an error the session caught since the run started (assumption
+//!   `page-handler-caught-error-close`).
 //!
 //! Not facts, taken as the pins' data: the body of the codeunit procedure each page trigger calls (only that the call hands
 //! values, `hands_values`) and the bodies of the table's OnInsert and OnModify (only that the table declares exactly
@@ -31,10 +33,12 @@
 //! answered (al-runner issue 7480, corpus:"CEM Page Handler Tests"). One function decides,
 //! `page_run_cell`: a close takes a path of this module only in a cell of the corpus matrix (`cell`),
 //! with every fact proved: the page's own code and properties, trigger calls that hand values only,
-//! and the run (`pinned_run`: the call form `PageRunCall`, started from codeunit code with no write
-//! pending), the handler's calls (`handler_calls`), the row and whether the close saved it, the error
-//! and its source (`close_error_of`), no other write, no Commit, no other handler bound; an error the
-//! handler caught first changes no cell (assumption `page-handler-caught-error-close`, al-runner
+//! and the run (`pinned_run`: the call form `PageRunCall`, started from codeunit code), the handler's
+//! calls (`handler_calls`), the row and whether the close saved it, the error and its source
+//! (`close_error_of`), no other write and no Commit by the close. What the handler does beside the
+//! close and the other handlers bound change no cell (assumption `page-run-close-beside`, al-runner
+//! issue 10306), nor does an error the handler caught first (assumption
+//! `page-handler-caught-error-close`, al-runner
 //! issue 8729). In those cells errors of OnQueryClosePage, OnClosePage and the row save are dropped
 //! at the platform's close after the handler returned or raised; at OK in the handler an OnClosePage
 //! error comes out as `TestWrapped` and an OnQueryClosePage message as
@@ -355,8 +359,8 @@ fn cell(run: PinnedRun, by: CloseBy, row: RowAtClose, error: Option<CloseError>)
         (B::Ok, Some(E::Save), P::CardStatic, R::Edited) => return Some(Cell::NotBuilt),
         // TestPage.Close(): :633 CardStaticRun_HandlerClose_ClosePageConfirmUnhandled, :1763 WizardRun_HandlerClose_ClosePageConfirmUnhandled.
         (B::TestClose, Some(E::ClosePageConfirm), P::CardStatic | P::NavigateVariable, R::Unchanged) => true,
-        // The other closes after an error of the handler, and a typed value before OnClosePage fails (corpus PR 2911,
-        // "CEM Run Beside Tests").
+        // The other closes after an error of the handler, and a typed value before OnClosePage fails (assumption
+        // `page-run-close-beside`).
         (
             B::HandlerError | B::HandlerCancel,
             None | Some(E::Query | E::ClosePage | E::ClosePageConfirm),
@@ -441,8 +445,7 @@ impl Session {
     /// required (CemFixtures.al:185-275 pages CEM Card and CEM List, :427-470 CEM Wizard, :18-53 table CEM Row, :474-500 the
     /// runs):
     /// - run by AL code in the form of the pins (`PageRunCall`), from codeunit code with no page open and no handler running,
-    ///   with no write pending; not modal, not a lookup, not opened by the test, with no host and no part; Rec sorted by its
-    ///   primary key of one Code field, with one filter, on that field;
+    ///   not modal, not a lookup, not opened by the test, with no host and no part; Rec sorted by its primary key of one Code field, with one filter, on that field;
     /// - no page property but PageType, SourceTable, ApplicationArea, UsageCategory and Caption; no page extension, no
     ///   subscriber;
     /// - the page's own triggers exactly those of its fixture page, each with the fixture's body (`cem_trigger_call`) and a
@@ -745,8 +748,9 @@ impl Session {
     /// THE decision of this module: the cell of the matrix that the close `c` of page `st` is in, now that `failure` was
     /// raised (`None`: nothing was). Every fact of the cell is proved here or in `page_run_close`, which built `c`:
     /// - the error and its source (`close_error_of`);
-    /// - nothing committed since the run started (no pin commits after `Setup`, corpus:"CEM Help"/Setup), and the test binds no
-    ///   handler but PageHandlers (every test of corpus:"CEM Page Handler Tests" binds only its PageHandler);
+    /// - the close commits nothing. What was written or committed before it, and a handler of another kind the test binds,
+    ///   change no cell, but no test of corpus:"CEM Page Handler Tests" has them: such a close runs through the assumption
+    ///   `page-run-close-beside`. An HttpClientHandler was not measured: no cell;
     /// - an error caught before the close changes no cell: every test of corpus:"CEM Page Handler Tests" gives its answer again with
     ///   a handler that first catches an error (corpus PR 1531, CemPageHandlerCaughtTests.al; asserterror, a TryFunction
     ///   and four more ways of catching, CemHandlerCaughtErrors.al:150-:234 on the card, CemRunCaughtWaysTests.al on the
@@ -755,8 +759,8 @@ impl Session {
     ///   a page trigger's or the code they call, and only the handler's catches are measured. Such a close runs through
     ///   the assumption `page-handler-caught-error-close`;
     /// - a typed value was saved by this close before a close trigger failed: the page holds nothing unsaved, and the only
-    ///   write since the run started is that one modify of a row of the page's table (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditReturns_QueryCloseError `M-card EDIT; T-mod R1
-    ///   EDIT; Q-card OK;`); in every other cell nothing was written since the run started.
+    ///   write of the close is that one modify of a row of the page's table (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditReturns_QueryCloseError `M-card EDIT; T-mod R1
+    ///   EDIT; Q-card OK;`); in every other cell the close writes nothing.
     ///
     /// `None`: not a cell the corpus measured; the caller keeps the path it had.
     fn page_run_cell(
@@ -892,8 +896,14 @@ impl Session {
     pub(crate) fn error_raised_last(&mut self, e: AlError) -> AlError {
         match self.pages.close_error_raised_last.take() {
             Some((routines, raised)) if routines == self.call_stack.len() => {
-                al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::PageRunCloseBeside);
-                raised
+                AlError {
+                    read_hits: raised
+                        .read_hits
+                        .with(al_builtins::assumptions::Assumption::PageRunCloseBeside),
+                    // Only its text and its code were read on BC.
+                    earlier: Some(Box::new(e)),
+                    ..raised
+                }
             }
             _ => e,
         }

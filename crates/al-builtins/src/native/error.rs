@@ -23,8 +23,9 @@ pub struct AlError {
     /// reader as `main_text`). `None`: it is `origin`.
     pub main_origin: Option<ErrorOrigin>,
     /// The last error this one took the place of, where the readers no cell measured for this one still answer that
-    /// ([`AlError::for_unmeasured_reader`]). Set only for a subscriber's own error raised by a StartSession statement (al-vm
-    /// `started_open.rs` `caught_not_opened`).
+    /// ([`AlError::for_unmeasured_reader`]). Set for a subscriber's own error raised by a StartSession statement (al-vm
+    /// `started_open.rs` `caught_not_opened`) and for the error of a page's close that stands for its handler's (al-vm
+    /// `pages/page_run_close.rs` `error_raised_last`).
     pub earlier: Option<Box<AlError>>,
     /// BC gives the error no AL call stack: `GetLastErrorCallStack` answers `''` (every other reader keeps the frames the VM
     /// adds). Set only at measured raise sites: `RecordRef.Get` of a RecordId of no table and of a blank RecordId

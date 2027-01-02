@@ -444,7 +444,7 @@ impl BlobBuf {
     /// [`BlobBuf::observe`] for `CreateInStream`: each read through the stream looks at the content itself (`stream_live_view::settle`).
     fn observe_open(&self) -> Result<(), Signal> {
         crate::stream_live_view::look_at_left(self);
-        match self.content_mark() {
+        match self.pending_mark() {
             Some(report) => Err(render_pending_error(report)),
             None => Ok(()),
         }

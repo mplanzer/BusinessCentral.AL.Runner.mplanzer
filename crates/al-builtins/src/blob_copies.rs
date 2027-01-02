@@ -73,6 +73,7 @@ impl BlobBuf {
         let stored = self.bytes.len().max(self.replaced_longer.unwrap_or(0));
         self.replaced_longer =
             ((self.own_temp_read || self.live_view.is_left_unread()) && len < stored).then_some(stored);
+        self.live_view.read_before_write |= self.line_breaks.in_creates > 0;
         self.bytes.clear();
         self.render_pending = None;
     }
@@ -81,6 +82,12 @@ impl BlobBuf {
     /// asks here, so content that only `blob-compare-record-states` gives ([`BlobBuf::replaced_longer`]) is flagged where it
     /// becomes visible. A write, a save or a copy is no read.
     pub fn content_mark(&self) -> Option<&Arc<str>> {
+        crate::stream_live_view::look_at_unread(self);
+        self.pending_mark()
+    }
+
+    /// [`BlobBuf::content_mark`] before anything reads the content (`CreateInStream`).
+    pub(crate) fn pending_mark(&self) -> Option<&Arc<str>> {
         if self.replaced_longer.is_some() {
             assume(if self.live_view.is_left_unread() {
                 Assumption::BlobNewAfterFailedCall

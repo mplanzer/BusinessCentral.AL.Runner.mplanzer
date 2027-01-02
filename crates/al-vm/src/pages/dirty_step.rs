@@ -515,7 +515,11 @@ impl Session {
             return Ok(Value::Null);
         }
         st.borrow_mut().moved_rec_write = validated;
-        let result = self.reading_empty_list_rec(st, call, |s| s.test_control_op_noted(method, c, args));
+        let result = self.reading_empty_list_rec(st, call, |s| {
+            s.host_step_beside_failed_link(st, method.method(), Some(&c.target), !args.is_empty(), |s| {
+                s.test_control_op_noted(method, c, args)
+            })
+        });
         st.borrow_mut().moved_rec_write = None;
         self.note_control_call_before_new(c, method.method(), args, read, result.as_ref().err(), typed_row);
         if let Some(next) = scan {

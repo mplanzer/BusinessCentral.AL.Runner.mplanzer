@@ -45,6 +45,7 @@ impl Session {
         walk: Option<MissWalk>,
         result_used: bool,
     ) -> Result<Value, Signal> {
+        Self::refuse_key_miss_beside_failed_link(st)?;
         let gone = self.gone_row_end(st, from)?;
         self.refuse_statement_miss_off_list(st, from, gone, result_used)?;
         let walk = match walk {
@@ -78,7 +79,10 @@ impl Session {
     /// The miss of a page that neither moves nor reads after it (`part_save_swallowed.rs`): no walk and no gone row, and
     /// no card is a measured one.
     pub(super) fn go_to_key_miss_in_place(&self, st: &St, from: &MissFrom, result_used: bool) -> Result<Value, Signal> {
-        self.refuse_statement_miss_off_list(st, from, Some(GoneRowEnd::NotMeasured), result_used)?;
+        // Beside a failed link value the statement is measured (`*_HostKeyOther_Statement` of "PGF Host Save Error Tests").
+        if !Self::failed_link_measured(st) {
+            self.refuse_statement_miss_off_list(st, from, Some(GoneRowEnd::NotMeasured), result_used)?;
+        }
         if result_used {
             return Ok(Value::Boolean(false));
         }

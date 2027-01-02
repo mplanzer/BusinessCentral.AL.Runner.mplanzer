@@ -139,10 +139,7 @@ impl Session {
         };
         let save = left.then(|| PageSave::LeftEdit(Rc::as_ptr(&self.page_rec(st)) as usize));
         let outer = std::mem::replace(&mut self.pages.page_save, save);
-        let by_test = route == Route::TestClose && self.ui_state.page_handler_depth == 0 && {
-            let s = st.borrow();
-            s.opened_by_test && !s.modal && s.host.is_none()
-        };
+        let by_test = route == Route::TestClose && self.closed_by_test(st);
         let r = if by_test {
             self.save_row_asked_by(st, SaveAsked::Close)
         } else {
@@ -155,6 +152,26 @@ impl Session {
             self.pages.close_save_raised_in = self.error_raised_in;
         }
         r
+    }
+
+    /// Whether `st` is a page the test itself opened and closes, outside every handler.
+    pub(super) fn closed_by_test(&self, st: &St) -> bool {
+        let s = st.borrow();
+        self.ui_state.page_handler_depth == 0 && s.opened_by_test && !s.modal && s.host.is_none()
+    }
+
+    /// `save_parts` at a close; `test_close`: `TestPage.Close()`.
+    pub(super) fn close_save_parts(
+        &mut self,
+        st: &St,
+        handler_close: Option<bool>,
+        test_close: bool,
+    ) -> Result<(), Signal> {
+        if test_close && self.closed_by_test(st) {
+            self.saves_asked_by(st, SaveAsked::Close, |s| s.save_parts(st, handler_close))
+        } else {
+            self.save_parts(st, handler_close)
+        }
     }
 
     /// After the close of `page_close`: the error of a failed save of a page the test opened becomes TestWrapped, and the page

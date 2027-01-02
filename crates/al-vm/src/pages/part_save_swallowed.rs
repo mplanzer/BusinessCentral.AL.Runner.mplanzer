@@ -190,6 +190,10 @@ impl Session {
                 }
                 super::Value::Null
             }
+            (false, Some(ControlTarget::Filter), Ascending) if !args.is_empty() && Self::failed_link_measured(st) => {
+                Self::note_lost_filter(st);
+                super::Value::Null
+            }
             (false, None, New) | (false, Some(ControlTarget::Filter), SetCurrentKey) => super::Value::Null,
             (false, Some(ControlTarget::BuiltIn(name)), Invoke) if name == "View" || name == "Edit" => {
                 super::Value::Null
@@ -213,7 +217,7 @@ impl Session {
         st: &St,
         want: &[Value],
     ) -> Result<Option<bool>, Signal> {
-        if st.borrow().host.is_some() || !Self::stores_nothing_after_swallow(st) {
+        if st.borrow().host.is_some() || !Self::stores_nothing_after_swallow(st) && !Self::step_save_failed(st) {
             return Ok(None);
         }
         al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::UnlinkedPartCallSaveFailureSwallowed);
@@ -248,6 +252,11 @@ impl Session {
         let Some(swallowed) = host.borrow().part_save_swallowed.clone() else {
             return Ok(());
         };
+        // Beside a failed link value a new open raises TestPageAlreadyOpen after OK and goes its usual way after Close (`*_Reopen` of
+        // "PGF Host Save Error Tests").
+        if matches!(m, OpenEdit | OpenView | OpenNew) && Self::failed_link_measured(st) {
+            return Ok(());
+        }
         let on_part = !Rc::ptr_eq(&host, st);
         let any_error = swallowed != SwallowedSave::TestField;
         // The part whose row failed, and the host's moves and error list then, are not measured. A GoToRecord of the host after a

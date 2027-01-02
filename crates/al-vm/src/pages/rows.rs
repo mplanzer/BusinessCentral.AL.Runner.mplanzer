@@ -2159,6 +2159,7 @@ impl Session {
             return if shown {
                 Ok(Value::Boolean(true))
             } else {
+                self.save_again_at_key_miss(st)?;
                 self.go_to_key_miss_in_place(st, &from, result_used)
             };
         }

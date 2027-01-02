@@ -345,7 +345,11 @@ impl Session {
                 let carried = self.lookup_move_start(method, &st, carried_before)?;
                 let moved = self.code_close_client_call(method, &st, |s| {
                     s.marked_only_unshown_call(method, &st, |s| {
-                        s.shown_client_call(method, &st, None, arg_false, |s| s.test_page_op_held(method, &st, args))
+                        s.shown_client_call(method, &st, None, arg_false, |s| {
+                            s.host_step_beside_failed_link(&st, method.method(), None, !args.is_empty(), |s| {
+                                s.test_page_op_held(method, &st, args)
+                            })
+                        })
                     })
                 });
                 self.test_call_ended(method, &st, &moved);

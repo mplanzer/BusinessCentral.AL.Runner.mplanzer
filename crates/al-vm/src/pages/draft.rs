@@ -802,7 +802,8 @@ impl Session {
         if cursor == Cursor::None || !dirty || !self.has_source(st) {
             return Ok(None);
         }
-        if Self::stores_nothing_after_swallow(st) && !Self::part_row_stored_after_failed_save(st) {
+        let given_up = st.borrow().host.is_some() && st.borrow().part_save_swallowed.is_some();
+        if given_up || Self::stores_nothing_after_swallow(st) && !Self::part_row_stored_after_failed_save(st) {
             st.borrow_mut().dirty = false;
             return Ok(None);
         }

@@ -345,6 +345,9 @@ impl Session {
             let parts = h.parts.iter().map(|(_, c)| c.clone());
             parts.filter(|c| c.borrow().open && c.borrow().dirty).collect()
         };
+        if Self::failed_host_row_goes_last(st) {
+            return Ok(false);
+        }
         if pending.is_empty() || !st.borrow().dirty || !pending.iter().chain([st]).any(Self::held_until_close) {
             return Ok(false);
         }

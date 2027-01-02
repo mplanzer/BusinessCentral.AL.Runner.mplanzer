@@ -21,12 +21,30 @@ pub struct FailedLink {
     pub typed: bool,
     /// A save of the host failed with an error that leaves the edit (`Session::failed_save_beside_failed_link`).
     pub save_pending: bool,
+    /// The rows whose last save OnModifyRecord answered false: the host's (`None`) or a part's.
+    pub vetoed: Vec<Option<usize>>,
     /// The last call that stored the host's row took the focus to a part: the next edit is not held for Close.
     pub focus_moved: bool,
     /// What asks for the save of the host's row that runs now; `None`: a call on a part without a write to a row, or another step.
     pub save_asked: Option<SaveAsked>,
     /// BC read the failed parts again at a step since, the runner did not.
     pub read_again: bool,
+    /// The save that a step of the test on the host asked for failed (`open/failed_link_steps.rs`).
+    pub step_failed: bool,
+    /// The test set a filter, key or order in such a step.
+    pub filter_lost: bool,
+    /// The parts whose typed row stays after a failed save, with its values.
+    pub tried_parts: Vec<(usize, Vec<Value>)>,
+}
+
+impl FailedLink {
+    /// The save of the row of `part` (`None`: of the host) ended; `vetoed`: OnModifyRecord answered false.
+    pub fn note_veto(&mut self, part: Option<usize>, vetoed: bool) {
+        self.vetoed.retain(|p| *p != part);
+        if vetoed {
+            self.vetoed.push(part);
+        }
+    }
 }
 
 /// How far the cells of `Assumption::PartLinkErrorSwallowed` reach on a host with a failed link value.
@@ -48,6 +66,10 @@ pub enum SaveAsked {
     PartWrite,
     /// `TestPage.Close()` of a page the test opened.
     Close,
+    /// A call on the host that leaves its row where the save fails: a move, a filter, a key, an order, OK.
+    HostStep,
+    /// `GoToKey` or `GoToRecord` on the host, which still looks at the shown row.
+    HostKey,
 }
 
 /// Whether a part with a failed link value opened its blank line again for another one the test typed on the host.

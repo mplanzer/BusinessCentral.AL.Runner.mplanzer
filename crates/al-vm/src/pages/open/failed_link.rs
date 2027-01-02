@@ -130,6 +130,10 @@ impl Session {
             typing: None,
             typed: false,
             save_pending: false,
+            vetoed: Vec::new(),
+            step_failed: false,
+            filter_lost: false,
+            tried_parts: Vec::new(),
             focus_moved: false,
             save_asked: None,
             read_again: false,
@@ -241,7 +245,8 @@ impl Session {
     }
 
     /// Whether part `control` of `host` has the form of the parts of the cells: a visible ListPart of the content area, linked by one
-    /// field or not at all, whose page and control set nothing else that can matter. AutoSplitKey and DelayedInsert change no answer.
+    /// field or not at all, whose page and control set nothing else that can matter. AutoSplitKey changes no answer, DelayedInsert
+    /// only the one of a failing save of the part's row (`edit_stays_after`).
     pub(super) fn part_measured_beside(&self, host: &St, control: usize) -> bool {
         // The properties the cells set, and those that only name, describe or place the page or the control.
         const PAGE: [&str; 13] = [
@@ -491,7 +496,15 @@ impl Session {
         let by_main = pinned && writes && shows_row(st);
         let reached = st.borrow().part_accessed;
         if (moves_focus || !reached) && !by_main {
-            self.save_siblings_as_focus_leaves(&host, st)?;
+            // The first call on another part stores a typed row of its siblings on main too (`store_pending_at_first_part_call`).
+            let as_main = pinned && !reached && !writes && beside_failed_link(st) == Some(false);
+            let assumption = if as_main {
+                Assumption::FirstPartCallStoresPendingRow
+            } else {
+                Assumption::PartLinkErrorSwallowed
+            };
+            let measured = as_main || call_measured_after_typing(name, target.is_some());
+            self.save_siblings_as_focus_leaves(&host, st, measured, assumption)?;
         }
         if let (true, Some(link)) = (moves_focus, host.borrow_mut().failed_link.as_mut()) {
             link.focus_moved = true;
@@ -554,16 +567,119 @@ impl Session {
         Ok(())
     }
 
-    /// The focus goes from a part with a typed row to a field of part `st`: BC stores the row, also after a failed save of the host
-    /// (`*_Error_QuietTyped_LinesSetValue` of "PGF Host Save Error Tests").
-    fn save_siblings_as_focus_leaves(&mut self, host: &St, st: &St) -> Result<(), Signal> {
+    /// A call on part `st` stores the typed row of another part, by the rules of the host's row: BC asks at the first call and at each
+    /// one that takes the focus, also after a failed save of the host (`*_Error_QuietTyped_LinesSetValue` of
+    /// "PGF Host Save Error Tests"). `measured`: a cell makes this call;
+    /// `assumption` marks the early save.
+    fn save_siblings_as_focus_leaves(
+        &mut self,
+        host: &St,
+        st: &St,
+        measured: bool,
+        assumption: Assumption,
+    ) -> Result<(), Signal> {
         for sibling in Self::pending_siblings(host, st) {
-            if !self.holds_stored_values(&sibling) {
-                assume(Assumption::PartLinkErrorSwallowed);
-                self.save_row(&sibling)?;
+            if self.holds_stored_values(&sibling) {
+                continue;
             }
+            if !measured || !self.typed_host_save_measured(&sibling)? {
+                if open_pinned(host) {
+                    continue;
+                }
+                return unsupported(
+                    "a call on a part while another part holds a typed row, beside a link value that failed its validation as the host opened (not pinned)",
+                );
+            }
+            self.store_early_flagged(host, &sibling, assumption, false)?;
         }
         Ok(())
+    }
+
+    /// What the save of the typed row of part `st` answers beside a failed link value, which ended with `saved`: as for the row of
+    /// the host (`failed_save_beside_failed_link`), but a given up edit ends only the saves of this row
+    /// (`*_LineError_*` and `*_LineTestField_*` of "PGF Host Save Error Tests").
+    fn failed_part_save(&mut self, st: &St, saved: Result<(), Signal>, before: &[Value]) -> Result<(), Signal> {
+        // With a typed row in the host and in the part no cell has the part fail at a step on the host.
+        let by_host = part_host(st).and_then(|(h, _)| {
+            let h = h.borrow();
+            let asked = h.failed_link.as_ref().and_then(|l| l.save_asked);
+            asked.filter(|a| !h.dirty || !matches!(a, SaveAsked::HostStep | SaveAsked::HostKey))
+        });
+        let asked = st.borrow().part_call_saving.is_some() || by_host.is_some();
+        if asked {
+            self.refuse_swallow_beside_waiting_insert(&saved)?;
+        }
+        let measured = self.typed_host_save_measured(st)?;
+        if saved.is_ok() && measured {
+            // OnModifyRecord answered false: BC does not ask again, whatever asked.
+            let vetoed = st.borrow().dirty;
+            if vetoed {
+                assume(Assumption::PartLinkErrorSwallowed);
+                st.borrow_mut().dirty = false;
+            }
+            if let Some((host, part)) = part_host(st)
+                && let Some(link) = host.borrow_mut().failed_link.as_mut()
+            {
+                link.note_veto(Some(part), vetoed);
+            }
+            return saved;
+        }
+        if !asked || !measured {
+            if matches!(saved, Err(Signal::Error(_))) && !open_pinned(st) {
+                return unsupported(
+                    "an error in the save of a row of a part beside a failed link value that no call on a part and no Close asked for, or on a part of another form (not pinned)",
+                );
+            }
+            return saved;
+        }
+        match saved {
+            Err(Signal::Error(e)) => {
+                assume(Assumption::PartLinkErrorSwallowed);
+                self.page_rec(st).borrow_mut().fields = before.to_vec().into();
+                let stays = self.edit_stays_after(st, &e);
+                let mut s = st.borrow_mut();
+                s.dirty = stays && by_host != Some(SaveAsked::Close);
+                if !stays {
+                    s.part_save_swallowed = Some(SwallowedSave::Error {
+                        text: e.message.as_str().into(),
+                        part: s.host.as_ref().map(|&(_, i)| i),
+                        filter_set: false,
+                    });
+                }
+                drop(s);
+                self.replace_last_error((*e).clone());
+                let Some((host, index)) = part_host(st) else {
+                    return Ok(());
+                };
+                Self::note_tried_part(&host, index, stays, before);
+                match by_host {
+                    Some(asked @ (SaveAsked::HostStep | SaveAsked::HostKey)) => self.end_failed_step(&host, asked, *e),
+                    _ => Ok(()),
+                }
+            }
+            saved => saved,
+        }
+    }
+
+    /// A save beside a failed link value `saved` raises an error, which BC swallows, while the error of a duplicate Insert waits: BC ends
+    /// the test with that error after the page closed (measured where a kept edit runs code again that inserts the same row). Asked
+    /// before any read of the table, which would raise the waiting error here.
+    fn refuse_swallow_beside_waiting_insert(&self, saved: &Result<(), Signal>) -> Result<(), Signal> {
+        let Err(Signal::Error(e)) = saved else {
+            return Ok(());
+        };
+        if e.code == "DB:RecordExists" || self.tx.open.deferred_insert.is_some() {
+            return unsupported(
+                "a save that fails after a duplicate Insert, beside a link value that failed its validation as the host opened (BC raises the duplicate later, not implemented)",
+            );
+        }
+        Ok(())
+    }
+
+    /// Whether the edit of `st`, whose save raised `e` beside a failed link value, stays and is stored again later: after TestField and
+    /// `Error('')`, and on a page with DelayedInsert after every error (`Document_Delayed*`).
+    fn edit_stays_after(&self, st: &St, e: &AlError) -> bool {
+        e.code == "TestField" || e.message.is_empty() || self.page_property_true(st, "DelayedInsert")
     }
 
     /// The state after BC asked to store the typed row of `host` at a call on a part; `moves_focus`: the call took the focus to the part,
@@ -600,14 +716,26 @@ impl Session {
 
     /// `save_row` of `st`, which `asked` wants.
     pub(in crate::pages) fn save_row_asked_by(&mut self, st: &St, asked: SaveAsked) -> Result<(), Signal> {
+        self.saves_asked_by(st, asked, |session| session.save_row(st))
+    }
+
+    /// `saves` on page `st` and its parts, which `asked` wants.
+    pub(in crate::pages) fn saves_asked_by<T>(
+        &mut self,
+        st: &St,
+        asked: SaveAsked,
+        saves: impl FnOnce(&mut Self) -> T,
+    ) -> T {
         let note = |asked| {
             if let Some(link) = st.borrow_mut().failed_link.as_mut() {
-                link.save_asked = asked;
+                std::mem::replace(&mut link.save_asked, asked)
+            } else {
+                None
             }
         };
-        note(Some(asked));
-        let saved = self.save_row(st);
-        note(None);
+        let outer = note(Some(asked));
+        let saved = saves(self);
+        note(outer);
         saved
     }
 
@@ -625,28 +753,34 @@ impl Session {
         let Some(before) = before else {
             return saved;
         };
+        if st.borrow().failed_link.is_none() {
+            return self.failed_part_save(st, saved, &before);
+        }
+        let by = st.borrow().failed_link.as_ref().and_then(|l| l.save_asked);
+        let asked = by.is_some() || st.borrow().part_call_saving.is_some();
+        let closing = by == Some(SaveAsked::Close);
         if saved.is_ok() {
-            if st.borrow().dirty && self.typed_host_save_measured(st)? {
-                // OnModifyRecord answered false: nothing is stored and BC does not ask again (`TypedHost_Coded_Veto_*`).
+            let vetoed = st.borrow().dirty && self.typed_host_save_measured(st)?;
+            if vetoed {
+                // OnModifyRecord answered false: nothing is stored and BC does not ask again, whatever asked (`TypedHost_Coded_Veto_*`,
+                // `*_Veto_HostPrevious`).
                 assume(Assumption::PartLinkErrorSwallowed);
                 st.borrow_mut().dirty = false;
             }
             if let Some(link) = st.borrow_mut().failed_link.as_mut() {
                 link.save_pending = false;
+                link.note_veto(None, vetoed);
             }
         }
         let Err(Signal::Error(e)) = &saved else {
             return saved;
         };
-        let (closing, asked) = {
-            let s = st.borrow();
-            let by = s.failed_link.as_ref().and_then(|l| l.save_asked);
-            let closing = by == Some(SaveAsked::Close);
-            (closing, by.is_some() || s.part_call_saving.is_some())
-        };
+        if asked {
+            self.refuse_swallow_beside_waiting_insert(&saved)?;
+        }
         if asked && self.typed_host_save_measured(st)? {
             assume(Assumption::PartLinkErrorSwallowed);
-            let stays = e.code == "TestField" || e.message.is_empty();
+            let stays = self.edit_stays_after(st, e);
             self.swallow_part_call_save(st, st, (**e).clone(), &before);
             let parts: Vec<St> = st.borrow().parts.iter().map(|(_, part)| part.clone()).collect();
             let mut s = st.borrow_mut();
@@ -661,10 +795,14 @@ impl Session {
                 for part in parts {
                     part.borrow_mut().dirty = false;
                 }
-                drop(s);
-                self.replace_last_error(al_builtins::native::unpinned_error());
             }
-            return Ok(());
+            drop(s);
+            return match by {
+                Some(step @ (SaveAsked::HostStep | SaveAsked::HostKey)) => {
+                    self.end_failed_step(st, step, (**e).clone())
+                }
+                _ => Ok(()),
+            };
         }
         if Self::failed_save_pending(st) {
             return unsupported(
@@ -681,15 +819,20 @@ impl Session {
 
     /// The fields of the record of `st` before a save whose error `failed_save_beside_failed_link` answers; `None`: another page.
     pub(in crate::pages) fn fields_before_save_beside_failed_link(&self, st: &St) -> Option<Vec<Value>> {
-        let measured = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured);
+        let host = st.borrow().failed_link.as_ref().map(|l| l.scope);
+        let measured =
+            host.or_else(|| scope_of_host(st).filter(|_| !st.borrow().draft)) == Some(FailedLinkScope::Measured);
         measured.then(|| self.page_rec(st).borrow().fields.to_vec())
     }
 
-    /// A SetValue ended on host `st` and changed nothing: after OnModifyRecord answered false for the value there is no new edit
+    /// A SetValue ended on `st`, a host or a part of it, and changed nothing: after OnModifyRecord answered false for the value there is no new edit
     /// (`*_Veto_SameValue_QuietLast` of "PGF Host Save Error Tests").
     pub(in crate::pages) fn same_value_after_veto(&self, st: &St) {
-        let measured = (st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured);
-        if measured && !self.holds_stored_values(st) {
+        let vetoed = match part_host(st) {
+            Some((host, part)) => (host.borrow().failed_link.as_ref()).is_some_and(|l| l.vetoed.contains(&Some(part))),
+            None => (st.borrow().failed_link.as_ref()).is_some_and(|l| l.vetoed.contains(&None)),
+        };
+        if vetoed && !self.holds_stored_values(st) {
             st.borrow_mut().dirty = false;
         }
     }
@@ -755,7 +898,7 @@ impl Session {
 
     /// Whether the save of the row of `host` has the form of the `TypedHost_*` cells: a stored row, on a page that allows it, without a
     /// table extension or a subscriber of the page.
-    fn typed_host_save_measured(&mut self, host: &St) -> Result<bool, Signal> {
+    pub(super) fn typed_host_save_measured(&mut self, host: &St) -> Result<bool, Signal> {
         let engine = self.engine();
         let page = host.borrow().object as usize;
         let rec = self.page_rec(host);
@@ -1241,7 +1384,7 @@ fn scope_of_host(st: &St) -> Option<FailedLinkScope> {
 }
 
 /// Whether the merged tests pin the open of `st`, a host with a failed link value or a part of one.
-fn open_pinned(st: &St) -> bool {
+pub(super) fn open_pinned(st: &St) -> bool {
     let of = |h: &St| h.borrow().failed_link.as_ref().is_some_and(|l| l.open_pinned);
     of(st) || part_host(st).is_some_and(|(h, _)| of(&h))
 }

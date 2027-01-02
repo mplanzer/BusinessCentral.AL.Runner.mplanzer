@@ -744,7 +744,10 @@ pub(crate) fn moved(
     holder: Holder,
     kind: impl FnOnce() -> FieldKind,
 ) -> Result<Value, Signal> {
-    if let Value::Blob(b) = &v {
+    // A Blob that goes back into its own field (CreateOutStream) moves nothing.
+    if let Value::Blob(b) = &v
+        && !matches!(cur, Some(Value::Blob(c)) if std::sync::Arc::ptr_eq(c, b))
+    {
         al_builtins::stream_live_view::look_at_content(&b.borrow());
     }
     let of_record = match (&v, how) {

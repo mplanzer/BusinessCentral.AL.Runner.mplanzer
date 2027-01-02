@@ -15,7 +15,7 @@ state of the record	read, not calculated	corpus-pr3304:"REC CalcFields No Row Te
 state of the record	calculated	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_CalculatedBefore_KeyChanged_Temporary
 state of the record	inserted again under another key	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedSecond_KeyChanged_Temporary
 state of the record	two rows hold the Blob	NOT MEASURED refused as before
-state of the record	row modified by another variable	NOT MEASURED keeps the earlier answer
+state of the record	row modified by another variable	corpus-pr3304:"REC Blob Left Row Tests"/Blob_RowChangedByOther_ModifyAssigned_AfterWrittenValue
 step	another key by assignment	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyChanged_Temporary
 step	another key by Validate	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyValidated_Temporary
 step	another key by Evaluate	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyEvaluated_Temporary
@@ -38,3 +38,30 @@ OnRun of the failed run	fails at once	corpus-pr3304:"REC CalcFields No Row Tests
 OnRun of the failed run	writes into the Blob and fails	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_RunThatWrites_FailedRun_Temporary
 stream opened before	OutStream	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
 stream opened before	InStream	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+step	another key by TransferFields	corpus-pr3304:"REC Blob Left Row Tests"/Blob_TransferFields_OtherTable_Written
+what the other variable did to the row	modified the Blob by a write	corpus-pr3304:"REC Blob Left Row Tests"/Blob_RowChangedByOther_Modify_BeforeWrittenValue
+what the other variable did to the row	modified the Blob by an assignment	corpus-pr3304:"REC Blob Left Row Tests"/Blob_RowChangedByOther_ModifyAssigned_BeforeWrittenValue
+what the other variable did to the row	deleted and inserted it	corpus-pr3304:"REC Blob Left Row Tests"/Blob_RowChangedByOther_DeleteInsert_BeforeWrittenValue
+what the other variable did to the row	deleted and inserted it empty	corpus-pr3304:"REC Blob Left Row Tests"/Blob_RowChangedByOther_DeleteInsertEmpty_BeforeWrittenValue
+source of TransferFields	table without the Blob field	corpus-pr3304:"REC Blob Left Row Tests"/Blob_TransferFields_OtherTable_Written
+source of TransferFields	same table, empty Blob	corpus-pr3304:"REC Blob Left Row Tests"/Blob_TransferFields_SameTable_Written
+source of TransferFields	same table, value	corpus-pr3304:"REC Blob Left Row Tests"/Blob_TransferFields_SameTableValue_Written
+source of TransferFields	InitPrimaryKeyFields false	corpus-pr3304:"REC Blob Left Row Tests"/Blob_TransferFields_SameTableKeepKey_Written
+copy of the record	by value, codeunit procedure	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_PlainProcedure_InsertedWritten_CopyKeepsValue
+copy of the record	by value, procedure with an attribute	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_AttributeProcedure_InsertedWritten_CopyKeepsValue
+copy of the record	by value, page procedure	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_PageProcedure_InsertedWritten_CopyKeepsValue
+copy of the record	by value, report procedure	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_ReportProcedure_InsertedWritten_CopyKeepsValue
+copy of the record	Page.SetRecord and GetRecord	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_PageSetRecord_InsertedWritten_CopyKeepsValue
+copy of the record	RecordRef.Duplicate	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_RecordRefDuplicate_InsertedWritten_CopyKeepsValue
+copy of the record	assignment	corpus-pr3304:"REC Blob Left Row Tests"/Blob_CopiedRecord_RecordAssigned_InsertedWritten_CopyKeepsValue
+first write after the record left the row	none, stream opened	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_OpenOnly_Written
+first write after the record left the row	empty text	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_EmptyText_Written
+first write after the record left the row	shorter text	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_ShorterText_Written
+first write after the record left the row	longer text	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_LongerText_Written
+first write after the record left the row	line end	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_LineEnd_Written
+first write after the record left the row	Write of an empty text	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_WriteEmpty_Written
+first write after the record left the row	CopyStream of an empty Blob	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_CopyEmpty_Written
+first write after the record left the row	through a second stream	corpus-pr3304:"REC Blob Left Row Tests"/Blob_LeftRow_Write_SecondStream_Written
+kind of the primary key	Integer	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_IntegerKey_Written_NewKey_FirstRowKeepsValue
+kind of the primary key	Text	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_TextKey_Written_NewKey_FirstRowKeepsValue
+kind of the primary key	Code and Integer	corpus-pr3304:"REC Blob Key Change Tests"/Blob_KeyChanged_CodeIntegerKey_Written_NewKey_FirstRowKeepsValue

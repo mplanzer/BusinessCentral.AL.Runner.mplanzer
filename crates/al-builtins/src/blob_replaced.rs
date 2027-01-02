@@ -58,7 +58,7 @@ pub fn part(b: &BlobRef) -> Option<BlobRef> {
 /// and no text until `CalcFields`, and which an Insert does not store. `b` stays with the row and the streams opened before.
 /// `None` for any other buffer, and for an empty one, which keeps the path of `temp_blob_share.rs` (assumption
 /// `blob-new-after-failed-call`).
-pub fn leave_row(b: &BlobRef) -> Option<BlobRef> {
+pub fn leave_row(b: &BlobRef, by_key: bool) -> Option<BlobRef> {
     let replaced = match &b.borrow().replaced {
         Replaced::Shared => Replaced::Own,
         Replaced::Assigned { row, kept: None } => Replaced::Assigned {
@@ -78,25 +78,37 @@ pub fn leave_row(b: &BlobRef) -> Option<BlobRef> {
         own.live_view.left_unread();
     }
     crate::stream_live_view::left_for(b, &own, Assumption::BlobNewAfterFailedCall);
+    if !by_key {
+        crate::stream_live_view::left_at_failed_insert(&own);
+    }
     Some(own)
+}
+
+/// The value of `b` and what its record did with it, as they are before a call that may fail.
+pub fn before_call(b: &BlobRef) -> BlobRef {
+    let mut copy = copy_for_assignment(b);
+    copy.set_saved(b.saved());
+    {
+        let (old, mut new) = (b.borrow(), copy.borrow_mut());
+        new.assigned_unsaved = old.assigned_unsaved;
+        new.never_loaded_insert = old.never_loaded_insert;
+        (new.temp_read, new.own_temp_read) = (old.temp_read, old.own_temp_read);
+    }
+    copy
 }
 
 /// What the field of any record gets when a guarded `Codeunit.Run` with the record or its Rename fails: a new Blob with the value.
 /// `b` stays with the streams opened before, and with the row of a temporary record (assumption `blob-new-after-failed-call`).
-/// `before` is what `b` held before the call, where the call may have written to it.
+/// `before` is [`before_call`], where the call may have written to it.
 pub fn new_after_failed_call(b: &BlobRef, before: Option<BlobRef>) -> BlobRef {
     let back = before.is_some();
     let of_row = matches!(
         b.borrow().replaced,
         Replaced::Shared | Replaced::Assigned { kept: None, .. }
     );
-    let mut own = before.unwrap_or_else(|| copy_for_assignment(b));
-    own.set_saved(b.saved());
+    let own = before.unwrap_or_else(|| before_call(b));
     {
-        let (old, mut new) = (b.borrow(), own.borrow_mut());
-        new.assigned_unsaved = old.assigned_unsaved;
-        new.never_loaded_insert = old.never_loaded_insert;
-        (new.temp_read, new.own_temp_read) = (old.temp_read, old.own_temp_read);
+        let mut new = own.borrow_mut();
         new.replaced = replaced_of_copy(b);
         new.replaced.own();
         new.first_write_truncates = false;
@@ -122,8 +134,9 @@ fn unopened(copy: &BlobRef) {
 pub fn copied_unread(b: &BlobRef, copy: &BlobRef) {
     crate::stream_live_view::copied(b, copy);
     if crate::stream_live_view::left_unread(b) {
-        unopened(copy);
-        copy.borrow_mut().live_view.left_unread();
+        let mut copy = copy.borrow_mut();
+        copy.first_write_truncates = false;
+        copy.live_view.left_unread();
     }
 }
 

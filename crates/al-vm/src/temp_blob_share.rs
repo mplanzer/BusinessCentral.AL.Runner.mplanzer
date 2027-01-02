@@ -318,8 +318,8 @@ impl Session {
     }
 
     /// The temporary record leaves the row its Insert shares an empty Blob with: a failed Insert or another value in a primary key
-    /// field (`blob_replaced::leave_row`). Nothing else ends the sharing with an empty buffer but the note that it did.
-    pub(crate) fn leave_temp_row(r: &mut RecordState) {
+    /// field (`by_key`; `blob_replaced::leave_row`). Nothing else ends the sharing with an empty buffer but the note that it did.
+    pub(crate) fn leave_temp_row(r: &mut RecordState, by_key: bool) {
         if !r.temporary {
             return;
         }
@@ -327,7 +327,7 @@ impl Session {
             let Value::Blob(b) = r.fields[pos].clone() else {
                 continue;
             };
-            match al_builtins::stream::leave_row(&b) {
+            match al_builtins::stream::leave_row(&b, by_key) {
                 Some(own) => r.put_blob_for(pos, &b, &own),
                 None => {
                     let copy = matches!(b.borrow().replaced, Replaced::Assigned { kept: Some(_), .. });
@@ -388,7 +388,7 @@ impl Session {
         if r.temporary && !matches!(new, Value::Blob(_)) && !new.identical(&r.fields[pos]) {
             let table = self.engine.program.objects[r.table as usize].table.as_ref();
             if table.is_some_and(|t| t.keys.first().is_some_and(|k| k.contains(&pos))) {
-                Self::leave_temp_row(r);
+                Self::leave_temp_row(r, true);
             }
         }
     }
@@ -439,21 +439,41 @@ impl Session {
             };
             // Every write through such a stream passes here: what main's path needs is read under the borrow, and the
             // stream's open (its key) is copied only for the checks past it.
-            let (b, open) = match &*h.borrow() {
+            let (b, open, left) = match &*h.borrow() {
                 LibraryValue::OutStream(b, _, Some(open), _, view) => {
                     // A stream a `Clear` of the Temp Blob detached writes to no row (`stream_live_view::writes_nowhere`).
                     if al_builtins::stream_live_view::writes_nowhere(b, view) {
                         continue;
                     }
                     let b = b.clone();
-                    if own_holders_only(&b, open) {
+                    let left = al_builtins::stream_live_view::left_behind(&b);
+                    if left.is_none() && own_holders_only(&b, open) {
                         continue;
                     }
-                    (b, open.clone())
+                    (b, open.clone(), left)
                 }
                 _ => continue,
             };
+            if let Some(left) = left {
+                self.note_write_apart(&left, &open)?;
+            }
             self.check_temp_out_stream(measured_write && recv.is_some() && i == 0, &b, &open)?;
+        }
+        Ok(())
+    }
+
+    /// A write into the Blob of a temporary record that left the buffer `left`: without `blob-new-after-failed-call` it would
+    /// go into `left`, which [`Session::check_temp_out_stream`] refuses while a row under another key holds it.
+    #[inline(never)]
+    fn note_write_apart(&mut self, left: &Arc<al_builtins::stream::BlobCell>, open: &OutOpen) -> Result<(), Signal> {
+        let Some(rc) = open.record.upgrade() else {
+            return Ok(());
+        };
+        let t = self.table(&rc)?;
+        // `left` itself is the one holder counted.
+        let h = self.blob_holders(&rc, &t, open.field, left, 1)?;
+        if h.elsewhere > 0 || (h.at_key && !same_key(&t, &rc, open)) {
+            assume(Assumption::BlobNewAfterFailedCall);
         }
         Ok(())
     }
@@ -508,7 +528,7 @@ impl Session {
         rc: &Rc<RefCell<RecordState>>,
         t: &TableDef,
         pos: usize,
-        b: &BlobRef,
+        b: &Arc<al_builtins::stream::BlobCell>,
         counted: usize,
     ) -> Result<Holders, Signal> {
         let cx = self.cx_for(rc, t)?;

@@ -40,6 +40,7 @@ impl BlobBuf {
     /// (`BlobRef::saved`). A new `OutStream` without a write is no content write. The buffers it was one with do not receive the write.
     pub fn content_written(&mut self) {
         self.saved_epoch = self.saved_epoch.wrapping_add(1);
+        self.live_view.changed();
         if let Some(s) = &mut self.shared_before {
             s.writes.fetch_add(1, Ordering::Relaxed);
             s.seen = s.seen.wrapping_add(1);
@@ -80,7 +81,11 @@ impl BlobBuf {
     /// becomes visible. A write, a save or a copy is no read.
     pub fn content_mark(&self) -> Option<&Arc<str>> {
         if self.replaced_longer.is_some() {
-            assume(Assumption::BlobCompareRecordStates);
+            assume(if self.live_view.is_left_unread() {
+                Assumption::BlobNewAfterFailedCall
+            } else {
+                Assumption::BlobCompareRecordStates
+            });
         }
         self.render_pending.as_ref()
     }
@@ -107,10 +112,12 @@ pub fn proven_own_content(b: &BlobRef) -> BlobRef {
     own_slot(b, copy)
 }
 
-/// `copy` as a buffer of its own that keeps the saved state of `b`'s slot.
+/// `copy` as a buffer of its own that keeps the saved state of `b`'s slot. No row holds it, also where one holds `b`
+/// (corpus PR 3304, Blob_CopiedRecord_*).
 fn own_slot(b: &BlobRef, copy: BlobBuf) -> BlobRef {
     let mut own = BlobRef::of(BlobCell::new(BlobBuf {
         own_temp_read: false,
+        replaced: crate::blob_replaced::replaced_of_copy(b),
         ..copy
     }));
     own.set_saved(b.saved());

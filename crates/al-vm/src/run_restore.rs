@@ -1,6 +1,6 @@
 //! The caller's record after a failed guarded `Codeunit.Run(Id, Rec)`.
 
-use al_builtins::stream::{BlobRef, copy_for_assignment};
+use al_builtins::stream::{BlobRef, before_call};
 use al_builtins::value::RecordState;
 use al_builtins::value::Value;
 use std::cell::RefCell;
@@ -17,7 +17,7 @@ impl CallerRecord {
         state.is_dirty_base = b.is_dirty_base.copy();
         let blobs = (b.fields.iter().enumerate())
             .filter_map(|(i, v)| match v {
-                Value::Blob(b) => Some((i, copy_for_assignment(b))),
+                Value::Blob(b) => Some((i, before_call(b))),
                 _ => None,
             })
             .collect();

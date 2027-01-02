@@ -29,6 +29,7 @@ use crate::value::{RecordState, Value};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What happened to a buffer under the streams that read or write it.
 #[derive(Debug, Default)]
@@ -51,6 +52,10 @@ pub struct LiveView {
     pub(crate) copied_end: usize,
     /// The buffer the record went on with when it left this one to the streams opened before (`blob_replaced`).
     left_for: Option<(std::sync::Weak<BlobCell>, Assumption)>,
+    /// Whether that buffer's content changed since: what is left to ask once it is gone.
+    left_changed: Option<Arc<AtomicBool>>,
+    /// In the buffer the record went on with: the one it left, and the same flag.
+    came_from: Option<(std::sync::Weak<BlobCell>, Arc<AtomicBool>)>,
     /// The buffer is the unloaded copy a temporary record got when it left its row's Blob (`blob_replaced::leave_row`).
     left_unread: bool,
     /// The buffer is the new Blob a record got at a failed call (`blob_replaced::new_after_failed_call`);
@@ -87,6 +92,18 @@ impl LiveView {
     /// The record got the buffer as an unloaded copy when it left its row's Blob.
     pub(crate) fn left_unread(&mut self) {
         self.left_unread = true;
+    }
+
+    /// The content of the buffer changed, or its record leaves it too.
+    pub(crate) fn changed(&self) {
+        if let Some((_, flag)) = &self.came_from {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// See [`left_unread`].
+    pub(crate) fn is_left_unread(&self) -> bool {
+        self.left_unread
     }
 
     /// Whether another buffer took the place of this one for some stream.
@@ -301,9 +318,34 @@ pub fn detached(old: &BlobRef) {
     old.live_view.detached = Some(empty);
 }
 
-/// Whether the record got `b` as an unloaded copy when it left its row's Blob.
+/// Whether the record got `b` as an unloaded copy when it left its row's Blob, and neither loaded nor wrote it since.
 pub fn left_unread(b: &BlobRef) -> bool {
-    b.borrow().live_view.left_unread
+    let b = b.borrow();
+    b.live_view.left_unread && !b.loaded && !b.written
+}
+
+/// The record got `b` at a failed Insert: after one a stream writes into a copy of its own without the assumption too
+/// (`BlobBuf::temp_inserted`), so [`left_behind`] does not ask.
+pub(crate) fn left_at_failed_insert(b: &BlobRef) {
+    if let Some((old, _)) = &mut b.borrow_mut().live_view.came_from {
+        *old = std::sync::Weak::new();
+    }
+}
+
+/// The buffer the record of `b` left by `blob-new-after-failed-call`, where something still holds it.
+pub fn left_behind(b: &BlobRef) -> Option<Arc<BlobCell>> {
+    let b = b.borrow();
+    let (old, _) = b.live_view.came_from.as_ref()?;
+    old.upgrade().filter(|old| {
+        let old = old.borrow();
+        matches!(old.live_view.left_for, Some((_, Assumption::BlobNewAfterFailedCall)))
+    })
+}
+
+/// The Blob in `b` is cleared in place: what its record left stays known.
+pub(crate) fn cleared(b: &BlobBuf, fresh: &mut BlobBuf) {
+    b.live_view.changed();
+    fresh.live_view.came_from = b.live_view.came_from.clone();
 }
 
 /// `b` is the new Blob its record got at a failed call, with the value from before the call where that is `back` in the place of
@@ -360,14 +402,22 @@ pub fn kept_by_record(b: &BlobRef, readers: bool) {
 /// The record whose field held `old` goes on with `new`; the streams on `old` stay there by the rule of `assumption`
 /// (`blob_replaced`). Marked where that shows: [`look_at_left`] and [`write_to_left`].
 pub fn left_for(old: &BlobRef, new: &BlobRef, assumption: Assumption) {
-    old.borrow_mut().live_view.left_for = Some((Arc::downgrade(new), assumption));
+    let changed = Arc::new(AtomicBool::new(false));
+    new.borrow_mut().live_view.came_from = Some((Arc::downgrade(old), changed.clone()));
+    let view = &mut old.borrow_mut().live_view;
+    view.changed();
+    view.left_for = Some((Arc::downgrade(new), assumption));
+    view.left_changed = Some(changed);
 }
 
 /// A look at `b` through something other than the record that left it: the answer differs from a shared buffer's when the content
 /// of the buffer the record ended at does, when another buffer took the place of that one, or when it is gone and not known.
+/// A copy a record got by `blob-new-after-failed-call` that is gone and never changed made no difference: a shared buffer would
+/// have been replaced in the field as well.
 pub fn look_at_left(b: &BlobBuf) {
     if let Some((next, assumption)) = &b.live_view.left_for
         && !ends_at_content(next, &b.bytes)
+        && !(*assumption == Assumption::BlobNewAfterFailedCall && gone_unchanged(next, &b.live_view))
     {
         assume(*assumption);
     }
@@ -384,6 +434,10 @@ pub fn look_at_content(b: &BlobBuf) {
     if b.live_view.left_unread && !b.loaded && !b.written {
         assume(Assumption::BlobNewAfterFailedCall);
     }
+}
+
+fn gone_unchanged(next: &std::sync::Weak<BlobCell>, view: &LiveView) -> bool {
+    next.strong_count() == 0 && view.left_changed.as_ref().is_some_and(|c| !c.load(Ordering::Relaxed))
 }
 
 /// Whether the record that went on with `next`, and maybe left that one too, has `bytes` now.

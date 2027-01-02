@@ -39,7 +39,7 @@ pub enum AssignedWrite {
 }
 
 pub use crate::blob_replaced::{
-    Replaced, copied_unread, leave_row, new_after_failed_call, part, replaced_of_copy, still_of_row,
+    Replaced, before_call, copied_unread, leave_row, new_after_failed_call, part, replaced_of_copy, still_of_row,
 };
 
 /// What a Blob field holds.
@@ -648,11 +648,9 @@ fn write_chunk(b: &BlobRef, at: Option<usize>, bytes: &[u8], text: Option<&str>)
             buf.put_mark(UNLOADED_THEN_LOADED.into());
         } else {
             // corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_ShorterWrite_Modify, corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_LongerWrite_Modify, corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_EmptyStoredBlob_Write_Modify: the record held none of the stored content, the write is all of it.
-            buf.bytes.clear();
+            buf.replace_unread_content(bytes.len());
             buf.write_pos = 0;
             at = 0;
-            buf.render_pending = None;
-            buf.replaced_longer = None;
         }
     }
     note_write(&mut buf);
@@ -1335,10 +1333,11 @@ fn blob_create_out(_: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) 
         crate::stream_copy_cut::park(&mut buf);
         buf.xml_position = false;
         buf.line_breaks.note_out_open(enc, empty);
-        if !buf.loaded && buf.db_row {
+        if !buf.loaded && (buf.db_row || buf.live_view.is_left_unread()) {
             // A record read from the database without CalcFields: the stream replaces the stored content at its first
             // write, and leaves it while nothing is written (corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_ShorterWrite_Modify, corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_OutStreamNotWritten_Modify). The Blob stays unloaded
             // until then (corpus:"LT BlobCalc"/RF_GetWithoutCalcFields_OutStreamNotWritten_Modify 'after create' is the stored size).
+            // So does the copy a temporary record got when it left its row (corpus PR 3304, Blob_LeftRow_Write_*).
             buf.first_write_truncates = true;
             buf.write_pos = 0;
             buf.refetch = false;

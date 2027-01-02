@@ -1891,7 +1891,7 @@ impl Session {
                 let _ = self.stamp_rename(&t, rec);
                 let row = audit.row(&rec.borrow().fields);
                 if let Some(unique_key) = self.unique_violation(rec, &t, &row, Some(&old_pk))? {
-                    self.rename_taken_back(rec, old.clone(), mark_at_call);
+                    self.rename_taken_back(rec, old, mark_at_call);
                     // A Rename raises whether or not its result is used, like onto an existing primary key below
                     // (corpus-pr2778:"LT DKS Temporary Writes", "LT DKS Key Shapes"/DependencyAppEnabledKey).
                     if result_used {
@@ -2005,13 +2005,14 @@ impl Session {
                         if new_rounds
                             || (!rec.borrow().temporary && crate::sqltime::key_rounds(&t.primary_key(&old))) =>
                     {
-                        self.rename_taken_back(rec, old.clone(), mark_at_call);
+                        self.rename_taken_back(rec, old, mark_at_call);
                         unsupported(
                             "a failed Rename of a record whose Time or DateTime key value the SQL column rounds (its error is not pinned)",
                         )
                     }
                     RenameOutcome::NotFound => {
-                        self.rename_taken_back(rec, old.clone(), mark_at_call);
+                        self.rename_taken_back(rec, old, mark_at_call);
+                        let old = rec.borrow().fields.to_vec();
                         self.fail(&t, &old, false)
                     }
                     // A rename that cannot be done raises whether or not the Boolean is used (corpus:"LT RfT Write"/Rename_Variants

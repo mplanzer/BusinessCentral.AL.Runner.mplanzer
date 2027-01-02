@@ -260,6 +260,8 @@ NFL Host Save Steps::Card_LineVeto_LinesLast	ASSUMED part-link-error-swallowed,r
 NFL Host Save Steps::Card_LineWrite_LinesLast	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_LineWrite_LinesLast)
 NFL Host Save Steps::Card_LineWrite_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_LineWrite_LinesLast)
 NFL Host Save Steps::Card_MissingGet_HostFilter	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_MissingGet_Close)
+NFL Host Save Steps::Card_OneLine_LineError_QuietLast_QuietKeyMissing	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_OneLine_LineNoError_QuietLast_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_OneLine_LineNoError_QuietLast_QuietPrevious)
 NFL Host Save Steps::Card_Saved_HostKeyShown	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_Error_HostAscending)
 NFL Host Save Steps::Card_Saved_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_Error_HostAscending)
 NFL Host Save Steps::Card_TestField_HostAscending	REFUSED TestField.Ascending beside a link value that failed its validation as the host opened
@@ -282,6 +284,33 @@ NFL Host Save Steps::Card_TestField_LinesLast_QuietTyped_Ok	ASSUMED first-part-c
 NFL Host Save Steps::Card_TestField_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Card_TestField_Ok)
 NFL Host Save Steps::Card_TestField_Ok_TypedAgain_LinesLast	ASSUMED linked-part-call-saves-host-edit,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Card_TestField_Ok_TypedAgain_LinesLast)
 NFL Host Save Steps::Card_TestField_QuietTyped_Ok	ASSUMED first-part-call-stores-pending-row,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Card_TestField_QuietTyped_Ok)
+NFL Host Save Steps::Card_TwoLines_HostError_LinesLast_QuietFindPrevious	ASSUMED linked-part-call-saves-host-edit,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Card_TwoLines_HostError_LinesLast_QuietKeyOther	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineEmpty_QuietKeyMissing_Statement	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietFindNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietFindPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietKeyMissing_Statement	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietKeyOther	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietKeyOwn	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietLast_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietLast_TypedAgain)
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietNext)
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietNext_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineError_LinesLast_QuietNext_TypedAgain)
+NFL Host Save Steps::Card_TwoLines_LineError_LinesLast_QuietRecordOther	REFUSED TestPart.GoToRecord beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_QuietFindFirst	REFUSED TestPart.FindFirstField beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_QuietFindNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineError_QuietFindNext)
+NFL Host Save Steps::Card_TwoLines_LineError_QuietKeyOther	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineError_QuietNext	REFUSED an error in the save of a row of a part beside a failed link value that no call on a part and no Close asked for, or on a part of another form
+NFL Host Save Steps::Card_TwoLines_LineNoError_QuietKeyOwn	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineNoError_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineNoError_QuietPrevious)
+NFL Host Save Steps::Card_TwoLines_LineTestField_LinesLast_QuietKeyOther	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineTestField_LinesLast_QuietNext	REFUSED an error in the save of a row of a part beside a failed link value that no call on a part and no Close asked for, or on a part of another form
+NFL Host Save Steps::Card_TwoLines_LineTestField_QuietRecordOther	REFUSED TestPart.GoToRecord beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_LineVeto_LinesLast_QuietNext_Typed	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineVeto_LinesLast_QuietNext_Typed)
+NFL Host Save Steps::Card_TwoLines_LineVeto_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_LineVeto_QuietPrevious)
+NFL Host Save Steps::Card_TwoLines_SecondLineError_LinesLast_QuietFirst_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_SecondLineError_LinesLast_QuietFirst_TypedAgain)
+NFL Host Save Steps::Card_TwoLines_SecondLineError_LinesLast_QuietKeyOther	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_SecondLineError_QuietKeyOwn	REFUSED TestPart.GoToKey beside a link value that failed its validation as the host opened
+NFL Host Save Steps::Card_TwoLines_SecondLineError_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_TwoLines_SecondLineError_QuietPrevious)
 NFL Host Save Steps::Card_Typed_LineError_LinesLast	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_Typed_LineError_LinesLast)
 NFL Host Save Steps::Card_Veto_HostPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Card_Veto_HostPrevious)
 NFL Host Save Steps::DelayedHost_Empty_HostFilter	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_DelayedHostEmpty_HostFilter)
@@ -356,6 +385,8 @@ NFL Host Save Steps::Document_LineVeto_LinesLast	ASSUMED part-link-error-swallow
 NFL Host Save Steps::Document_LineWrite_LinesLast	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_LineWrite_LinesLast)
 NFL Host Save Steps::Document_LineWrite_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_LineWrite_LinesLast)
 NFL Host Save Steps::Document_MissingGet_HostFilter	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_MissingGet_Close)
+NFL Host Save Steps::Document_OneLine_LineError_QuietLast_QuietKeyMissing	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_OneLine_LineError_QuietLast_QuietKeyMissing)
+NFL Host Save Steps::Document_OneLine_LineNoError_QuietLast_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_OneLine_LineNoError_QuietLast_QuietPrevious)
 NFL Host Save Steps::Document_TestField_HostAscending	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_TestField_HostAscending)
 NFL Host Save Steps::Document_TestField_HostFilter	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_TestField_HostFilter)
 NFL Host Save Steps::Document_TestField_HostFilterExcludes	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TestField_Close)
@@ -376,5 +407,30 @@ NFL Host Save Steps::Document_TestField_LinesLast_QuietTyped_Ok	ASSUMED first-pa
 NFL Host Save Steps::Document_TestField_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_TestField_Ok)
 NFL Host Save Steps::Document_TestField_Ok_TypedAgain_LinesLast	ASSUMED linked-part-call-saves-host-edit,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_TestField_Ok_TypedAgain_LinesLast)
 NFL Host Save Steps::Document_TestField_QuietTyped_Ok	ASSUMED part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (corpus PR 3346 Document_TestField_QuietTyped_Ok)
+NFL Host Save Steps::Document_TwoLines_HostError_LinesLast_QuietFindPrevious	ASSUMED linked-part-call-saves-host-edit,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_HostError_LinesLast_QuietKeyOther	ASSUMED linked-part-call-saves-host-edit,part-link-error-swallowed,ran-after-refused-step,unlinked-part-call-save-failure-swallowed (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_LineEmpty_QuietKeyMissing_Statement	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietFindNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietFindPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietKeyMissing_Statement	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietKeyMissing_Statement)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietKeyOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietKeyOther)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietKeyOwn	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietKeyOwn)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietLast_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietLast_TypedAgain)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietNext)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietNext_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietNext_TypedAgain)
+NFL Host Save Steps::Document_TwoLines_LineError_LinesLast_QuietRecordOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietRecordOther)
+NFL Host Save Steps::Document_TwoLines_LineError_QuietFindNext	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_QuietFindNext)
+NFL Host Save Steps::Document_TwoLines_LineError_QuietKeyOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineError_QuietKeyOther)
+NFL Host Save Steps::Document_TwoLines_LineNoError_QuietKeyOwn	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineNoError_QuietKeyOwn)
+NFL Host Save Steps::Document_TwoLines_LineNoError_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineNoError_QuietPrevious)
+NFL Host Save Steps::Document_TwoLines_LineTestField_LinesLast_QuietKeyOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineTestField_LinesLast_QuietKeyOther)
+NFL Host Save Steps::Document_TwoLines_LineTestField_LinesLast_QuietNext	REFUSED an error in OnModifyRecord on Next() of this page (only an Error of a card opened for editing that wrote nothing is pinned)
+NFL Host Save Steps::Document_TwoLines_LineTestField_QuietRecordOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (BC 28.5 and 29.0, local; nearest corpus PR 3346 Document_TwoLines_LineError_LinesLast_QuietFindPrevious)
+NFL Host Save Steps::Document_TwoLines_LineVeto_LinesLast_QuietNext_Typed	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineVeto_LinesLast_QuietNext_Typed)
+NFL Host Save Steps::Document_TwoLines_LineVeto_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_LineVeto_QuietPrevious)
+NFL Host Save Steps::Document_TwoLines_SecondLineError_LinesLast_QuietFirst_TypedAgain	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_SecondLineError_LinesLast_QuietFirst_TypedAgain)
+NFL Host Save Steps::Document_TwoLines_SecondLineError_LinesLast_QuietKeyOther	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_SecondLineError_LinesLast_QuietKeyOther)
+NFL Host Save Steps::Document_TwoLines_SecondLineError_QuietKeyOwn	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_SecondLineError_QuietKeyOwn)
+NFL Host Save Steps::Document_TwoLines_SecondLineError_QuietPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_TwoLines_SecondLineError_QuietPrevious)
 NFL Host Save Steps::Document_Typed_LineError_LinesLast	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_Typed_LineError_LinesLast)
 NFL Host Save Steps::Document_Veto_HostPrevious	ASSUMED part-link-error-swallowed,ran-after-refused-step (corpus PR 3346 Document_Veto_HostPrevious)

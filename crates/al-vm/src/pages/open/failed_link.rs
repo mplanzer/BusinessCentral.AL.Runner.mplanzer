@@ -130,7 +130,9 @@ impl Session {
             typing: None,
             typed: false,
             save_pending: false,
+            swallowed: false,
             vetoed: Vec::new(),
+            veto_rows: Vec::new(),
             step_failed: false,
             filter_lost: false,
             tried_parts: Vec::new(),
@@ -606,7 +608,7 @@ impl Session {
             asked.filter(|a| !h.dirty || !matches!(a, SaveAsked::HostStep | SaveAsked::HostKey))
         });
         let asked = st.borrow().part_call_saving.is_some() || by_host.is_some();
-        if asked {
+        if asked && self.save_form_measured(st) {
             self.refuse_swallow_beside_waiting_insert(&saved)?;
         }
         let measured = self.typed_host_save_measured(st)?;
@@ -617,10 +619,15 @@ impl Session {
                 assume(Assumption::PartLinkErrorSwallowed);
                 st.borrow_mut().dirty = false;
             }
-            if let Some((host, part)) = part_host(st)
-                && let Some(link) = host.borrow_mut().failed_link.as_mut()
-            {
-                link.note_veto(Some(part), vetoed);
+            let key = self.row_key(&self.page_rec(st))?;
+            if let Some((host, part)) = part_host(st) {
+                Self::note_tried_part(&host, part, false, &[]);
+                if let Some(link) = host.borrow_mut().failed_link.as_mut() {
+                    link.note_veto(Some(part), vetoed);
+                    if vetoed {
+                        link.veto_rows.push((part, key));
+                    }
+                }
             }
             return saved;
         }
@@ -775,7 +782,7 @@ impl Session {
         let Err(Signal::Error(e)) = &saved else {
             return saved;
         };
-        if asked {
+        if asked && self.save_form_measured(st) {
             self.refuse_swallow_beside_waiting_insert(&saved)?;
         }
         if asked && self.typed_host_save_measured(st)? {
@@ -790,6 +797,7 @@ impl Session {
             }
             if let Some(link) = s.failed_link.as_mut() {
                 link.save_pending = stays && !closing;
+                link.swallowed = true;
             }
             if closing {
                 for part in parts {
@@ -852,7 +860,7 @@ impl Session {
                 Some(SwallowedSave::Error { part: None, .. })
             )
         };
-        scope_of_host(st) == Some(FailedLinkScope::Measured) && part_host(st).is_some_and(|(h, _)| given_up(&h))
+        part_host(st).is_some_and(|(h, _)| Self::swallowed_beside_failed_link(&h) && given_up(&h))
     }
 
     /// What call `m` on host `st` answers after its edit was given up beside a failed link value, where the other hosts of
@@ -864,7 +872,7 @@ impl Session {
         m: PageMethod,
         target: Option<&ControlTarget>,
     ) -> Result<Option<Value>, Signal> {
-        if !(st.borrow().failed_link.as_ref()).is_some_and(|l| l.scope == FailedLinkScope::Measured) {
+        if !Self::swallowed_beside_failed_link(st) {
             return Ok(None);
         }
         let answer = match (m, target) {
@@ -885,11 +893,7 @@ impl Session {
     /// Close of `st` after its edit was given up stores no typed row of a part (`*_Error_QuietSetValue` of "PGF Host Save Error Tests").
     pub(in crate::pages) fn drop_part_rows_at_close(st: &St) {
         let s = st.borrow();
-        if s.part_save_swallowed.is_some()
-            && s.failed_link
-                .as_ref()
-                .is_some_and(|l| l.scope == FailedLinkScope::Measured)
-        {
+        if s.part_save_swallowed.is_some() && Self::swallowed_beside_failed_link(st) {
             for (_, part) in &s.parts {
                 part.borrow_mut().dirty = false;
             }
@@ -899,19 +903,21 @@ impl Session {
     /// Whether the save of the row of `host` has the form of the `TypedHost_*` cells: a stored row, on a page that allows it, without a
     /// table extension or a subscriber of the page.
     pub(super) fn typed_host_save_measured(&mut self, host: &St) -> Result<bool, Signal> {
+        Ok(self.save_form_measured(host) && self.stored_row(&self.page_rec(host))?.is_some())
+    }
+
+    /// `typed_host_save_measured` without a read of the table.
+    pub(super) fn save_form_measured(&self, host: &St) -> bool {
         let engine = self.engine();
         let page = host.borrow().object as usize;
         let rec = self.page_rec(host);
         let table = rec.borrow().table as usize;
         // `first_part_access` saves nothing for the two either.
-        if !shows_row(host) || rec.borrow().temporary || self.stored_row(&rec)?.is_none() {
-            return Ok(false);
-        }
-        Ok(
-            !matches!(flag_denied(&engine, page, "ModifyAllowed"), Ok(true) | Err(_))
-                && !engine.events.any_subscriber_of(page)
-                && (engine.program.objects[table].table.as_ref()).is_some_and(|t| t.extensions.is_empty()),
-        )
+        shows_row(host)
+            && !rec.borrow().temporary
+            && !matches!(flag_denied(&engine, page, "ModifyAllowed"), Ok(true) | Err(_))
+            && !engine.events.any_subscriber_of(page)
+            && (engine.program.objects[table].table.as_ref()).is_some_and(|t| t.extensions.is_empty())
     }
 
     /// The answer of the test call `name` on part `st` while a link value of its host failed; `None`: the call runs as usual.
@@ -1345,7 +1351,7 @@ impl SavesAsked {
 }
 
 /// The host of part `st` and the part's control on it.
-fn part_host(st: &St) -> Option<(St, usize)> {
+pub(super) fn part_host(st: &St) -> Option<(St, usize)> {
     let s = st.borrow();
     let (host, control) = s.host.as_ref()?;
     Some((host.upgrade()?, *control))

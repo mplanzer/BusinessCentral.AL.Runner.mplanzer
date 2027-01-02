@@ -21,8 +21,13 @@ pub struct FailedLink {
     pub typed: bool,
     /// A save of the host failed with an error that leaves the edit (`Session::failed_save_beside_failed_link`).
     pub save_pending: bool,
+    /// An error of a save of the host was swallowed by the rules of `open/failed_link.rs`, not by those of a page without a failed link
+    /// value (`part_save_swallowed.rs`), which a form no cell has keeps.
+    pub swallowed: bool,
     /// The rows whose last save OnModifyRecord answered false: the host's (`None`) or a part's.
     pub vetoed: Vec<Option<usize>>,
+    /// The rows of parts that OnModifyRecord answered false for, by part and key: BC still shows the typed values there.
+    pub veto_rows: Vec<(usize, Vec<Value>)>,
     /// The last call that stored the host's row took the focus to a part: the next edit is not held for Close.
     pub focus_moved: bool,
     /// What asks for the save of the host's row that runs now; `None`: a call on a part without a write to a row, or another step.

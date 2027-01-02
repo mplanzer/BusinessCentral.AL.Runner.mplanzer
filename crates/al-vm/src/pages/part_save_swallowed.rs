@@ -190,7 +190,9 @@ impl Session {
                 }
                 super::Value::Null
             }
-            (false, Some(ControlTarget::Filter), Ascending) if !args.is_empty() && Self::failed_link_measured(st) => {
+            (false, Some(ControlTarget::Filter), Ascending)
+                if !args.is_empty() && Self::swallowed_beside_failed_link(st) =>
+            {
                 Self::note_lost_filter(st);
                 super::Value::Null
             }
@@ -254,7 +256,7 @@ impl Session {
         };
         // Beside a failed link value a new open raises TestPageAlreadyOpen after OK and goes its usual way after Close (`*_Reopen` of
         // "PGF Host Save Error Tests").
-        if matches!(m, OpenEdit | OpenView | OpenNew) && Self::failed_link_measured(st) {
+        if matches!(m, OpenEdit | OpenView | OpenNew) && Self::swallowed_beside_failed_link(&host) {
             return Ok(());
         }
         let on_part = !Rc::ptr_eq(&host, st);

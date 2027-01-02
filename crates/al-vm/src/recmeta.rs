@@ -1155,7 +1155,7 @@ impl Session {
         // So does the by-value copy's lack of its caller's set (record/filters/ByValueAutoCalcFields.al
         // `ByValueAutoCalc_Codeunit_CopyOfCopy`), which marks a read of the target.
         d.auto_calc_dropped = s.auto_calc_dropped;
-        d.flow_key_read = None;
+        d.flow_key_read = Session::carried_key_read(&src.borrow(), &d);
         d.failed_insert_id = s.failed_insert_id;
         // SetLoadFields comes over with Copy (corpus:"LT RcA LoadFields"/SetLoadFields_Copy_And_Assignment).
         d.load.list = s.load.list;

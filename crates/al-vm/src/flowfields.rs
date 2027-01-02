@@ -18,6 +18,7 @@ use al_builtins::filter::{
     FieldFilter, FilterExpr, OtherSourceAtSign, OtherSourceAtSignMethod, calc_formula_at_sign_other_source,
     parse_filter_both_at_signs_measured,
 };
+use al_builtins::flow_key_read::FlowKeyRead;
 use al_builtins::native::{AlError, ErrorOrigin, NOT_CLASSIFIED, Signal, text_of, unsupported};
 use al_builtins::ops;
 use al_builtins::record_op::RecordOp;
@@ -1356,7 +1357,9 @@ impl Session {
         self.permission_autocalc = true;
         let r = self.calc_fields_asked(rec, &auto, self.asked_by_auto_calc(rec));
         self.permission_autocalc = false;
-        r
+        r?;
+        FlowKeyRead::keep_calculated(&mut rec.borrow_mut(), &auto);
+        Ok(())
     }
 }
 

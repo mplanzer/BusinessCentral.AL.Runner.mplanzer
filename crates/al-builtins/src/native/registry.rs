@@ -727,7 +727,10 @@ pub(super) const REGISTRY: &[(&str, NativeFn)] = &[
     // Permission enforcement is not modelled (`Permissions Mock`, docs/probes-needed.md): the session
     // user reads every row, so the permission filter filters nothing. Record: corpus:"Test Record Filter":
     // 406-413 pins that it does not throw. RecordRef is the same call on the same model, not pinned itself.
-    ("Record.SetPermissionFilter#1", |_, _, _| Ok(Value::Null)),
+    ("Record.SetPermissionFilter#1", |_, rec, _| {
+        crate::flow_key_read::close_set(rec.as_deref());
+        Ok(Value::Null)
+    }),
     ("RecordRef.SetPermissionFilter#1", |_, _, _| Ok(Value::Null)),
     // Kinds the value model has no variant for yet are never true.
     ("Variant.IsTextConstant#1", |_, r, _| is(r, "TextConstant")),

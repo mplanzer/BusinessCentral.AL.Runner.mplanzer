@@ -1628,6 +1628,9 @@ impl Session {
             let mut d = dst.borrow_mut();
             d.filter_generation.bump();
             d.filter_generation.bump_order();
+            if set.is_ok() && !Rc::ptr_eq(rec, dst) {
+                d.flow_key_read = Session::carried_key_read(&rec.borrow(), &d);
+            }
         }
         set
     }

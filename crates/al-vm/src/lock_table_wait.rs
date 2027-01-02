@@ -44,14 +44,17 @@ const MEASURED_PLATFORM_TABLES: [u32; 3] = [2_000_000_026, 2_000_000_007, 2_000_
 impl Session {
     /// What `LockTable` of a database table notes. It starts the write transaction, on a temporary table not
     /// (corpus:"Test Codeunit Run Write Tx"/RN_LockTable_WriteTransactionState, corpus:"Test Codeunit Run Write Tx"/RN_LockTable_Temporary_WriteTransactionState RN_LockTable_WriteTransactionState, _Temporary_),
-    /// and it closes the set of rows of a loop as a write does (`records/flowfield_place.rs`).
+    /// and the first one of the transaction closes the set of rows of a loop as a write does (`records/flowfield_place.rs`).
     pub(crate) fn lock_database_table(&mut self, rec: &crate::records::Rec, t: &TableDef) {
         self.tx.open.locks.lock_tx = true;
         let table = rec.borrow().table;
+        let locked_before = self.tx.open.locked_as(&rec.borrow());
         self.tx.open.note_locked_table(&rec.borrow());
         self.note_table_locked(rec, table);
         self.note_row_lock_table(table);
-        self.note_write_asked(rec, t);
+        if !locked_before {
+            self.note_write_asked(rec, t);
+        }
     }
 
     /// Raises the error a LockTable of these arguments raises, before it changes anything (the record, its filters and

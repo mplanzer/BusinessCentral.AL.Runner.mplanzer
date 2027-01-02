@@ -1,0 +1,17 @@
+# gate: al-vm/src/records/flowfield_place.rs, step_of_read and step_in_set
+sign of the lookup	cells	without|with
+value type of the key FlowField	cells	Decimal
+opened by, without a sign	cells	FindSet|Find('-')|Find('+')|FindFirst|FindLast
+opened by, with a sign	cells	FindSet
+reader	cells	Record variable
+turn of the direction	rule
+steps in one Next	rule	1|2|5
+looked up row that changes	rule
+SetAutoCalcFields before the loop	rule
+LockTable before it in the transaction	rule
+call that ends the set	cells	Modify|SelectLatestVersion|SetFilter|SetPermissionFilter|SetCurrentKey to another key and back|Ascending(false) and back|Reset|SetAutoCalcFields|LockTable|assignment to the FlowField
+second variable by	cells	Copy|:=|RecordRef.SetTable
+filters of the second variable	cells	the same
+filter on the key FlowField	rule
+sort direction	rule
+fields after the FlowField in the key	rule

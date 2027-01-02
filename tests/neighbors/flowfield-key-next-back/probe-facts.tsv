@@ -1,0 +1,48 @@
+# axis	value	cell
+# corpus-pr0 stands for the pull request of the corpus branch flowfield-next-back-rows, which is not open yet.
+sign of the lookup	without	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+sign of the lookup	with	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_NegatedLookup
+value type of the key FlowField	Decimal	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, without a sign	FindSet	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, without a sign	Find('-')	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, without a sign	Find('+')	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, without a sign	FindFirst	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, without a sign	FindLast	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+opened by, with a sign	FindSet	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_NegatedLookup
+reader	Record variable	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+turn of the direction	back	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+turn of the direction	back and on	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ReadRowsMove_ReadsThemAgainInTheOldOrder_Lookup
+steps in one Next	1	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+steps in one Next	2	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_MoreThanOneStep_Lookup
+steps in one Next	5	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_MoreThanOneStep_Lookup
+looked up row that changes	current	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ReadRowsMove_ReadsThemAgainInTheOldOrder_Lookup
+looked up row that changes	read before	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ReadRowsMove_ReadsThemAgainInTheOldOrder_Lookup
+looked up row that changes	not read	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_OtherRowMoves_BackwardLeavesItOut_Lookup
+looked up row that changes	deleted	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ReadRowsGetNoValue_ReadsThemAgain_Lookup
+SetAutoCalcFields before the loop	none	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ValueShown_Lookup
+SetAutoCalcFields before the loop	key field	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ValueShown_Lookup
+SetAutoCalcFields before the loop	other field	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ValueShown_Lookup
+SetAutoCalcFields before the loop	both	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ValueShown_Lookup
+LockTable before it in the transaction	no	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_LockTable_Lookup
+LockTable before it in the transaction	yes	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_LockTable_Lookup
+call that ends the set	Modify	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	SelectLatestVersion	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	SetFilter	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	SetPermissionFilter	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	SetCurrentKey to another key and back	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	Ascending(false) and back	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	Reset	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	SetAutoCalcFields	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_EndsTheSetOfRows_Lookup
+call that ends the set	LockTable	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_LockTable_Lookup
+call that ends the set	assignment to the FlowField	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_ValueAssigned_Lookup
+second variable by	Copy	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_SecondVariable_TakesItsOwnSet_Lookup
+second variable by	:=	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_SecondVariable_TakesItsOwnSet_Lookup
+second variable by	RecordRef.SetTable	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_SecondVariable_TakesItsOwnSet_Lookup
+filters of the second variable	the same	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_SecondVariable_TakesItsOwnSet_Lookup
+filter on the key FlowField	none	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+filter on the key FlowField	a row read before is outside now	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_FilterOnTheFlowField_Lookup
+sort direction	ascending	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+sort direction	descending	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_OtherSortOrders_Lookup
+fields after the FlowField in the key	none	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_NothingChanges_Lookup
+fields after the FlowField in the key	a stored Integer	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_OtherSortOrders_Lookup
+reader	RecordRef	corpus-pr0:"REC Next Back Lookup Key"/NextBackInLookupKey_OtherReaders_Lookup

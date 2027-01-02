@@ -1480,6 +1480,13 @@ impl OpenTx {
         });
     }
 
+    /// Whether a LockTable of the table of `r`, in its company, ran before in this transaction.
+    pub(crate) fn locked_as(&self, r: &al_builtins::value::RecordState) -> bool {
+        self.locked_tables
+            .iter()
+            .any(|l| l.table == r.table && l.company == r.company)
+    }
+
     /// Whether a LockTable of `table` holds, in any company.
     pub(crate) fn table_locked(&self, table: u32) -> bool {
         self.locked_tables.iter().any(|l| l.table == table)

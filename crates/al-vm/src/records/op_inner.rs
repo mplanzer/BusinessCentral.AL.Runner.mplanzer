@@ -31,7 +31,10 @@ impl Session {
     /// and for `CopyFilter` its target argument. One that writes the receiver's key or direction moves its order counter.
     pub(super) fn note_filter_write(method: RecordOp, rec: &Rec, args: &[Value]) {
         if method.writes_filters() {
-            rec.borrow_mut().filter_generation.bump();
+            let mut r = rec.borrow_mut();
+            let before = r.filter_generation.get();
+            r.filter_generation.bump();
+            Self::keep_read_without_filter(&mut r, before, method, args);
         }
         if method.writes_order(args.len()) {
             rec.borrow_mut().filter_generation.bump_order();

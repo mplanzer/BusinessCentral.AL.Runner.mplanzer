@@ -296,7 +296,7 @@ impl Session {
         d.take_buffer_marks(&src.borrow(), al_builtins::marks::Transfer::Assign);
         d.own_read = Default::default();
         d.rolled_read = Default::default();
-        d.flow_key_read = None;
+        d.flow_key_read = Session::carried_key_read(&src.borrow(), &d);
         d.probed_source = crate::blob_transfer::assigned(&d, &src.borrow(), self.commits);
         d.buffer_assumption = None;
         Self::carry_past_end(&mut d, src.borrow().buffer_assumption.clone());

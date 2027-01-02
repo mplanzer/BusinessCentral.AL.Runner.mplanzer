@@ -14,6 +14,7 @@
 //! the rows of a record keyed on a row-dependent FlowField, sorted by its value. Entry
 //! points: `runs`, `scan_flowfield_key`, `measured_lookup_key`, `write_on_lookup_key`.
 
+use super::flowfield_place::{Step, same_values};
 use super::*;
 use crate::flowfield_readers::value_in_key_order;
 use crate::flowfields::{Asked, CalcFrame};
@@ -859,42 +860,70 @@ impl Session {
         let ff = ffs[0];
         // A `-lookup` orders by the value with the sign, and the buffer never holds that one.
         let signed = self.signed_decimal_lookup(t.object as usize, ff);
-        let place = match after {
-            Some(a) if pinned && self.decimal_lookup(t.object as usize, ff) => {
-                Some(self.place_of_read(rec, t, ff, forward, a)?)
-            }
-            _ => after.clone(),
+        let decimal = pinned && self.decimal_lookup(t.object as usize, ff);
+        let step = match after {
+            Some(a) if decimal => Some(self.step_of_read(rec, t, ff, forward, a)?),
+            Some(a) => Some(Step::beyond(a)),
+            None => None,
         };
-        // The row next to the cursor, or the end of the set, in one of the two orders.
-        let nearest = |as_stored: bool| {
+        // The row next to the place, or the end of the set, in one of the two orders.
+        let nearest = |as_stored: bool, (place, inclusive): (&[Value], bool)| {
             let walk = |a: &[Value], b: &[Value]| match forward {
                 true => order(as_stored, a, b),
                 false => order(as_stored, b, a),
             };
             (0..rows.len())
                 .filter(|&i| {
-                    place
-                        .as_deref()
-                        .is_none_or(|a| walk(&rows[i].0, a) == Ordering::Greater)
+                    place.is_empty()
+                        || match walk(&rows[i].0, place) {
+                            Ordering::Greater => true,
+                            Ordering::Equal => inclusive,
+                            Ordering::Less => false,
+                        }
                 })
                 .min_by(|&a, &b| walk(&rows[a].0, &rows[b].0))
         };
-        let hit = nearest(measured);
+        let query = match &step {
+            None => Some((&[][..], false)),
+            Some(step) => step.query(),
+        };
+        let hit = query.and_then(|q| nearest(measured, q));
         // Only the corpus PRs measure the stored order of a lookup, also for a key that is pinned otherwise: the answer
         // rests on it when the plain order gives another row.
-        if measured && hit != nearest(false) {
+        if measured && hit != query.and_then(|q| nearest(false, q)) {
             assume(Assumption::FlowfieldLookupKeyOrder);
         }
-        Ok(Some(hit.map(|hit| {
-            let (place, mut row) = rows.swap_remove(hit);
-            if pinned {
-                self.note_key_read(rec, t, ff, forward, &place);
+        let again = match &step {
+            Some(Step::Again(at)) => Self::read_row(rec, *at),
+            _ => None,
+        };
+        // Without a sign only a row that differs from the one next to the buffer's place rests on the assumption.
+        if let (Some(step), Some(a), false) = (&step, after, signed)
+            && !step.is_from_buffer(a)
+        {
+            let by_buffer = nearest(measured, (a, false)).map(|i| &rows[i].0);
+            let same = match (by_buffer, again.as_ref().map(|r| &r.0).or(hit.map(|i| &rows[i].0))) {
+                (Some(x), Some(y)) => same_values(x, y),
+                (x, y) => x.is_none() && y.is_none(),
+            };
+            if !same {
+                assume(step.rests_on());
             }
-            if signed {
-                row[ff] = value_in_key_order();
+        }
+        let found = again.or_else(|| hit.map(|hit| rows.swap_remove(hit)));
+        let Some((place, mut row)) = found else {
+            if let Some(step) = step.filter(|_| decimal) {
+                Self::note_no_row(rec, &step);
             }
-            row
-        })))
+            return Ok(Some(None));
+        };
+        if signed {
+            row[ff] = value_in_key_order();
+        }
+        if pinned {
+            self.note_key_read(rec, t, (ff, forward), step, (&place, &row));
+        }
+        Ok(Some(Some(row)))
     }
 
     /// Whether the current key is one [`Session::pinned_first_flowfield`] takes.

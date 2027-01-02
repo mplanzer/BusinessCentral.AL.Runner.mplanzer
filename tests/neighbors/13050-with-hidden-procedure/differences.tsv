@@ -32,6 +32,6 @@ LT WithHid Tests::With_Hidden_Codeunit_InternalOfOtherAppNamedLikeBuiltIn_IsTheB
 LT WithHid Tests::With_Hidden_Page_CallsOwn	ASSUMED with-hidden-procedure (corpus PR 3316)
 LT WithHid Tests::With_Hidden_Report_CallsOwn	ASSUMED with-hidden-procedure (corpus PR 3316)
 LT WithHid Tests::With_Hidden_ReportDataItemTrigger_CallsOwn	ASSUMED with-hidden-procedure (corpus PR 3316)
-LT WithHid Implicit Record::With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst	REFUSED `Same` in a with statement is a procedure of the implicit record and of the object
-LT WithHid Implicit Record::With_Hidden_Page_ImplicitRecordFirst	REFUSED LT WithHid Page.CalculateImplicit: `Same` in a with statement is a procedure of the implicit record and of the object
+LT WithHid Implicit Record::With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst	ASSUMED implicit-record-first,with-hidden-procedure (corpus PR 3316)
+LT WithHid Implicit Record::With_Hidden_Page_ImplicitRecordFirst	ASSUMED implicit-record-first,with-hidden-procedure (corpus PR 3316)
 LT WithHid Function Result::With_Hidden_SameTable_FunctionResult_RunsOnCurrentRecord	ASSUMED with-any-subject,with-hidden-procedure (corpus PR 3316)

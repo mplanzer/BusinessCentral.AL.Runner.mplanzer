@@ -2306,9 +2306,8 @@ fn al0122_result_of_a_try_function_of_a_table_extension() {
     assert_eq!(of(&[&public, &integer]), vec![public_integer]);
     let table_try = "table 50000 T { fields { field(1; K; Integer) { } } [TryFunction] procedure TryIt() begin end; }";
     assert!(messages(&format!("{table_try} {integer}")).is_empty());
-    // A `with` statement over a record of the same table; the record of another table is not served there. The caller's own
-    // `local` one runs on the current record
-    // (corpus-pr3316:"ERR TryExt Tests"/TableExt_LocalTry_AssignedInWith_UsesTheCurrentRecord).
+    // A `with` statement over a record of the same table; the record of another table is not served there. The own
+    // `local` one: corpus-pr3316:"ERR TryExt Tests"/TableExt_LocalTry_AssignedInWith_UsesTheCurrentRecord.
     let with = |modifier: &str, table: &str| {
         extension(
             50001,
@@ -2319,6 +2318,20 @@ fn al0122_result_of_a_try_function_of_a_table_extension() {
     };
     assert!(of(&[&with("", "T")]).is_empty());
     assert!(of(&[&with("local", "T")]).is_empty());
+    // Where the statement keeps a `local` one (an overload beside it, an outer `with` on a codeunit): not measured.
+    let overload = extension(
+        50001,
+        "[TryFunction] local procedure TryIt(I: Integer) begin end; procedure TryIt(S: Text) begin end; procedure Run1(var R: Record T) var Ok: Boolean; begin with R do Ok := TryIt(1); end;",
+    );
+    assert_eq!(of(&[&overload]), none_message);
+    let outer = extension(
+        50001,
+        "[TryFunction] local procedure TryIt() begin end; procedure Run1(var R: Record T) var Ok: Boolean; C: Codeunit C; begin with C do with R do Ok := TryIt(); end;",
+    );
+    assert_eq!(
+        of(&[&outer, "codeunit 50004 C { procedure Other() begin end; }"]),
+        none_message
+    );
     let other = "table 50009 O { fields { field(1; K; Integer) { } } } tableextension 50009 OE extends O { [TryFunction] procedure TryIt() begin end; }";
     assert_eq!(of(&[&with("", "O"), other]), none_message);
     // Not measured either: a public one of an extension in another app. The table's own function compiled before.

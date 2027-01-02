@@ -162,4 +162,19 @@ mod tests {
         let other = [app("1b1b1b1b-0000-0000-0000-000000007853"), app(SYSTEM)];
         assert!(grants(&other, "Microsoft").is_empty());
     }
+
+    #[test]
+    fn the_manifest_says_whether_the_app_has_the_implicit_with() {
+        let dir = tempfile::tempdir().unwrap();
+        for (features, off) in [
+            (r#""#, false),
+            (r#", "features": []"#, false),
+            (r#", "features": ["TranslationFile", "noimplicitwith"]"#, true),
+        ] {
+            let json = format!(r#"{{"id": "a", "name": "A", "publisher": "P", "version": "1.0.0.0"{features}}}"#);
+            std::fs::write(dir.path().join("app.json"), json).unwrap();
+            let manifest = crate::runtime::load_manifest(dir.path()).unwrap();
+            assert_eq!(manifest.no_implicit_with, Some(off), "{features}");
+        }
+    }
 }

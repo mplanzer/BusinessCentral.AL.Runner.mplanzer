@@ -456,13 +456,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The outermost statement gets no region: its body has a shape that is not served there.
-    pub(super) fn no_region(&mut self) {
-        if let Some(draft) = &mut self.with_draft {
-            draft.unserved = true;
-        }
-    }
-
     /// Member `name` of the subject of `with`. The data items, elements and controls of an object are no members of a
     /// variable of it (corpus-pr3073:"WOBFlow"/F06_QueryBuiltins, corpus-pr3073:"WOBNames"/N13_QueryColumnVsGlobal),
     /// except the columns of a query.
@@ -523,7 +516,7 @@ impl<'a> Checker<'a> {
     /// corpus-pr3073:"WOBThis"/H15_OuterVsThisLocalProcedure), its internal ones are
     /// (corpus-pr3073:"WOBThis"/H17_OuterVsThisInternalProcedure). Its global variables are not either
     /// (corpus-pr3073:"WOBThis"/H04_LocalVsGlobalVariable); `member` has none for an object.
-    fn without_local_procedures(
+    pub(super) fn without_local_procedures(
         &mut self,
         sc: &Scope,
         with: &With,

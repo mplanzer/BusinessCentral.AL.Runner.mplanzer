@@ -121,10 +121,7 @@ impl Workspace {
             .map(|(id, p)| format!("{id}={p}"))
             .collect();
         let _ = writeln!(out, "propagate_dependencies {}", propagate.join(","));
-        let off: Vec<String> = no_implicit_with
-            .iter()
-            .map(|(id, p)| format!("{id}={p}"))
-            .collect();
+        let off: Vec<String> = no_implicit_with.iter().map(|(id, p)| format!("{id}={p}")).collect();
         let _ = writeln!(out, "no_implicit_with {}", off.join(","));
         let _ = writeln!(
             out,

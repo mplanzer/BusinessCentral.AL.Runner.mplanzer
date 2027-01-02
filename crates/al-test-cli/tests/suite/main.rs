@@ -137,6 +137,7 @@ mod held_row_read_neighbors;
 mod hidden_part_update;
 mod http_handlers;
 mod http_windows_auth;
+mod implicit_record;
 mod inconsistent_at_test_end;
 mod insert_queue_unmeasured;
 mod instream_scope;

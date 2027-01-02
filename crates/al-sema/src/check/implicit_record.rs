@@ -72,7 +72,10 @@ impl Checker<'_> {
             return None;
         }
         let (_, left) = self.of_current_record(sc, n)?;
-        if left.iter().all(|c| c.hidden.is_some()) || !own && !left.iter().any(is_procedure) {
+        // A number of arguments that only the object's procedure takes does not compile on BC (AL0126): the object's stays.
+        let arguments = crate::own_named_page_methods::call_args(node).unwrap_or(0);
+        let takes_it = |c: &Cand| c.hidden.is_none() && c.min <= arguments && arguments <= c.max;
+        if !left.iter().any(takes_it) || !own && !left.iter().any(is_procedure) {
             return None;
         }
         // IsDirty in OnRun is pinned (corpus:"LT WithAmb"/BN_With_ImplicitWithInTableNoCodeunit, codeunit 82156 at

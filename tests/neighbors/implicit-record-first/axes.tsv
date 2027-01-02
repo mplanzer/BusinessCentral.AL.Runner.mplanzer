@@ -1,0 +1,6 @@
+# gate: al-sema/src/check/implicit_record.rs, implicit_record_call and own_before_record
+code	rule
+form of the call	rule
+what the record has	rule
+what has the name next	rule
+implicit with	rule

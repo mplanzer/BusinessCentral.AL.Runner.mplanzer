@@ -27,11 +27,13 @@ pub(crate) fn has_row_mark(id: u32) -> bool {
 }
 
 /// The mark of the values of `row`, a row of the database table of program object `object` (`t`): of the Key table
-/// (`fields::key_row_mark`), or the cut names of AllObj and AllObjWithCaption (`object_names::value_mark`).
+/// (`fields::key_row_mark`), or the cut names of AllObj and AllObjWithCaption (`object_names::value_mark`)
+/// and its permission set names (`permission_set_names::value_mark`).
 pub(crate) fn row_mark(engine: &Engine, object: usize, t: &TableDef, row: &[Value]) -> Option<ValueMark> {
     match engine.program.objects[object].id? {
         KEY_TABLE => super::fields::key_row_mark(engine, t, row),
-        id => super::object_names::value_mark(engine, id, t, row),
+        id => super::object_names::value_mark(engine, id, t, row)
+            .or_else(|| super::permission_set_names::value_mark(engine, id, t, row)),
     }
 }
 

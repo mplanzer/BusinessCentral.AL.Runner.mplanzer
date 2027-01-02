@@ -1,0 +1,13 @@
+# key	entry
+NPS Tests::NameInAllObj	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::NameInAllObjWithCaption	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::CaptionOfASetWithACaption	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::CaptionOfASetWithoutACaption	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::CaptionOfAnUpperCaseName	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::NameOfAMicrosoftSet	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::FilterOnTheDeclaredName	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::FilterOnTheUpperCaseName	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::FilterOnTheDeclaredCaption	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::ThroughAFieldRef	ASSUMED permission-set-object-name (corpus PR 99999)
+NPS Tests::NameColumn	ASSUMED permission-set-object-name (corpus PR 99999)	29
+NPS Tests::ThroughATemporaryRecord	ASSUMED permission-set-object-name (corpus PR 99999)

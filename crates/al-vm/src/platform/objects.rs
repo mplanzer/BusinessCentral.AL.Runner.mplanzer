@@ -10,7 +10,7 @@
 //! the rule used is stated at the column.
 
 use super::mat::Entry;
-use super::{Blank, Providers, ids, object_names, option};
+use super::{Blank, Providers, ids, object_names, option, permission_set_names};
 use crate::Engine;
 use crate::platform::set;
 use crate::platform::{cell, columns};
@@ -580,7 +580,7 @@ pub(super) fn entries(
             set!(r, t, *id, v.clone());
         }
         match build(o, &mut r) {
-            Ok(()) => out.push(object_names::marked(t, o, Entry::ok(r))),
+            Ok(()) => out.push(listed(t, o, r)),
             Err(why) => {
                 let mut k = blank.row();
                 for (id, v) in key {
@@ -591,6 +591,22 @@ pub(super) fn entries(
         }
     }
     out
+}
+
+/// The entry of `row`, the row of object `o` in platform table `t`, with the marks of its names. In AllObj and AllObjWithCaption
+/// a table declared `ObsoleteState = Removed` has no row (corpus-pr99999:"Test AllObj Virtual Table"/AllObj_Get_RemovedTable_HasNoRow,
+/// corpus-pr99999:"Test AllObj Virtual Table"/AllObj_EveryRemovedTable_HasNoRow): a read that would have found it is flagged.
+fn listed(t: &TableDef, o: &ObjectHead, row: Row) -> Entry {
+    let e = object_names::marked(t, o, Entry::ok(row));
+    let table = match &*t.name {
+        "AllObj" => ALL_OBJ,
+        "AllObjWithCaption" => ALL_OBJ_WITH_CAPTION,
+        _ => return e,
+    };
+    if removed(o) {
+        return e.left_out(Assumption::AllObjRemovedTables);
+    }
+    permission_set_names::marked(t, table, o, e)
 }
 
 /// A platform object (a system table): it has a package id, shared by all of them, and no runtime package id.
@@ -640,6 +656,11 @@ const TEST_RUNNER_APP_CODEUNITS: std::ops::RangeInclusive<u32> = 130_450..=130_4
 /// A table declared `ObsoleteState = Moved`.
 fn moved(o: &ObjectHead) -> bool {
     o.kind == al_ir::ObjKind::Table && al_ir::ObjectFacts::of_properties(&o.properties).moved
+}
+
+/// A table declared `ObsoleteState = Removed`.
+fn removed(o: &ObjectHead) -> bool {
+    o.kind == al_ir::ObjKind::Table && al_ir::ObjectFacts::of_properties(&o.properties).removed
 }
 
 pub(super) fn all_obj_rows(p: &Providers, t: &TableDef) -> Vec<Entry> {
@@ -698,7 +719,7 @@ pub(super) fn all_obj_rows(p: &Providers, t: &TableDef) -> Vec<Entry> {
             set!(k, t, 1, option(t, 1, 0));
             set!(k, t, 3, Value::Integer(id as i32));
             fill(t, &mut k, ALL_OBJ, |col| all_obj_value(c.apps, o, col));
-            out.push(object_names::marked(t, o, Entry::ok(k)));
+            out.push(listed(t, o, k));
         }
     }
     out
@@ -788,26 +809,22 @@ fn fill(t: &TableDef, r: &mut Row, table: u32, value: impl Fn(u32) -> Option<Val
 
 /// "Name" of object `o`: its name when `o` is of a `measured` kind, else not known, so a read of it is refused. Its length
 /// (Text[100]) differs from Object Name's (Text[30]), so a kind whose names can pass 30 characters needs its own measurement.
-/// No corpus test reads it for an object declared `ObsoleteState = Removed` or `Moved` ([`gives_way`]), or pins that a Removed one
-/// has a row at all.
+/// A permission set's is its name in upper case ([`permission_set_names::upper_name`]).
 fn name_value(o: &ObjectHead, measured: &[al_ir::ObjKind]) -> Value {
-    let stub = gives_way(o);
+    if let Some(name) = permission_set_names::upper_name(o) {
+        return name;
+    }
     if object_names::long_cds_table(o) {
         let why = "the value of field 'Name' of the AllObj tables is not known for a table whose name is longer than 30 \
                    characters: no corpus test pins it";
         return Value::Unknown(why.into());
     }
-    if measured.contains(&o.kind) && !stub {
+    if measured.contains(&o.kind) {
         return Value::Text(o.name.clone().into());
     }
     let why = format!(
-        "the value of field 'Name' of the AllObj tables is not known for rows of type {}{}: no corpus test pins it",
-        o.kind,
-        if stub {
-            " with ObsoleteState = Removed or Moved"
-        } else {
-            ""
-        }
+        "the value of field 'Name' of the AllObj tables is not known for rows of type {}: no corpus test pins it",
+        o.kind
     );
     Value::Unknown(why.into())
 }
@@ -831,7 +848,7 @@ const CAPTION_NAMES: &[al_ir::ObjKind] = &[
 /// What AllObj holds in column `col` for object `o`.
 fn all_obj_value(apps: &[al_ir::AppInfo], o: &ObjectHead, col: u32) -> Option<Value> {
     Some(match col {
-        4 => object_names::cut(&o.name),
+        4 => permission_set_names::upper_name(o).unwrap_or_else(|| object_names::cut(&o.name)),
         NAME => name_value(o, ALL_OBJ_NAMES),
         60 => Value::Guid(package_of(apps, o)),
         61 => Value::Guid(runtime_package_id(apps, o)),
@@ -844,7 +861,7 @@ fn all_obj_value(apps: &[al_ir::AppInfo], o: &ObjectHead, col: u32) -> Option<Va
 fn caption_column(apps: &[al_ir::AppInfo], o: &ObjectHead, col: u32, full: bool) -> Option<Value> {
     Some(match col {
         NAME => name_value(o, CAPTION_NAMES),
-        20 => object_names::object_caption(o, full),
+        20 => permission_set_names::upper_name(o).unwrap_or_else(|| object_names::object_caption(o, full)),
         // A subtype the runtime has no text for leaves only that column unknown: the other
         // columns still answer a filter or a count (corpus:"LT CM Install"/CountOwnObjects).
         OBJECT_SUBTYPE => match subtype_text(o) {
@@ -865,7 +882,7 @@ fn caption_column(apps: &[al_ir::AppInfo], o: &ObjectHead, col: u32, full: bool)
 /// without rows. Two compiles whose texts are equal serve the same rows for it (`--affected`, ADR-050 decision 4): the
 /// caption is the full one, which differs whenever a cut one does.
 pub fn listed_facts(apps: &[al_ir::AppInfo], o: &ObjectHead) -> Option<(String, String)> {
-    if object_type(o.kind).is_none() || o.id.is_none() || moved(o) {
+    if object_type(o.kind).is_none() || o.id.is_none() || moved(o) || removed(o) {
         return None;
     }
     let text = |table: u32, value: &dyn Fn(u32) -> Option<Value>| {

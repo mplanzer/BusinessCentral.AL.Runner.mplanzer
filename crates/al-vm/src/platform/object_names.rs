@@ -100,7 +100,7 @@ pub(super) fn marked(t: &TableDef, o: &ObjectHead, e: Entry) -> Entry {
         return e;
     }
     let uncut = uncut_values(t, o, &cols, &e.row);
-    let e = e.with_uncut(uncut);
+    let e = e.with_other(Assumption::LongObjectName, uncut);
     match whole_row {
         true => e.assuming_in(Assumption::LongObjectName, cols),
         false => e.and_in(Assumption::LongObjectName, cols),

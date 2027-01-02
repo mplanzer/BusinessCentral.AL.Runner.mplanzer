@@ -110,10 +110,6 @@ pub const IMPLEMENTED: &[(&str, &str)] = &[
         "a namespace segment named by a keyword (alcodes/keyword_namespace_names.rs; the first diagnostic; issue 13049, assumption `keyword-namespace-names`); a parameter named by one of 24 keywords after `var` (the first diagnostic, at the name); alc's full list for the two-codeunit keyword-parameter file (cases 2016-2039); two commas after the text of a Label declaration (case 2332); a variable named by one of the same 24 keywords after a comma, or named `event` (alcodes/keyword_variable_names.rs; the first diagnostic; issue 8539); a section named, unquoted, by one of the same 24 keywords: a table or table extension field (issue 8630), and the page, page extension, enum, enum extension, report, report extension, query, xmlport, table and table extension sections alcodes/keyword_section_names.rs lists (issue 8634; the first diagnostic, at the name); one of 32 keywords, unquoted, after `.` or `::` in the code of a procedure or trigger and in the property and source expressions alcodes/keyword_member_names.rs lists (`EXPRESSIONS`; issues 8635, 8649, 8650 and, for `::In`, 7803; the first diagnostic, at the word); a property right after a var section, read as a variable declaration, beside two AL0104 at its `=`, or beside AL0104 at its `;` for names (alcodes/member_order.rs; cases 4396-4419, 4514-4526, 4596-4605, 4617-4632, 4634-4653, 4656 and 4658, assumption `property-after-section`); a section after a var section read as declarations (alcodes/var_recovery.rs; cases 4930-5046, assumption `section-order`)",
     ),
     (
-        "AL0379",
-        "a segment of a `namespace` or `using` line named by a keyword or written in quotes (alcodes/keyword_namespace_names.rs; issue 13049, assumption `keyword-namespace-names`); a report or query column name is not judged",
-    ),
-    (
         "AL0301",
         "the comma before a namespace segment named by a keyword (alcodes/keyword_namespace_names.rs; the first diagnostic; issue 13049, assumption `keyword-namespace-names`); a trailing comma after a property of a Label declaration, `Label 'L', Locked = true,;` (cases 2330, 2331); a comma after the last name of an interface's `extends` list (alcodes/interface_extends.rs; corpus pull request 1786 (IxMultiExtends*.al))",
     ),
@@ -244,6 +240,10 @@ pub const NOT_CHECKED: &[(&str, &str)] = &[
     (
         "AL0275",
         "reported for a variable of type DotNet N, N bare, in a file without a namespace, where the app declares the alias N outside a namespace and a loaded dependency declares it in namespace System (case 2359); a case is compiled without System Application, so the case cannot find it.",
+    ),
+    (
+        "AL0379",
+        "reported only for a segment of a `namespace` or `using` line named by a keyword or written in quotes (alcodes/keyword_namespace_names.rs; issue 13049, assumption `keyword-namespace-names`); a report or query column name with a space or a sign (case 1122) is not judged",
     ),
     (
         "AL0126",

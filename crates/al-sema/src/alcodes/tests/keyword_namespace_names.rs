@@ -38,7 +38,7 @@ fn a_keyword_or_a_quoted_segment_in_namespace_and_using() {
         assert_eq!(first(&[&format!("{line} codeunit 50101 X {{ }}")]), want, "{line}");
     }
     let ws = load(&[
-        "namespace A.\"Foo\";\ncodeunit 50101 X { }\n",
+        "namespace A.\"Foo\".\"Bar\";\ncodeunit 50101 X { }\n",
         "namespace A.Key;\ncodeunit 50102 Y { }\n",
     ]);
     let texts: Vec<String> = check_workspace(&ws)
@@ -51,7 +51,7 @@ fn a_keyword_or_a_quoted_segment_in_namespace_and_using() {
             "The name '{name}' cannot be used as an identifier because it does not comply with the Common Language Specification"
         )
     };
-    assert_eq!(texts, [text("\"Foo\""), text("")]);
+    assert_eq!(texts, [text("\"Foo\""), text("\"Bar\""), text("")]);
 }
 
 #[test]

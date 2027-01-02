@@ -22,7 +22,8 @@
 //! 6600-6610, 6620-6647 and 6650-6673 of the corpus branch `13049-namespace-keywords` have every word in every place, and
 //! one word at every position; until they are pinned the rule is assumption `keyword-namespace-names`, and
 //! `keyword-namespace-names-other-positions` has the combinations without a case.
-//! alc's recovery after the first diagnostic is not reproduced: one diagnostic per name.
+//! alc's recovery after the first diagnostic is not reproduced: one diagnostic per name, and one per
+//! quoted segment of a `namespace` or `using` line.
 
 use super::keyword_member_names::MEMBER_KEYWORDS;
 use super::{IDENTIFIER_EXPECTED, PARAM_NAME_KEYWORDS, push};
@@ -109,20 +110,21 @@ pub(super) fn check_files(ws: &Workspace, first: usize, out: &mut Vec<Diagnostic
             .children()
             .filter(|n| matches!(n.kind(), SyntaxKind::NamespaceDecl | SyntaxKind::UsingDecl))
         {
-            let Some(segment) = significant(&line).into_iter().skip(1).find(|t| {
-                t.kind() == SyntaxKind::QuotedIdent || t.kind() == SyntaxKind::Ident && listed(PARAM_NAME_KEYWORDS, t)
-            }) else {
-                continue;
-            };
-            let name = if segment.kind() == SyntaxKind::QuotedIdent {
-                segment.text()
-            } else {
-                ""
-            };
-            let message = format!(
-                "The name '{name}' cannot be used as an identifier because it does not comply with the Common Language Specification"
-            );
-            push(out, ws, file, start(&segment), "AL0379", message);
+            for segment in significant(&line).iter().skip(1) {
+                let keyword = segment.kind() == SyntaxKind::Ident && listed(PARAM_NAME_KEYWORDS, segment);
+                if !keyword && segment.kind() != SyntaxKind::QuotedIdent {
+                    continue;
+                }
+                let name = if keyword { "" } else { segment.text() };
+                let message = format!(
+                    "The name '{name}' cannot be used as an identifier because it does not comply with the Common Language Specification"
+                );
+                push(out, ws, file, start(segment), "AL0379", message);
+                // The name ends at the word; alc reads on after a quoted segment.
+                if keyword {
+                    break;
+                }
+            }
         }
     }
 }

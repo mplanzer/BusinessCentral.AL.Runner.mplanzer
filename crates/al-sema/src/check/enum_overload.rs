@@ -9,7 +9,8 @@
 //!
 //! So when exactly one overload takes every argument it is the one BC calls (the others do not compile). When two or
 //! more take every argument and one of them needs one of these conversions, which one BC calls is not pinned: the
-//! checker notes AR1008 and the lowering refuses the call (hard rule 4).
+//! checker notes AR1008 and the lowering refuses the call (hard rule 4), unless the conversion order decides
+//! (`overload_order.rs`).
 use super::*;
 
 /// How an argument fits a procedure parameter where an enum is involved.
@@ -75,18 +76,10 @@ impl<'a> Checker<'a> {
     ///   reaches): an Integer argument takes an Integer parameter over an enum one; an enum argument takes its own enum
     ///   over an Integer parameter or another enum.
     ///
-    /// One overload left: it is returned (AR1009 notes an assumed choice for the lowering to mark). More than one left:
-    /// AR1008, the lowering refuses the call, and `None`. No enum conversion involved: `None`, the usual choice stands.
-    pub(crate) fn enum_overload_verdict<'c>(
-        &mut self,
-        sc: &Scope,
-        node: &SyntaxNode,
-        name: &str,
-        full: &[(&'c Cand, bool)],
-        args: &[Ty],
-    ) -> Option<&'c Cand> {
+    /// No enum conversion involved: `NotEnum`, the usual choice stands.
+    fn enum_overload_verdict<'c>(&self, sc: &Scope, full: &[(&'c Cand, bool)], args: &[Ty]) -> EnumChoice<'c> {
         if full.len() < 2 || !full.iter().any(|(_, c)| *c) {
-            return None;
+            return EnumChoice::NotEnum;
         }
         let mut assumed = false;
         let left: Vec<&Cand> = full
@@ -103,27 +96,68 @@ impl<'a> Checker<'a> {
             })
             .map(|(c, _)| *c)
             .collect();
-        if let [one] = left[..] {
-            if assumed {
+        match left[..] {
+            [one] => EnumChoice::One { chosen: one, assumed },
+            _ => EnumChoice::Open(left.len()),
+        }
+    }
+
+    /// The procedure overload BC calls where the enum rule or the conversion order (`overload_order.rs`) decides, else
+    /// `None`: `usual`, the choice by the number of arguments that fit, stands. Notes for the lowering: AR1009 and AR1011
+    /// mark an assumed choice, AR1008 refuses the call.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn overload_verdict<'c>(
+        &mut self,
+        sc: &Scope,
+        node: &SyntaxNode,
+        name: &str,
+        usual: Option<&'c Cand>,
+        full: &[(&'c Cand, bool)],
+        ordered: Option<&'c Cand>,
+        args: &[Ty],
+    ) -> Option<&'c Cand> {
+        let choice = self.enum_overload_verdict(sc, full, args);
+        let without_order = match choice {
+            EnumChoice::One { chosen, .. } => Some(chosen),
+            EnumChoice::NotEnum => usual,
+            EnumChoice::Open(_) => None,
+        };
+        if let Some(o) = ordered.filter(|o| without_order.is_none_or(|w| !std::ptr::eq(w, *o))) {
+            self.diag(
+                sc,
+                node,
+                "AR1011",
+                format!("`{name}`: the overload that the argument's conversion order chooses is assumed"),
+            );
+            return Some(o);
+        }
+        match choice {
+            EnumChoice::NotEnum => None,
+            EnumChoice::One { chosen, assumed } => {
+                if assumed {
+                    self.diag(
+                        sc,
+                        node,
+                        "AR1009",
+                        format!(
+                            "`{name}`: the overload that takes an Integer or enum argument as its own type is assumed"
+                        ),
+                    );
+                }
+                Some(chosen)
+            }
+            EnumChoice::Open(left) => {
                 self.diag(
                     sc,
                     node,
-                    "AR1009",
-                    format!("`{name}`: the overload that takes an Integer or enum argument as its own type is assumed"),
+                    "AR1008",
+                    format!(
+                        "{left} overloads of `{name}` take these arguments, one of them by an enum conversion: which overload BC calls is not pinned"
+                    ),
                 );
+                None
             }
-            return Some(one);
         }
-        self.diag(
-            sc,
-            node,
-            "AR1008",
-            format!(
-                "{} overloads of `{name}` take these arguments, one of them by an enum conversion: which overload BC calls is not pinned",
-                left.len()
-            ),
-        );
-        None
     }
 
     /// Whether overload `d` wins over `c` for these arguments (see `enum_overload_verdict`).
@@ -166,6 +200,18 @@ impl<'a> Checker<'a> {
         }
         beat
     }
+}
+
+/// What the enum rule says about a call.
+enum EnumChoice<'c> {
+    /// No enum conversion is involved.
+    NotEnum,
+    One {
+        chosen: &'c Cand,
+        assumed: bool,
+    },
+    /// This many overloads are left.
+    Open(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

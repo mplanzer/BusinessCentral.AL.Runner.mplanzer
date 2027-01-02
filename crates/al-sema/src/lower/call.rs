@@ -1324,6 +1324,10 @@ impl Lowerer<'_> {
         if here("AR1009").is_some() {
             self.assume(al_builtins::assumptions::Assumption::EnumOverloadOwnType);
         }
+        // The overload the conversion order chose where the other rules choose another (`check/overload_order.rs`).
+        if here("AR1011").is_some() {
+            self.assume(al_builtins::assumptions::Assumption::OverloadConversionOrder);
+        }
         self.twin_call_refusal(object, offset)
     }
 

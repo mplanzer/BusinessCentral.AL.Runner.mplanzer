@@ -1,0 +1,60 @@
+# axis	value	cell
+argument kind	Option value	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+argument kind	option member	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionMember_EveryPairOfTypes
+argument kind	Integer	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerVariable_EveryPairOfTypes
+argument kind	Integer literal	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_EveryPairOfTypes
+argument kind	BigInteger	corpus-pr3354:"LANG Overload Order Tests"/Overload_BigIntegerVariable_EveryPairOfTypes
+argument kind	Decimal	corpus-pr3354:"LANG Overload Order Tests"/Overload_DecimalVariable_EveryPairOfTypes
+argument kind	Char	corpus-pr3354:"LANG Overload Order Tests"/Overload_CharVariable_EveryPairOfTypes
+argument kind	Byte	corpus-pr3354:"LANG Overload Order Tests"/Overload_ByteVariable_EveryPairOfTypes
+argument kind	Enum	corpus-pr3354:"LANG Overload Order Tests"/Overload_EnumVariable_EveryPairOfTypes
+argument kind	Enum with AssignmentCompatibility	corpus-pr3354:"LANG Overload Order Tests"/Overload_EnumWithAssignmentCompatibility_EveryPairOfTypes
+argument kind	constant expression	NOT MEASURED the main result stays
+argument kind	Text literal	NOT MEASURED the main result stays
+argument kind	Decimal literal	NOT MEASURED the main result stays
+argument kind	Variant	NOT MEASURED the main result stays
+parameter type	Option	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Integer	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	BigInteger	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Decimal	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Variant	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Enum	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Enum with AssignmentCompatibility	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Char	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Byte	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Duration	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Text	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Code	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	Boolean	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter type	20 other types	corpus-pr3354:"LANG Overload Order Tests"/Overload_AmongOtherTypes
+spelling of an Option argument	variable	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	field	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	array element	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	parameter	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	result	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	member	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+spelling of an Option argument	member of a field	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryOptionArgument
+holder	own procedure	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+holder	codeunit	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+holder	interface	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+holder	interface with an inherited member	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+order of declaration	Option first	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+order of declaration	Integer first	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionAgainstInteger_EveryHolder
+parameter mode	by value	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_VarParameters
+parameter mode	var	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_VarParameters
+overload count	2	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+overload count	3	corpus-pr3354:"LANG Overload Order Tests"/Overload_ThreeOverloads
+overload count	22	corpus-pr3354:"LANG Overload Order Tests"/Overload_AmongOtherTypes
+parameter count	1	corpus-pr3354:"LANG Overload Order Tests"/Overload_OptionVariable_EveryPairOfTypes
+parameter count	2	corpus-pr3354:"LANG Overload Order Tests"/Overload_TwoParameters
+parameter count	5	corpus-pr3354:"LANG Overload Order Tests"/Overload_FiveParameters
+literal size against Byte	0	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Byte	255	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Byte	256	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Char	0	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Char	256	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Char	32767	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Char	32768	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+literal size against Char	65535	corpus-pr3354:"LANG Overload Order Tests"/Overload_IntegerLiteral_LimitsOfByteAndChar
+crossing overloads	none crosses	corpus-pr3354:"LANG Overload Order Tests"/Overload_TwoParameters
+crossing overloads	crosses	NOT MEASURED the main result stays

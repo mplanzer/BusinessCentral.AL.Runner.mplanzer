@@ -132,6 +132,7 @@ impl<'a> Checker<'a> {
         let argc = args.len();
         let field_only = std::mem::take(&mut self.field_only_args);
         let variant_args = std::mem::take(&mut self.variant_args);
+        let forms = std::mem::take(&mut self.arg_forms);
         // The best arity match by how many arguments fit; the first wins a tie.
         // An app under test that declares a runtime below the catalog's sees only the overloads of its own runtime
         // (al-runner issue 5573): a tagged overload newer than it is hidden for it too.
@@ -218,7 +219,15 @@ impl<'a> Checker<'a> {
                 all.then_some((c, converts))
             })
             .collect();
-        let best = match self.enum_overload_verdict(sc, node, name, &full, args) {
+        // A call that a built-in takes too is not the conversion order's.
+        let arity: Vec<&Cand> = cands
+            .iter()
+            .filter(|c| !is_hidden(c) && c.min <= argc && argc <= c.max)
+            .collect();
+        let others: Vec<usize> = field_only.iter().chain(&variant_args).copied().collect();
+        let ordered = self.overload_by_order(sc, &arity, args, &others, &forms);
+        let usual = best.map(|(c, _)| c);
+        let best = match self.overload_verdict(sc, node, name, usual, &full, ordered, args) {
             Some(c) => Some((c, usize::MAX)),
             None => best,
         };

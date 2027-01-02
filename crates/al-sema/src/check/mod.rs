@@ -9,7 +9,7 @@
 //!
 //! Files: `mod.rs` (this), `object.rs` (the statement walk), `infer.rs` (expression types), `calls.rs` (overloads,
 //! AL0666), `member.rs`, `protected_member.rs`, `fit.rs` (argument fit), `conv.rs` (the implicit-conversion matrix),
-//! `field_enum.rs`, `enum_overload.rs`, `blank_member.rs`, `variant_args.rs`, `diag_index.rs`, `posmap.rs`,
+//! `field_enum.rs`, `enum_overload.rs`, `overload_order.rs`, `blank_member.rs`, `variant_args.rs`, `diag_index.rs`, `posmap.rs`,
 //! `demand.rs` and `demand/` (demand-driven compile), `tdd.rs` and `tdd_decl.rs` (`--tdd`), `recordref_record_arg.rs`
 //! (a RecordRef as a run call's record), `joker_compound.rs` (compound assignment of a FieldRef value), `builtin_args.rs` (builtin arguments the AL compiler
 //! rejects: AL0130, AL0133), `assign_call.rs` (`X.M := v` that is a call), `unused_return.rs` (AL0192), `fold_overflow.rs` (AL0371),
@@ -1203,6 +1203,8 @@ pub(crate) struct Checker<'a> {
     /// For the next `pick`: the arguments that are a `FieldRef.Value()` call, which fit a procedure's Variant parameter only
     /// (`is_fieldref_value`).
     variant_args: Vec<usize>,
+    /// For the next `pick`: how each argument is written, for the conversion order of `overload_order.rs`.
+    arg_forms: Vec<ArgForm>,
     /// The result type of the routine being checked (`None`: a trigger or a procedure without a result).
     cur_ret: Option<Ty>,
     /// The name of the routine being checked when `exit` with a value is AL0139 in it: a procedure or trigger of a
@@ -1634,6 +1636,8 @@ mod compile_parity_tests;
 mod conv;
 mod diag_index;
 mod enum_overload;
+mod overload_order;
+pub(crate) use overload_order::ArgForm;
 mod field_enum;
 pub(crate) use enum_overload::EnumFit;
 pub(crate) use infer::in_request_page;

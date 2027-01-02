@@ -1,0 +1,12 @@
+# gate: al-sema/src/check/overload_order.rs, overload_by_order, place, level
+argument kind	cells	Option value|option member|Integer|Integer literal|BigInteger|Decimal|Char|Byte|Enum|Enum with AssignmentCompatibility
+parameter type	cells	Option|Integer|BigInteger|Decimal|Variant|Enum|Enum with AssignmentCompatibility|Char|Byte|Duration|Text|Code|Boolean|20 other types
+spelling of an Option argument	rule
+holder	rule
+order of declaration	rule
+parameter mode	rule
+overload count	rule	2|3|22
+parameter count	rule	1|2|5
+literal size against Byte	rule	0|255|256
+literal size against Char	rule	0|256|32767|32768|65535
+crossing overloads	cells	none crosses

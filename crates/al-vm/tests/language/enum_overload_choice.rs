@@ -135,6 +135,25 @@ fn two_overloads_that_both_convert_an_enum_argument_are_refused() {
     }
 }
 
+/// A BigInteger converts to an enum on some BC versions only, and there the enum overload would win over the Integer one:
+/// refused on every version. Over a Decimal one it loses on every version, so that call runs (assumption
+/// `overload-conversion-order`).
+#[test]
+fn an_overload_that_bc_versions_judge_differently_never_wins() {
+    let s = src(r#"
+    local procedure Near(I: Integer): Text begin exit('integer'); end;
+    local procedure Near(D: Enum "EO Sales Doc"): Text begin exit('enum'); end;
+    local procedure Far(I: Decimal): Text begin exit('decimal'); end;
+    local procedure Far(D: Enum "EO Sales Doc"): Text begin exit('enum'); end;
+    procedure F(): Text var L: BigInteger; begin exit(Near(L)); end;
+    procedure G(): Text var L: BigInteger; begin exit(Far(L)); end;"#);
+    match al_testkit::run_in(&s, "C", "F") {
+        Err(Signal::Unsupported(m)) => assert!(m.contains("overload"), "{m}"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(text(al_testkit::run_in(&s, "C", "G")), "decimal");
+}
+
 /// An Integer argument where an Integer and an enum overload both take it, and an enum argument there: each goes to the
 /// overload of its own type (assumption `enum-overload-own-type`, needed by System Application's Email Account Impl.).
 #[test]

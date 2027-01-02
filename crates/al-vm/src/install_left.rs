@@ -21,6 +21,7 @@ pub(crate) mod clients;
 pub(crate) mod reads;
 
 use crate::login_image::fields::Canon;
+use crate::state::ImmediateErrors;
 
 /// The state besides the data that a session starting from the install code's session takes over
 /// ([`Session::install_left`], [`Session::restore_install_left`]).
@@ -78,6 +79,10 @@ impl Session {
             last_error: _,
             // Counts read only as a difference around one call (pages/modal_handler_error.rs).
             caught_errors: _,
+            // Report text only, emptied when a test starts.
+            trapped: _,
+            // What ran between two marks (ADR-087): no mark outlives a call.
+            effect_log: _,
             depth: _,
             // Spare allocations, no AL value.
             spare_vecs: _,
@@ -86,6 +91,7 @@ impl Session {
             background_notes: _,
             xrec_operation: _,
             xp_pass_views: _,
+            xp_last_starts: _,
             frames: _,
             runner_steps: _,
             next_interface_call: _,
@@ -108,6 +114,7 @@ impl Session {
             isolated_set_in_test: _,
             // Carried in InstallLeft.
             isolated_written_in_codeunit: _,
+            login_storage: _,
             // Checked (`not_as_new_why`): nothing is noted before a test codeunit's first test
             // (`begin_codeunit_row_locks`).
             row_locks: _,
@@ -190,7 +197,6 @@ impl Session {
             truncate_undo: _,
             validating: _,
             stamp_validating: _,
-            validate_events: _,
             validate_site: _,
             validate_sites: _,
             shared_views: _,
@@ -204,7 +210,7 @@ impl Session {
             statement_table_triggers: _,
             modify_all_pk_xrec: _,
             row_code_unmeasured: _,
-            shared_proc_xrec: _,
+            shared_xrecs: _,
             iface_frames: _,
             run_callers: _,
             walk_test_locals: _,
@@ -216,6 +222,10 @@ impl Session {
             seed_refusal: _,
             // Set before each builtin call and each routine return that reads it.
             ret_used: _,
+            // Set only while a Validate or Modify runs.
+            lookup_write: _,
+            // Set and read within one record method.
+            lookup_served: _,
             receiver: _,
             exited_with_value: _,
             field_error_form: _,
@@ -224,7 +234,9 @@ impl Session {
             tx_model: _,
             in_test_codeunit: _,
             isolation_from_hub: _,
+            on_test_runner_hub: _,
             hub_disabled: _,
+            started_open: _,
             blob_saves: _,
             iso_min: _,
             runner_permission_step: _,
@@ -289,6 +301,7 @@ impl Session {
             media: _,
             media_removed: _,
             bulk_modify: _,
+            event_writes: _,
             variant_refs: _,
             set_value_from_variant: _,
             written_arg: _,
@@ -301,6 +314,8 @@ impl Session {
             part_sync_keeps_same_link: _,
             dotnet: _,
             application_areas: _,
+            // Set only when a test session opens the company, which install code never does.
+            login_areas: _,
             // Its files are checked below (`FileSystem::changed`); its clock, identity and seeds are made from the same
             // scratch settings in every session of the run (al-testrun `install_once.rs` `Key`).
             host: _,
@@ -346,6 +361,7 @@ impl Session {
             assumed_values_stored: _,
             tx: _,
             ui_state: _,
+            latest_selects: _,
             pages: _,
             events: _,
             coverage: _,
@@ -359,7 +375,7 @@ impl Session {
                 language: self.global_language(),
                 work_date: self.work_date,
             },
-            last_error: self.last_error.clone(),
+            last_error: (*self.last_error).clone(),
             error_raised_in: self.error_raised_in,
             clock_ms: self.waited_ms,
             clock_draws: self.clock_draws,
@@ -418,7 +434,7 @@ impl Session {
         self.restore_baseline(data);
         self.baseline_origin = None;
         self.restore_carried(left.carried);
-        self.last_error = left.last_error.clone();
+        self.unpark_last_error(left.last_error.clone());
         self.error_raised_in = left.error_raised_in;
         self.clock_draws = left.clock_draws;
         self.isolated_written_in_codeunit = left.isolated_written.clone();
@@ -459,12 +475,15 @@ fn tx_rows(tx: &crate::state::TxState) -> Vec<reads::Read> {
         lock_timeout: _,
         lock_timeout_duration: _,
         committed_row_version: _,
+        set_versions: _,
         commit_counter: _,
         // Read only against the counts a record's version entry noted (`version_entry.rs`), and no record outlives the
         // install code: any value.
         write_counts: _,
         followed: _,
         ended: _,
+        // Each belongs to the running call of a page and is dead without its holder.
+        watches: _,
         rolled_back: _,
         rollback_unpinned,
         rollback_kind,
@@ -517,7 +536,7 @@ fn tx_rows(tx: &crate::state::TxState) -> Vec<reads::Read> {
             "tx.deferred_raised",
             "a counter read only as a difference around one TestPage action (pages/actions.rs)",
         ),
-        reads::as_new(!immediate_errors, "tx.immediate_errors"),
+        reads::as_new(*immediate_errors == ImmediateErrors::No, "tx.immediate_errors"),
         reads::as_new(*try_depth == 0, "tx.try_depth"),
         reads::as_new(assert_frames.is_empty(), "tx.assert_frames"),
         reads::as_new(used_tries.is_empty(), "tx.used_tries"),

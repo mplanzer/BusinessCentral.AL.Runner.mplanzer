@@ -73,6 +73,7 @@ fn run_full(
     dotnet: al_vm::dotnet::DotNetConfig,
 ) -> CorpusRuntime {
     let manifest = |p: &str| Manifest {
+        unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
         listed_dependencies: None,
@@ -389,6 +390,7 @@ codeunit 60103 ResourceTests
 "#
         .to_string();
         let manifest = |p: &str, resources: Vec<(String, Vec<u8>)>| Manifest {
+            unsourced: Default::default(),
             implied_dependencies: Vec::new(),
             propagate_dependencies: None,
             listed_dependencies: None,
@@ -479,6 +481,7 @@ codeunit 60111 LoginTests
 
 fn login_run(cache: &Path) -> Outcome {
     let manifest = |p: &str| Manifest {
+        unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
         listed_dependencies: None,
@@ -584,6 +587,7 @@ fn run_apps(
     opts: RunOptions,
 ) -> CorpusRuntime {
     let manifest = |p: &str| Manifest {
+        unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
         listed_dependencies: None,
@@ -907,6 +911,30 @@ codeunit 50151 Installer
 }
 
 #[test]
+fn a_w1_run_and_a_run_of_another_country_never_share_a_baseline() {
+    // The same packages can come from the artifact of W1 or from a folder, whose country is not known. Only the first run
+    // answers a swept table of "My Company" as empty (ADR-046 amendment 13), so what the install code leaves differs.
+    let dir = tempfile::tempdir().unwrap();
+    let go = |w1_database: bool| {
+        run_apps(
+            vec![app("main", &["base"], main_app("1")), app("base", &[], base("1"))],
+            dir.path(),
+            Default::default(),
+            RunOptions {
+                w1_database,
+                ..Default::default()
+            },
+        )
+    };
+    go(true);
+    go(false);
+    assert_eq!(files(dir.path()).len(), 2, "the country is part of the key");
+    go(true);
+    go(false);
+    assert_eq!(files(dir.path()).len(), 2, "each run finds its own baseline again");
+}
+
+#[test]
 fn another_setting_of_the_company_build_gets_a_baseline_of_its_own() {
     let base = r#"
 table 50100 Setting { fields { field(1; Code; Code[20]) { } field(2; Value; Text[50]) { } } keys { key(PK; Code) { } } }
@@ -973,6 +1001,7 @@ codeunit 60101 DataTests { Subtype = Test;
     end; }
 "#;
     let manifest = |p: &str| Manifest {
+        unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
         listed_dependencies: None,

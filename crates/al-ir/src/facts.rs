@@ -101,6 +101,8 @@ pub struct ObjectFacts {
     pub has_source_table_view: bool,
     /// `ObsoleteState = Moved`: the object moved to another app and is not in the runtime app.
     pub moved: bool,
+    /// `ObsoleteState = Removed`.
+    pub removed: bool,
 }
 
 fn value<'a>(properties: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -115,7 +117,15 @@ impl ObjectFacts {
         ObjectFacts::of_properties(&o.properties)
     }
 
+    /// Whether the table has the key on the SystemId that BC adds after the declared ones: only a table with no `TableType`
+    /// or with `TableType = Normal`. Every other value has none; a temporary record of a table that has it keeps it (corpus
+    /// PR 2781, assumption `key-table-declared-key-properties`).
+    pub fn has_system_id_key(&self) -> bool {
+        matches!(self.table_type, None | Some(TableType::Normal))
+    }
+
     pub fn of_properties(properties: &[(String, String)]) -> ObjectFacts {
+        let obsolete = |state: &str| value(properties, "ObsoleteState").is_some_and(|v| v.eq_ignore_ascii_case(state));
         ObjectFacts {
             table_type: value(properties, "TableType").map(|v| match v.to_ascii_lowercase().as_str() {
                 "normal" => TableType::Normal,
@@ -133,7 +143,8 @@ impl ObjectFacts {
             has_source_table_view: properties
                 .iter()
                 .any(|(k, _)| k.eq_ignore_ascii_case("SourceTableView")),
-            moved: value(properties, "ObsoleteState").is_some_and(|v| v.eq_ignore_ascii_case("Moved")),
+            moved: obsolete("Moved"),
+            removed: obsolete("Removed"),
         }
     }
 

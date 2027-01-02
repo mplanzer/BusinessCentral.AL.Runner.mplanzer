@@ -62,25 +62,26 @@ pub enum XData {
         prefix: String,
         local: String,
         ns: String,
-        value: String,
+        value: Txt,
     },
-    Text(String),
-    CData(String),
-    Comment(String),
+    Text(Txt),
+    CData(Txt),
+    Comment(Txt),
     Pi {
         target: String,
-        data: String,
+        data: Txt,
     },
-    /// `XmlDocumentType`. `ready` is false for one made by `Create(Name)` or `Create(Name, Public, System)`: its members raise
-    /// `MemberNotInitialized` (corpus:"LT P83 DocType Create"/Create_NameOnly, Create_ThreeArguments).
+    /// `XmlDocumentType`. The two identifiers and the subset are each absent or present (`''` is present): `Create` makes
+    /// the ones it has an argument for, a setter makes its own.
     DocType {
         name: String,
-        public: String,
-        system: String,
-        subset: String,
-        ready: bool,
-        /// How many arguments `Create` had (4 for a type read from text); it decides how a type that is not `ready` is written.
+        public: Option<String>,
+        system: Option<String>,
+        subset: Option<String>,
+        /// How many arguments `Create` had: the members of a type made with four are the pinned ones (`node_types`).
         args: u8,
+        /// `SetSystemId('')` wrote the system identifier last, which the pins do not show on three arguments.
+        system_emptied: bool,
     },
     Declaration {
         version: String,
@@ -347,6 +348,7 @@ pub(super) fn origin_of(h: &Handle) -> Origin {
 }
 
 pub(super) fn deep_clone(h: &Handle) -> Handle {
+    lone_halves::not_measured(h);
     let data = with(h, |d| match d {
         XData::Document { decl, children } => XData::Document {
             decl: decl.as_ref().map(deep_clone),
@@ -401,15 +403,15 @@ pub(super) fn deep_clone(h: &Handle) -> Handle {
             public,
             system,
             subset,
-            ready,
             args,
+            system_emptied,
         } => XData::DocType {
             name: name.clone(),
             public: public.clone(),
             system: system.clone(),
             subset: subset.clone(),
-            ready: *ready,
             args: *args,
+            system_emptied: *system_emptied,
         },
     });
     let copy = new_node(data);
@@ -485,7 +487,7 @@ pub(super) fn lookup_namespace(h: &Handle, prefix: &str) -> Option<String> {
                     } else {
                         None
                     };
-                    declared.filter(|d| *d == prefix).map(|_| value.clone())
+                    declared.filter(|d| *d == prefix).map(|_| value.to_string())
                 }
                 _ => None,
             });

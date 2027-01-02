@@ -74,6 +74,12 @@ fn the_store_tells_which_tables_changed_and_whether_a_watched_one_was_accessed()
     assert_eq!(s.watch_window_end(), Some(7));
     assert_eq!(s.watch_hit(), Some(7), "the watch keeps its own");
     assert_eq!(s.watch_window_end(), None, "closed");
+    // Windows nest: an access counts for every open one, and closing the inner one leaves the outer one open.
+    s.watch_window([7].into());
+    s.watch_window([8].into());
+    s.count(&c, &t, &[]).unwrap();
+    assert_eq!(s.watch_window_end(), None, "the inner window does not hold 7");
+    assert_eq!(s.watch_window_end(), Some(7), "the outer one saw it");
 }
 
 // ---- the key seek (ADR-035): a scan starts where the filters on the leading key fields start ----
@@ -498,6 +504,22 @@ fn noting_a_copy_to_a_deleted_backed_company_restores_its_source_rows() {
     s.note_copy("D", "C");
 
     assert_eq!(s.count(&copy, &t, &[]).unwrap(), 3);
+}
+
+// A Company row inserted with trailing blanks in its name has the key without them: a delete or rename of the company takes
+// what it holds under either spelling, its own rows and those of the company it is a copy of.
+#[test]
+fn a_company_spelled_with_trailing_blanks_goes_and_moves_with_its_rows() {
+    let t = crate::contract::table();
+    let count = |s: &MemStore, company| s.count(&crate::contract::cx(company), &t, &[]).unwrap();
+    let (mut s, _) = backed();
+    s.note_copy("X ", "C");
+    assert_eq!(count(&s, "X "), 3);
+    let mut renamed = s.clone();
+    renamed.rename_company("X", "Y");
+    assert_eq!((count(&renamed, "X "), count(&renamed, "Y")), (0, 3));
+    s.drop_company("X");
+    assert_eq!((count(&s, "X "), count(&s, "C")), (0, 3));
 }
 
 #[test]

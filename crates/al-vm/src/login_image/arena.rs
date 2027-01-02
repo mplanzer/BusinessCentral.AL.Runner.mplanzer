@@ -19,6 +19,9 @@ pub(crate) enum Frozen {
     /// holds, so a new session's is the same value.
     ClosedPage(u32),
     Node(NodeId),
+    /// A Blob slot whose variable saved the buffer, with that save's count (`BlobRef::saved_at`). The state is the slot's,
+    /// not the buffer node's: two slots may share one buffer and only one of them have saved it.
+    SavedBlob(NodeId, u32),
 }
 
 /// The graph: every handle once, in the order the walk first saw it.
@@ -59,7 +62,7 @@ pub(crate) enum Node {
     /// `Rc<RefCell<LibraryValue>>`.
     Library(al_builtins::library_kind::LibraryKind, super::library::LibraryNode),
     /// `Arc<BlobCell>`: a deep copy of the buffer.
-    Blob(al_builtins::stream::BlobBuf),
+    Blob(Box<al_builtins::stream::BlobBuf>),
     /// A temporary table, by its id (`TempId`): every record that shares it names this node.
     TempTable(super::temps::TempImage),
     /// The row a record's load buffer fetched (`FetchedRow`'s `Rc`).

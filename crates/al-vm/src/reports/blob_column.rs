@@ -67,7 +67,7 @@ impl Session {
         let written_pinned = b.borrow().written && global_written_empty(c, owner, own, b);
         {
             let buf = b.borrow();
-            if let Some(what) = buf.render_pending.as_deref()
+            if let Some(what) = buf.content_mark()
                 && al_builtins::stream::is_unloaded_write_mark(what)
             {
                 return Err(al_builtins::stream::render_pending_error(what));
@@ -78,6 +78,7 @@ impl Session {
                     c.name
                 ));
             }
+            al_builtins::stream_live_view::look_at_left(&buf);
             if buf.written && !written_pinned {
                 return unsupported(format!(
                     "report column {} holds a Blob a stream wrote after it was read (not pinned)",

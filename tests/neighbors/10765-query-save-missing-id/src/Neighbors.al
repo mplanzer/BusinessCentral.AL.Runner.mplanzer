@@ -133,18 +133,6 @@ codeunit 50842 "QSM Tests"
     end;
 
     [Test]
-    procedure Dropped_Csv_ModifyAll_Text()
-    var
-        Row: Record "QSM Blob";
-        OutS: OutStream;
-    begin
-        Initialize(OutS);
-        asserterror Row.ModifyAll(Name, 'z', true);
-        if StrPos(GetLastErrorText(), 'QSM') = 0 then
-            Error('another text');
-    end;
-
-    [Test]
     procedure Dropped_Csv_NotCaught()
     var
         OutS: OutStream;
@@ -214,5 +202,25 @@ codeunit 50842 "QSM Tests"
         Query.SaveAsXml(Query::"QSM Filtered", OutS);
         if StrPos(Content(), '2') = 0 then
             Error('no row: %1', Content());
+    end;
+}
+
+// Refuses: no cell has the caller a ModifyAll makes. In a codeunit of its own, because a refusal marks the tests after it.
+codeunit 50843 "QSM Refused"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    [Test]
+    procedure Dropped_Csv_ModifyAll_Text()
+    var
+        Row: Record "QSM Blob";
+    begin
+        Row.DeleteAll();
+        Row.Id := 1;
+        Row.Insert();
+        asserterror Row.ModifyAll(Name, 'z', true);
+        if StrPos(GetLastErrorText(), 'QSM') = 0 then
+            Error('another text');
     end;
 }

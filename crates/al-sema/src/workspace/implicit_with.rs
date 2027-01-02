@@ -3,7 +3,8 @@
 //!
 //! Measured with the compiler of BC 28.5 by its warning AL0604: the last of these directives before the object counts, one
 //! inside the object counts from the next object on, `restore` is the app's own setting, and upper and lower case and
-//! blanks do not matter.
+//! blanks do not matter. One in an inactive branch of `#if` does not count (corpus-pr3358:"LT ImplIf Tests"); the
+//! preprocessor makes it disabled text.
 //!
 //! Entry points: `Workspace::set_no_implicit_with`, `Workspace::implicit_with`.
 use super::Workspace;
@@ -51,7 +52,7 @@ fn setting(directive: &str) -> Option<Option<bool>> {
 mod tests {
     use crate::workspace::{AppSource, Workspace};
 
-    /// The cells measured with the compiler, in their order in one file.
+    /// The cells measured with the compiler, in their order in one file; the last one has a pragma in an inactive branch.
     const OBJECTS: &str = "
 table 1 T0 { }
 #pragma implicitwith disable
@@ -70,6 +71,13 @@ table 6 T5 { }
 table 7 T6 { }
 #pragma warning disable AL0001
 table 8 T7 { }
+#if NOT_DEFINED
+#pragma implicitwith enable
+#else
+#region A
+#endregion
+#endif
+table 9 T8 { }
 ";
 
     #[test]
@@ -83,12 +91,12 @@ table 8 T7 { }
             };
             let mut ws = Workspace::load(vec![app], &Default::default());
             ws.set_no_implicit_with(manifest.map(|off| ("A".to_string(), off)).into_iter().collect());
-            (0..8).map(|oi| ws.implicit_with(oi)).collect::<Vec<_>>()
+            (0..9).map(|oi| ws.implicit_with(oi)).collect::<Vec<_>>()
         };
-        let on = [true, false, true, false, true, true, false, false];
+        let on = [true, false, true, false, true, true, false, false, false];
         assert_eq!(load(Some(false)), on.map(Some));
-        let feature = [false, false, false, false, true, false, false, false];
+        let feature = [false, false, false, false, true, false, false, false, false];
         assert_eq!(load(Some(true)), feature.map(Some));
-        assert_eq!(load(None), [None; 8]);
+        assert_eq!(load(None), [None; 9]);
     }
 }

@@ -1294,9 +1294,8 @@ impl Lowerer<'_> {
         self.base_call_allowed(object, routine)
     }
 
-    /// A call in a report data item to a name the report and the item's table both declare, in a shape no corpus test
-    /// pins (the checker's AR1006, see `Checker::lookup_callable`; corpus:"LT CJ Dataset Tests"/SameNameProcedure_ExtensionField_SaveAsXml pins
-    /// only one procedure on each side with the same parameters). Also a bare call in a third object's code to a name a
+    /// A call in a report data item to a name the report and the item's table both declare, with arguments only the report's
+    /// takes (the checker's AR1006, `check/implicit_record.rs`). Also a bare call in a third object's code to a name a
     /// table and another app's table extension declare with the same parameters (`same_signature_in_two_objects`).
     fn report_item_same_name_refusal(&self, node: &SyntaxNode) -> L<()> {
         let (app, path) = (self.ws.files[self.file].app, &self.ws.files[self.file].path);

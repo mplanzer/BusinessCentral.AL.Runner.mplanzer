@@ -33,3 +33,11 @@ implicit with	switched off, page	corpus-pr3358:"LT ImplOff Tests"/ImplicitWithOf
 implicit with	switched off, page extension	corpus-pr3358:"LT ImplOff Tests"/ImplicitWithOff_PageExtension_NoParentheses_RunsTheOwn
 implicit with	switched off, OnRun	corpus-pr3358:"LT ImplOff Tests"/ImplicitWithOff_OnRun_NoParentheses_RunsTheOwn
 implicit with	switched off, data item	corpus-pr3358:"LT ImplOff Tests"/ImplicitWithOff_Report_Call_RunsTheTables
+what the record has	a procedure of a table extension in an app the caller's app does not know, page	corpus-pr3358:"LT ImplApp Tests"/ImplicitWith_Page_ExtensionOfAnUnknownApp_NoParentheses_RunsTheOwn
+what the record has	a procedure of a table extension in an app the caller's app does not know, OnRun	corpus-pr3358:"LT ImplApp Tests"/ImplicitWith_OnRun_ExtensionOfAnUnknownApp_Call_RunsTheOwn
+what the record has	a procedure of a table extension in an app the caller's app does not know, data item	corpus-pr3358:"LT ImplApp Tests"/ImplicitWith_Report_ExtensionOfAnUnknownApp_Call_RunsTheOwn
+implicit with	pragma disable in an inactive #if	corpus-pr3358:"LT ImplIf Tests"/ImplicitWithPragma_DisableInInactiveBlock_RunsTheTables
+implicit with	pragma disable in an active #if	corpus-pr3358:"LT ImplIf Tests"/ImplicitWithPragma_DisableInActiveBlock_RunsTheOwn
+implicit with	pragma enable in an inactive #if	corpus-pr3358:"LT ImplIf Tests"/ImplicitWithPragma_EnableInInactiveBlock_RunsTheOwn
+implicit with	pragma restore in an inactive #if	corpus-pr3358:"LT ImplIf Tests"/ImplicitWithPragma_RestoreInInactiveBlock_RunsTheOwn
+implicit with	pragma restore in an active #else	corpus-pr3358:"LT ImplIf Tests"/ImplicitWithPragma_RestoreInActiveElse_RunsTheTables

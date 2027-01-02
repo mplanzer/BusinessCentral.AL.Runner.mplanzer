@@ -13,6 +13,10 @@
 use super::*;
 use al_builtins::assumptions::Assumption;
 
+/// The built-in methods of which a bare call without arguments in OnRun is pinned beside the codeunit's own procedure
+/// (corpus:"LT PX TableNo Names Tests"/PX_TableNo_BareNamesInOnRun).
+const PINNED_IN_ON_RUN: [&str; 4] = ["Count", "IsEmpty", "GetFilters", "Reset"];
+
 /// Whether an implicit `with Rec do` stands around the code.
 #[derive(Clone, Copy, PartialEq)]
 enum ImplicitWith {
@@ -71,22 +75,44 @@ impl Checker<'_> {
         if !own && !platform && self.global_cands(n).is_empty() {
             return None;
         }
-        let (_, left) = self.of_current_record(sc, n)?;
+        let (hidden, left) = self.of_current_record(sc, n)?;
         // A number of arguments that only the object's procedure takes does not compile on BC (AL0126): the object's stays.
         let arguments = crate::own_named_page_methods::call_args(node).unwrap_or(0);
         let takes_it = |c: &Cand| c.hidden.is_none() && c.min <= arguments && arguments <= c.max;
-        if !left.iter().any(takes_it) || !own && !left.iter().any(is_procedure) {
+        if !left.iter().any(takes_it) {
+            if sc.report_item && own && left.iter().any(is_procedure) {
+                self.only_the_report_takes(sc, node, n);
+            } else if sc.report_item && own && hidden.iter().any(is_procedure) {
+                self.passed_over.note(sc.file, node, Assumption::ImplicitRecordFirst);
+            }
+            return None;
+        }
+        if !own && !left.iter().any(is_procedure) {
             return None;
         }
         // IsDirty in OnRun is pinned (corpus:"LT WithAmb"/BN_With_ImplicitWithInTableNoCodeunit, codeunit 82156 at
         // corpus:"LT BN Implicit IsDirty"; on runtime 16.1 and 17.1 BC refuses the call, must-not-compile case 1407).
-        // So are the built-in methods without arguments (corpus:"LT PX TableNo Names Tests"/PX_TableNo_BareNamesInOnRun).
         // Outside OnRun the codeunit's own runs (corpus:"LT PX TableNo Names Tests"/PX_TableNo_BareNamesOutsideOnRun).
-        let built_in_in_on_run = sc.codeunit_on_run && arguments == 0 && !left.iter().any(is_procedure);
-        if !built_in_in_on_run && !is_dirty && !self.pinned_in_data_item(sc, n, &left) {
+        let built_in_in_on_run = sc.codeunit_on_run
+            && arguments == 0
+            && !left.iter().any(is_procedure)
+            && PINNED_IN_ON_RUN.iter().any(|m| n.eq_ignore_ascii_case(m));
+        let pinned = built_in_in_on_run || is_dirty || hidden.is_empty() && self.pinned_in_data_item(sc, n, &left);
+        if !pinned {
             self.passed_over.note(sc.file, node, Assumption::ImplicitRecordFirst);
         }
         Some(left)
+    }
+
+    /// AR1006, and the lowering refuses the call: in a data item, a number of arguments that the report's procedure takes and
+    /// the record's does not. The AL compiler rejects it (AL0126).
+    fn only_the_report_takes(&mut self, sc: &Scope, node: &SyntaxNode, n: &str) {
+        self.diag(
+            sc,
+            node,
+            "AR1006",
+            format!("`{n}` is declared by the report and by the data item's table with another number of parameters: which one runs is not pinned"),
+        );
     }
 
     /// The one shape with a pin: a data item of a report with one procedure on each side, declared by the table itself, with
@@ -128,7 +154,9 @@ impl Checker<'_> {
             || !self.base_proc_cands(sc, n).is_empty()
     }
 
-    /// The procedures and built-in methods `n` of the current record: the ones the code cannot access, and the others.
+    /// The procedures and built-in methods `n` of the current record: the ones the code cannot access, and the others. It
+    /// cannot access a procedure of a table extension in an app its own app does not know: that app was compiled without it
+    /// (corpus-pr3358:"LT ImplApp Tests").
     fn of_current_record(&mut self, sc: &Scope, n: &str) -> Option<(Vec<Cand>, Vec<Cand>)> {
         let rec = sc.rec.clone()?;
         let Ty::Record { table, .. } = &rec else { return None };
@@ -136,7 +164,9 @@ impl Checker<'_> {
         let Some(E::Callable(cs)) = self.member(sc, &rec, n) else {
             return None;
         };
-        Some(cs.into_iter().partition(|c| self.hidden_from(sc, ti, c)))
+        let caller = self.ws.objects[sc.oi].app;
+        let unknown = |c: &Cand| matches!(c.target, Res::Proc { object, .. } if !self.ws.app_sees(caller, self.ws.objects[object].app));
+        Some(cs.into_iter().partition(|c| unknown(c) || self.hidden_from(sc, ti, c)))
     }
 }
 

@@ -2,7 +2,8 @@
 //! against a symbol set and folds every run of tokens in an inactive branch
 //! into one `DisabledText` trivia token, so the output still covers the source
 //! byte for byte. `#define` / `#undef` change the symbol set from that point on.
-//! `#region`, `#endregion` and `#pragma` are left as plain directives.
+//! `#region`, `#endregion` and `#pragma` are left as plain directives in active code; in an inactive branch every directive
+//! but the four above is disabled text.
 //!
 //! Token-level preprocessor (#if and friends).
 
@@ -98,6 +99,12 @@ pub fn preprocess(src: &str, tokens: &[Token], symbols: &BTreeSet<String>) -> Pr
                     }
                     syms.remove(name);
                 }
+                _ if !active => {
+                    disable(&mut out, t.len);
+                    pos += t.len as usize;
+                    after_directive = false;
+                    continue;
+                }
                 _ => {}
             }
             out.push(t);
@@ -106,13 +113,7 @@ pub fn preprocess(src: &str, tokens: &[Token], symbols: &BTreeSet<String>) -> Pr
             out.push(t);
             after_directive = false;
         } else {
-            match out.last_mut() {
-                Some(last) if last.kind == SyntaxKind::DisabledText => last.len += t.len,
-                _ => out.push(Token {
-                    kind: SyntaxKind::DisabledText,
-                    len: t.len,
-                }),
-            }
+            disable(&mut out, t.len);
             after_directive = false;
         }
         pos += t.len as usize;
@@ -126,6 +127,17 @@ pub fn preprocess(src: &str, tokens: &[Token], symbols: &BTreeSet<String>) -> Pr
     Preprocessed {
         tokens: out,
         diagnostics,
+    }
+}
+
+/// Adds `len` bytes of an inactive branch.
+fn disable(out: &mut Vec<Token>, len: u32) {
+    match out.last_mut() {
+        Some(last) if last.kind == SyntaxKind::DisabledText => last.len += len,
+        _ => out.push(Token {
+            kind: SyntaxKind::DisabledText,
+            len,
+        }),
     }
 }
 

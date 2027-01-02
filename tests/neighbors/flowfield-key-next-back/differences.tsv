@@ -36,7 +36,6 @@ Neighbor NNB Tests::KeepsTheSetOfRows_gettable	ASSUMED flowfield-key-rows-read,f
 Neighbor NNB Tests::KeepsTheSetOfRows_lockd	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
 Neighbor NNB Tests::KeepsTheSetOfRows_FindFirst_range	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
 Neighbor NNB Tests::KeepsTheSetOfRows_FindFirst_samekey	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
-Neighbor NNB Tests::ValueAssigned_Assigned_CalcFields	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
 Neighbor NNB Tests::ValueAssigned_Init	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
 Neighbor NNB Tests::ValueAssigned_FindFirst_Init	ASSUMED flowfield-key-rows-read (corpus branch flowfield-next-back-rows)
 Neighbor NNB Tests::SecondVariable_TakesItsOwnSet_copy	ASSUMED flowfield-key-rows-read,flowfield-lookup-key-order (corpus branch flowfield-next-back-rows)

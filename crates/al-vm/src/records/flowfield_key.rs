@@ -866,7 +866,7 @@ impl Session {
             Some(a) => Some(Step::beyond(a)),
             None => None,
         };
-        // The row next to the place, or the end of the set, in one of the two orders.
+        // The row next to the place, or the end of the set, in one of the two orders. An empty place is the end of the table.
         let nearest = |as_stored: bool, (place, inclusive): (&[Value], bool)| {
             let walk = |a: &[Value], b: &[Value]| match forward {
                 true => order(as_stored, a, b),

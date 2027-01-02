@@ -7,10 +7,9 @@
 //! A stored write of the record's own table in the company it reads (also one that a rollback takes back), the measured
 //! refusals of a write, the first `LockTable` of a transaction on the table, a new filter, key or sort order, a value
 //! assigned to the FlowField, `SetAutoCalcFields`, `SetPermissionFilter` and `SelectLatestVersion` close the set, and then the
-//! FlowField's value in the buffer counts (assumptions `flowfield-key-place-of-read` and
-//! `flowfield-key-rows-read`). A write
-//! that ends in any other error, and a `ModifyAll` or `DeleteAll` that writes no row, are not measured and keep main's
-//! answer (`note_write_end`). A loop that changes nothing is pinned:
+//! FlowField's value in the buffer counts (assumptions `flowfield-key-place-of-read` and `flowfield-key-rows-read`).
+//! A write that ends in any other error, and a `ModifyAll` or `DeleteAll` that writes no row, are not measured and keep
+//! main's answer (`note_write_end`). A loop that changes nothing is pinned:
 //! corpus:"FFM Ops Tests"/FlowFieldSort_SetCurrentKeyFlowField_RowOrder,
 //! corpus:"FFM Ops Tests"/FlowFieldSort_FlowFieldFirstThenStoredField_RowOrder. Entry points: `step_of_read`, `note_key_read`.
 
@@ -26,8 +25,9 @@ pub(super) enum Step {
     Again(usize),
     /// No row, without a query.
     End,
-    /// The next row behind the last one of the open set, which was read at this place.
-    Onward(Vec<Value>),
+    /// The next row behind the last one of the open set, which was read at this place. `carried`: in a variable that took the
+    /// set over from another one.
+    Onward { place: Vec<Value>, carried: bool },
     /// The nearest row of the table beyond this place, or at it when it is inclusive: BC opens a new set.
     Query(Start),
 }
@@ -49,7 +49,7 @@ impl Step {
     /// The assumption an answer rests on when this step gives another row than the buffer's place.
     pub(super) fn rests_on(&self) -> Assumption {
         match self {
-            Step::Onward(_) => Assumption::FlowfieldKeyPlaceOfRead,
+            Step::Onward { carried: false, .. } => Assumption::FlowfieldKeyPlaceOfRead,
             _ => Assumption::FlowfieldKeyRowsRead,
         }
     }
@@ -58,7 +58,7 @@ impl Step {
     pub(super) fn query(&self) -> Option<(&[Value], bool)> {
         match self {
             Step::Again(_) | Step::End => None,
-            Step::Onward(place) => Some((place, false)),
+            Step::Onward { place, .. } => Some((place, false)),
             Step::Query(start) => Some((&start.place, start.inclusive)),
         }
     }
@@ -74,7 +74,10 @@ fn step_in_set(read: &FlowKeyRead, forward: bool) -> Option<Step> {
         match set.at + 1 < set.rows.len() {
             true => Step::Again(set.at + 1),
             false if set.ended => Step::End,
-            false => Step::Onward(set.rows[set.at].place.clone()),
+            false => Step::Onward {
+                place: set.rows[set.at].place.clone(),
+                carried: read.carried,
+            },
         }
     } else if set.at > 0 {
         Step::Again(set.at - 1)
@@ -158,7 +161,7 @@ impl Session {
             && let Some(step) = step_in_set(&read, forward)
         {
             // Without a sign the caller marks a row that differs from the one next to the buffer's place.
-            let onward = matches!(step, Step::Onward(_));
+            let onward = matches!(step, Step::Onward { .. });
             let as_pinned = match signed {
                 true => {
                     onward
@@ -247,7 +250,7 @@ impl Session {
         let mut r = rec.borrow_mut();
         let Some(read) = &mut r.flow_key_read else { return };
         match (step, &mut read.set) {
-            (Step::Onward(_), Some(set)) => set.ended = true,
+            (Step::Onward { .. }, Some(set)) => set.ended = true,
             (Step::Query(_), _) => read.edge = None,
             _ => {}
         }
@@ -406,10 +409,20 @@ fn rows_after(before: Option<ReadRows>, step: Option<Step>, forward: bool, place
         calculated: None,
     };
     let start = match (step, before) {
-        (Some(Step::Again(at)), Some(set)) => return ReadRows { at, ..set },
-        (Some(Step::Onward(_)), Some(mut set)) => {
+        (Some(Step::Again(at)), Some(set)) => {
+            return ReadRows {
+                at,
+                loading: true,
+                ..set
+            };
+        }
+        (Some(Step::Onward { .. }), Some(mut set)) => {
             Rc::make_mut(&mut set.rows).push(read());
-            return ReadRows { at: set.at + 1, ..set };
+            return ReadRows {
+                at: set.at + 1,
+                loading: true,
+                ..set
+            };
         }
         (Some(Step::Query(start)), _) => Some(start),
         _ => None,
@@ -420,6 +433,7 @@ fn rows_after(before: Option<ReadRows>, step: Option<Step>, forward: bool, place
         forward,
         start,
         ended: false,
+        loading: true,
     }
 }
 

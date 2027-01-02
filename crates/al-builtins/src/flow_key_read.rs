@@ -28,6 +28,8 @@ pub struct ReadRows {
     pub start: Option<Start>,
     /// A `Next` in the direction of the set found no row: it finds none later either.
     pub ended: bool,
+    /// The row was found and is not loaded yet: the load that comes next is the one of this row.
+    pub loading: bool,
 }
 
 /// One row of [`ReadRows`].
@@ -101,6 +103,9 @@ impl FlowKeyRead {
     pub fn keep_calculated(r: &mut RecordState, auto: &[usize]) {
         let Some(read) = &mut r.flow_key_read else { return };
         let Some(set) = &mut read.set else { return };
+        if !std::mem::take(&mut set.loading) {
+            return;
+        }
         let at = set.at;
         match &set.rows[at].calculated {
             None => {

@@ -612,12 +612,6 @@ codeunit 50100 "Neighbor NNB Tests"
     end;
 
     [Test]
-    procedure Negated_SecondVariable_OtherFilter_Assigned()
-    begin
-        Check(true, 'set n1 n1 p3:45 p2:5 letfilter gn-1 gn1 n-1 n1', '1H2 1H3 -1H3g 1H4g -1H2 1H3');
-    end;
-
-    [Test]
     procedure Negated_FilterOnTheFlowField_NoLongerInside()
     begin
         Check(true, 'valfilter set n1 n1 p2:5 n-1 n-1 n1 n1 n1 n1', '1H2 1H3 -1H2 -1H1 1H2 1H3 1H4 0H4');
@@ -627,6 +621,12 @@ codeunit 50100 "Neighbor NNB Tests"
     procedure Negated_OtherSortOrders_Descending()
     begin
         Check(true, 'desc set n1 n1 p3:25 p4:55 n-1 n-1 n1 n1 n1', '1H4 1H3 -1H4 -1H5 1H4 1H3 1H2');
+    end;
+
+    [Test]
+    procedure Negated_SecondVariable_OtherFilter_Assigned()
+    begin
+        Check(true, 'set n1 n1 p3:45 p2:5 letfilter gn-1 gn1 n-1 n1', '1H2 1H3 -1H3g 1H4g -1H2 1H3');
     end;
 
     [Test]

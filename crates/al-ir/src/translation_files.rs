@@ -105,6 +105,16 @@ impl TranslationFile {
         Some(units[i].1.as_str())
     }
 
+    /// The file with the `<source>` of its units, given as `(target, source)`: for a file a test builds by hand. A unit whose
+    /// target is not listed has none, and a text the app declares does not count it.
+    pub fn with_sources(mut self, sources: &[(&str, &str)]) -> Self {
+        let source_of = |target: &str| sources.iter().find(|(t, _)| *t == target);
+        self.sources = (self.units.iter())
+            .map(|(_, target)| source_of(target).map(|(_, s)| xliff_hash(s)))
+            .collect();
+        self
+    }
+
     /// Whether unit `id` was written for the declared text `declared`: its `<source>` is that text.
     pub fn has_source(&self, id: &str, declared: &str) -> bool {
         let source = self.unit_index(id).and_then(|i| *self.sources.get(i)?);

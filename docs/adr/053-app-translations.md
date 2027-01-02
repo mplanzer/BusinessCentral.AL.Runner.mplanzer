@@ -82,8 +82,10 @@ and ids per app to test a hash function against (used locally only, never commit
   Note (2026-11-11, area translations): until P8 is pinned, a unit without a state gives its target, and a unit with
   any state gives it as a flagged pass (assumption `xliff-unit-state`). The files of a package and of a dependency folder
   are read on the first translated read (`al_ir::TranslationSource`), the same as an app folder's. P3 is pinned for one
-  direction: the nl-NL file under 2067 (`corpus:"LT TA Xliff Tests"/TA_Enum_Format_And_Evaluate`, `:176`). The culture's own file wins
-  over a sibling file that also has the unit, flagged (`xliff-exact-culture-over-sibling`); other fallbacks stay refused.
+  direction: the nl-NL file under 2067 (`corpus:"LT TA Xliff Tests"/TA_Enum_Format_And_Evaluate`, `:176`). Note (2027-01-02):
+  the order is measured for every language: the culture's file, the file of its primary language, the en-US file (also in
+  1033), the source text; a unit counts only with `translate="yes"`, a target and the declared text as its `<source>`.
+  Built under the assumption `xliff-file-order`; its one owner is `crates/al-vm/src/translation_order.rs`.
 - A malformed file: the app is refused at load with the file name and the parser's message. Whether BC refuses
   the publish of such an app is probe P9.
 

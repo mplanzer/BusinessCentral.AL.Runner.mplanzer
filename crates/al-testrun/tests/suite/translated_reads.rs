@@ -357,6 +357,12 @@ fn dutch() -> al_ir::TranslationFile {
         error: None,
         ..Default::default()
     }
+    .with_sources(&[
+        ("Hallo wereld", "Hello world"),
+        ("Lokaal", "Local"),
+        ("Vrijgegeven", "Released"),
+        ("Nummer", "Number"),
+    ])
 }
 
 const APP2: &str = r#"
@@ -484,7 +490,7 @@ codeunit 50758 "ALR Other Languages"
     Subtype = Test;
 
     [Test]
-    procedure Dutch_OfTheNetherlands_IsNotPinned()
+    procedure Dutch_OfTheNetherlands_HasOnlyABelgianFile()
     var
         Labels: Codeunit "ALR Labels";
     begin
@@ -575,14 +581,12 @@ fn a_text_without_a_unit_or_in_1033_keeps_the_source_and_a_field_caption_is_tran
 }
 
 #[test]
-fn unpinned_reads_under_a_translation_stay_refused() {
+fn the_file_of_another_region_gives_no_text() {
     let got = run_translated(vec![dutch()]);
-    // A file for nl-BE only, read under nl-NL: only the nl-NL file under nl-BE is pinned (corpus:"LT TA Xliff Tests"/TA_Enum_Format_And_Evaluate, corpus:"LT TA Xliff Tests"/TA_Label_Text; ADR-053 P3).
-    let (_, outcome, _) = find(&got, "Dutch_OfTheNetherlands_IsNotPinned");
-    assert!(
-        matches!(outcome, Outcome::NotRun(why) if why.contains("the Label 'Hello world'")),
-        "{outcome:?}"
-    );
+    // A file for nl-BE only, read under nl-NL: the source, under `xliff-file-order`.
+    let (_, outcome, assumed) = find(&got, "Dutch_OfTheNetherlands_HasOnlyABelgianFile");
+    assert!(matches!(outcome, Outcome::Fail(m) if m == "Hello world"), "{outcome:?}");
+    assert_eq!(assumed, &[al_testrun::assumptions::Assumption::XliffFileOrder]);
 }
 
 #[test]
@@ -679,7 +683,12 @@ fn an_en_us_unit_that_repeats_the_source_is_not_flagged_for_its_state() {
         units,
         error: None,
         ..Default::default()
-    };
+    }
+    .with_sources(&[
+        ("Released", "Released"),
+        ("First,Second", "First,Second"),
+        ("Number", "Number"),
+    ]);
     let mut m = manifest(true);
     m.translation_files = vec![file];
     let tests = r#"
@@ -719,10 +728,7 @@ fn the_exact_culture_file_wins_over_a_sibling_file_that_has_the_unit() {
     let got = run_translated(vec![dutch(), sibling]);
     let (_, outcome, assumed) = find(&got, "Label_UsesDutchText");
     assert_eq!(outcome, &Outcome::Pass, "{got:?}");
-    assert_eq!(
-        assumed,
-        &[al_testrun::assumptions::Assumption::XliffExactCultureOverSibling]
-    );
+    assert_eq!(assumed, &[al_testrun::assumptions::Assumption::XliffFileOrder]);
 }
 
 const OPT_APP: &str = r#"
@@ -790,30 +796,33 @@ codeunit 50793 "ALR Opt Tests"
 #[test]
 fn option_captions_run_only_in_the_pinned_shapes() {
     let mut m = manifest(true);
-    m.translation_files = vec![al_ir::TranslationFile {
-        name: "Translations/App.nl-NL.xlf".into(),
-        target_language: "nl-NL".into(),
-        units: {
-            let mut u = vec![
-                (
-                    unit(&[("Table", "ALR Opt"), ("Field", "Kind"), ("Property", "OptionCaption")]),
-                    "Eerste,Tweede,Derde".to_string(),
-                ),
-                (
-                    unit(&[
-                        ("TableExtension", "ALR Opt Ext"),
-                        ("Field", "ExtKind"),
-                        ("Property", "OptionCaption"),
-                    ]),
-                    "Een,Twee".to_string(),
-                ),
-            ];
-            u.sort();
-            u
-        },
-        error: None,
-        ..Default::default()
-    }];
+    m.translation_files = vec![
+        al_ir::TranslationFile {
+            name: "Translations/App.nl-NL.xlf".into(),
+            target_language: "nl-NL".into(),
+            units: {
+                let mut u = vec![
+                    (
+                        unit(&[("Table", "ALR Opt"), ("Field", "Kind"), ("Property", "OptionCaption")]),
+                        "Eerste,Tweede,Derde".to_string(),
+                    ),
+                    (
+                        unit(&[
+                            ("TableExtension", "ALR Opt Ext"),
+                            ("Field", "ExtKind"),
+                            ("Property", "OptionCaption"),
+                        ]),
+                        "Een,Twee".to_string(),
+                    ),
+                ];
+                u.sort();
+                u
+            },
+            error: None,
+            ..Default::default()
+        }
+        .with_sources(&[("Eerste,Tweede,Derde", "Alpha,Second,Third"), ("Een,Twee", "One,Two")]),
+    ];
     let got = run_src(OPT_APP, OPT_TESTS, m);
     // corpus:"LT TA Xliff Tests"/TA_Captions_And_Options: a member name that is also its source caption evaluates.
     let (_, outcome, _) = find(&got, "MemberNameEqualToItsCaption");
@@ -947,20 +956,23 @@ codeunit 50812 "ALR Ext Caption Repro"
 
 fn run_extension_captions() -> Vec<(String, Outcome, Vec<al_testrun::assumptions::Assumption>)> {
     let mut m = manifest(true);
-    m.translation_files = vec![al_ir::TranslationFile {
-        name: "Translations/App.nl-NL.xlf".into(),
-        target_language: "nl-NL".into(),
-        units: vec![(
-            unit(&[
-                ("TableExtension", "ALR Sales Header Ext"),
-                ("Field", "ALR Payment ID"),
-                ("Property", "Caption"),
-            ]),
-            "Betalings-ID".to_string(),
-        )],
-        error: None,
-        ..Default::default()
-    }];
+    m.translation_files = vec![
+        al_ir::TranslationFile {
+            name: "Translations/App.nl-NL.xlf".into(),
+            target_language: "nl-NL".into(),
+            units: vec![(
+                unit(&[
+                    ("TableExtension", "ALR Sales Header Ext"),
+                    ("Field", "ALR Payment ID"),
+                    ("Property", "Caption"),
+                ]),
+                "Betalings-ID".to_string(),
+            )],
+            error: None,
+            ..Default::default()
+        }
+        .with_sources(&[("Betalings-ID", "Payment ID")]),
+    ];
     let rt = CorpusRuntime::try_run_suites_with(
         vec![
             app("tests", &["app", "base"], EXT_TESTS),
@@ -1009,26 +1021,21 @@ fn a_table_extension_field_caption_is_translated_from_the_apps_file() {
     );
 }
 
-/// The exact culture's file decides even when it lacks the unit and a sibling file of the same language has it: the source
-/// text stays, as the runtime gave before, flagged under `xliff-exact-culture-over-sibling`.
+/// A text the culture's own file lacks comes from the file of the primary language, under `xliff-file-order`.
 #[test]
-fn the_exact_culture_file_without_the_unit_keeps_the_source_beside_a_sibling_that_has_it() {
+fn a_text_the_cultures_file_lacks_comes_from_the_file_of_the_primary_language() {
     let mut own = dutch();
     let hello = unit(&[("Codeunit", "ALR Labels"), ("NamedType", "HelloLbl")]);
-    own.units.retain(|(k, _)| *k != hello);
+    let hello = own.units.iter().position(|(k, _)| *k == hello).expect("the unit");
+    own.units.remove(hello);
+    own.sources.remove(hello);
     let mut sibling = dutch();
     sibling.name = "Translations/AL Runner Repros.nl-NL.xlf".into();
     sibling.target_language = "nl-NL".into();
     let got = run_translated(vec![own, sibling]);
     let (_, outcome, assumed) = find(&got, "Label_UsesDutchText");
-    assert!(
-        matches!(outcome, Outcome::Fail(m) if m.contains("Label under 2067: Hello world")),
-        "{outcome:?}"
-    );
-    assert_eq!(
-        assumed,
-        &[al_testrun::assumptions::Assumption::XliffExactCultureOverSibling]
-    );
+    assert_eq!(outcome, &Outcome::Pass, "{got:?}");
+    assert_eq!(assumed, &[al_testrun::assumptions::Assumption::XliffFileOrder]);
 }
 
 const OPT_BASE_APP: &str = r#"
@@ -1584,69 +1591,85 @@ codeunit 50834 "ALR Own Caption Tests"
 
 fn run_own_extension_caption(own_unit: bool) -> Vec<(String, Outcome, Vec<al_testrun::assumptions::Assumption>)> {
     let mut m = manifest(true);
-    m.translation_files = vec![al_ir::TranslationFile {
-        name: "Translations/App.de-DE.xlf".into(),
-        target_language: "de-DE".into(),
-        units: {
-            let mut u = vec![
-                (
-                    unit(&[("Table", "ALR Own Captioned"), ("Property", "Caption")]),
-                    "Eigene Beschriftung".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Cross Captioned"), ("Property", "Caption")]),
-                    "Kreuz Beschriftung".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Plain Captioned"), ("Property", "Caption")]),
-                    "Schlicht Beschriftung".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Own And Foreign Captioned"), ("Property", "Caption")]),
-                    "Gemischt Beschriftung".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Two Foreign Captioned"), ("Property", "Caption")]),
-                    "Zwei Fremd Beschriftung".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Three Own Captioned"), ("Property", "Caption")]),
-                    "Drei Eigene".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Mixed Own First Captioned"), ("Property", "Caption")]),
-                    "Gemischt Eigene Zuerst".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Mixed Foreign Capt"), ("Property", "Caption")]),
-                    "Gemischt Fremde Zuerst".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Own Two Foreign Capt"), ("Property", "Caption")]),
-                    "Eigene Und Zwei Fremde".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Two Foreign Apps Captioned"), ("Property", "Caption")]),
-                    "Zwei App Fremde".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Three Foreign One App"), ("Property", "Caption")]),
-                    "Drei Fremde Eine App".to_string(),
-                ),
-                (
-                    unit(&[("Table", "ALR Three Foreign Two Apps"), ("Property", "Caption")]),
-                    "Drei Fremde Zwei Apps".to_string(),
-                ),
-            ];
-            if !own_unit {
-                u.retain(|(k, _)| *k != unit(&[("Table", "ALR Own Captioned"), ("Property", "Caption")]));
-            }
-            u.sort();
-            u
-        },
-        error: None,
-        ..Default::default()
-    }];
+    m.translation_files = vec![
+        al_ir::TranslationFile {
+            name: "Translations/App.de-DE.xlf".into(),
+            target_language: "de-DE".into(),
+            units: {
+                let mut u = vec![
+                    (
+                        unit(&[("Table", "ALR Own Captioned"), ("Property", "Caption")]),
+                        "Eigene Beschriftung".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Cross Captioned"), ("Property", "Caption")]),
+                        "Kreuz Beschriftung".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Plain Captioned"), ("Property", "Caption")]),
+                        "Schlicht Beschriftung".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Own And Foreign Captioned"), ("Property", "Caption")]),
+                        "Gemischt Beschriftung".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Two Foreign Captioned"), ("Property", "Caption")]),
+                        "Zwei Fremd Beschriftung".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Three Own Captioned"), ("Property", "Caption")]),
+                        "Drei Eigene".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Mixed Own First Captioned"), ("Property", "Caption")]),
+                        "Gemischt Eigene Zuerst".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Mixed Foreign Capt"), ("Property", "Caption")]),
+                        "Gemischt Fremde Zuerst".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Own Two Foreign Capt"), ("Property", "Caption")]),
+                        "Eigene Und Zwei Fremde".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Two Foreign Apps Captioned"), ("Property", "Caption")]),
+                        "Zwei App Fremde".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Three Foreign One App"), ("Property", "Caption")]),
+                        "Drei Fremde Eine App".to_string(),
+                    ),
+                    (
+                        unit(&[("Table", "ALR Three Foreign Two Apps"), ("Property", "Caption")]),
+                        "Drei Fremde Zwei Apps".to_string(),
+                    ),
+                ];
+                if !own_unit {
+                    u.retain(|(k, _)| *k != unit(&[("Table", "ALR Own Captioned"), ("Property", "Caption")]));
+                }
+                u.sort();
+                u
+            },
+            error: None,
+            ..Default::default()
+        }
+        .with_sources(&[
+            ("Eigene Beschriftung", "Own Captioned"),
+            ("Kreuz Beschriftung", "Cross Captioned"),
+            ("Schlicht Beschriftung", "Plain Captioned"),
+            ("Gemischt Beschriftung", "Own And Foreign Captioned"),
+            ("Zwei Fremd Beschriftung", "Two Foreign Captioned"),
+            ("Drei Eigene", "Three Own Captioned"),
+            ("Gemischt Eigene Zuerst", "Mixed Own First Captioned"),
+            ("Gemischt Fremde Zuerst", "Mixed Foreign First Captioned"),
+            ("Eigene Und Zwei Fremde", "Own And Two Foreign Captioned"),
+            ("Zwei App Fremde", "Two Foreign Apps Captioned"),
+            ("Drei Fremde Eine App", "Three Foreign One App Captioned"),
+            ("Drei Fremde Zwei Apps", "Three Foreign Two Apps Captioned"),
+        ]),
+    ];
     let foreign = manifest(false);
     let mut foreign2 = manifest(true);
     foreign2.translation_files = vec![al_ir::TranslationFile {
@@ -2016,16 +2039,19 @@ codeunit 50847 "ALR Base Unit Caption Tests"
 #[test]
 fn a_foreign_extension_without_a_caption_leaves_the_owning_apps_unit() {
     let mut base = manifest(true);
-    base.translation_files = vec![al_ir::TranslationFile {
-        name: "Translations/Base.de-DE.xlf".into(),
-        target_language: "de-DE".into(),
-        units: vec![(
-            unit(&[("Table", "ALR Unit Captioned"), ("Property", "Caption")]),
-            "Einheit Beschriftung".to_string(),
-        )],
-        error: None,
-        ..Default::default()
-    }];
+    base.translation_files = vec![
+        al_ir::TranslationFile {
+            name: "Translations/Base.de-DE.xlf".into(),
+            target_language: "de-DE".into(),
+            units: vec![(
+                unit(&[("Table", "ALR Unit Captioned"), ("Property", "Caption")]),
+                "Einheit Beschriftung".to_string(),
+            )],
+            error: None,
+            ..Default::default()
+        }
+        .with_sources(&[("Einheit Beschriftung", "Unit Captioned")]),
+    ];
     let mut ext = manifest(true);
     ext.translation_files = vec![al_ir::TranslationFile {
         name: "Translations/Ext.de-DE.xlf".into(),
@@ -2134,15 +2160,18 @@ fn an_unreadable_body_of_an_extensions_file_keeps_the_source_caption() {
     let mut m = manifest(true);
     m.translation_source = Some(al_ir::TranslationSourceRef(std::sync::Arc::new(Broken([head], body))));
     let mut base = manifest(true);
-    base.translation_files = vec![al_ir::TranslationFile {
-        name: "Translations/Base.de-DE.xlf".into(),
-        target_language: "de-DE".into(),
-        units: vec![(
-            unit(&[("Table", "ALR Unit Captioned"), ("Property", "Caption")]),
-            "Einheit Beschriftung".to_string(),
-        )],
-        ..Default::default()
-    }];
+    base.translation_files = vec![
+        al_ir::TranslationFile {
+            name: "Translations/Base.de-DE.xlf".into(),
+            target_language: "de-DE".into(),
+            units: vec![(
+                unit(&[("Table", "ALR Unit Captioned"), ("Property", "Caption")]),
+                "Einheit Beschriftung".to_string(),
+            )],
+            ..Default::default()
+        }
+        .with_sources(&[("Einheit Beschriftung", "Unit Captioned")]),
+    ];
     let rt = CorpusRuntime::try_run_suites_with(
         vec![
             app("tests", &["base", "ext"], BASE_UNIT_TESTS),

@@ -164,13 +164,16 @@ fn a_translated_caption_does_not_change_the_captured_name() {
         publisher: "AL Harness".into(),
         version: "1.0.0.0".into(),
         translations: true,
-        translation_files: vec![al_ir::TranslationFile {
-            name: "Translations/a.nl-BE.xlf".into(),
-            target_language: "nl-BE".into(),
-            units: vec![(unit, "Karmozijn".into())],
-            error: None,
-            ..Default::default()
-        }],
+        translation_files: vec![
+            al_ir::TranslationFile {
+                name: "Translations/a.nl-BE.xlf".into(),
+                target_language: "nl-BE".into(),
+                units: vec![(unit, "Karmozijn".into())],
+                error: None,
+                ..Default::default()
+            }
+            .with_sources(&[("Karmozijn", "Crimson")]),
+        ],
         ..Default::default()
     };
     let code = format!(

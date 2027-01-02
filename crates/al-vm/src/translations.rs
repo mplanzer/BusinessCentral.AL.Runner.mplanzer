@@ -82,7 +82,7 @@ fn may_have_unit(a: &al_ir::AppInfo, language: i32, xliff: &str, unread: UnreadB
     let Some(culture) = crate::platform::culture_name(language) else {
         return true;
     };
-    // Beside a file that BC drops the en-US file gives the text too (`Session::unit_beside_dropped_file`).
+    // Beside a file that BC drops the en-US file gives the text too (assumption `xliff-irregular-body`).
     if (0..heads.len()).any(|i| dropped_of_language(a, i, culture)) {
         return heads.iter().enumerate().any(|(i, f)| {
             let of_the_language = family(&f.target_language) == family(culture);

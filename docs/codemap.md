@@ -175,7 +175,8 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `stop_left.rs`: What a run of code left in the session. Entry: `before_code`.
 - `setup_ask_left.rs`: Whether a database event setup ask left anything. Entry: `BeforeAsk::left_nothing`.
 - `callstack.rs`: AL call stacks. Entry: `add_frame`.
-- `caption_in_force.rs`: The caption every reader gets under GlobalLanguage 1031.
+- `translation_order.rs`: Which translation file gives a text, and whether a unit counts. Entry: `Session::text_in_force`.
+- `caption_in_force.rs`: The text of an app's en-US file, which BC asks after the files of the language.
 - `caught_errors.rs`: Count of caught errors. Entry: `catch_error`.
 - `effect_log.rs`: Effect log (ADR-087). Entry: `EffectLog`.
 - `clear_shared_codeunit.rs`: Clear/ClearAll, shared codeunit.

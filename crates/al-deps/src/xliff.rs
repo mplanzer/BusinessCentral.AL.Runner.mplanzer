@@ -471,6 +471,30 @@ mod tests {
         }
     }
 
+    /// A unit counts only with `translate="yes"`, in any case, and a target that is not only blanks (assumption `xliff-file-order`).
+    #[test]
+    fn a_unit_counts_only_with_translate_yes_and_a_target() {
+        for (translate, target, counts) in [
+            (r#" translate="yes""#, "T", true),
+            (r#" translate="YES""#, "T", true),
+            (r#" translate="true""#, "T", false),
+            (r#" translate="""#, "T", false),
+            ("", "T", false),
+            (r#" translate="yes""#, " ", false),
+            (r#" translate="yes""#, " T", true),
+        ] {
+            let file = format!(
+                r#"<xliff><file target-language="de-DE"><trans-unit id="a"{translate}><source>s</source><target>{target}</target></trans-unit></file></xliff>"#
+            );
+            let f = translation_file("f".into(), parse(file.as_bytes()));
+            assert_eq!(
+                f.target("a") == Some(target) && f.has_translate("a"),
+                counts,
+                "{translate} {target:?}"
+            );
+        }
+    }
+
     /// The source kept is that of the unit that gives the text, not of an `<alt-trans>` or of a later unit with the same id.
     #[test]
     fn the_source_belongs_to_the_unit_that_gives_the_text() {

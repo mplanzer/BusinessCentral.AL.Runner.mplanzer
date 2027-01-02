@@ -121,12 +121,20 @@ fn built() -> al_testkit::Built {
     units.sort();
     program.apps.push(al_ir::AppInfo {
         translations: true,
-        translation_files: vec![TranslationFile {
-            name: "Translations/nl-NL.xlf".into(),
-            target_language: "nl-NL".into(),
-            units,
-            ..Default::default()
-        }],
+        translation_files: vec![
+            TranslationFile {
+                name: "Translations/nl-NL.xlf".into(),
+                target_language: "nl-NL".into(),
+                units,
+                ..Default::default()
+            }
+            .with_sources(&[
+                ("Een", "One Source"),
+                ("Twee", "Two Source"),
+                ("Geval", "Case Source"),
+                ("Enkel", "Single Source"),
+            ]),
+        ],
         ..Default::default()
     });
     for o in &mut program.objects {

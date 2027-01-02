@@ -116,12 +116,15 @@ fn pinned_relation(translate_related_caption: bool) -> al_testkit::Built {
     let extension_app = program.apps.len() as u32;
     program.apps.push(al_ir::AppInfo {
         translations: true,
-        translation_files: vec![TranslationFile {
-            name: "Translations/nl-NL.xlf".into(),
-            target_language: "nl-NL".into(),
-            units,
-            ..Default::default()
-        }],
+        translation_files: vec![
+            TranslationFile {
+                name: "Translations/nl-NL.xlf".into(),
+                target_language: "nl-NL".into(),
+                units,
+                ..Default::default()
+            }
+            .with_sources(&[("LPX type gewijzigd", "LPX Type Modified")]),
+        ],
         ..Default::default()
     });
     program.objects[extension_index].app = extension_app;

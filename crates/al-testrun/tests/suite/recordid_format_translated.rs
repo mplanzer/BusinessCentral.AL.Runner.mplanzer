@@ -274,6 +274,7 @@ fn danish(name: &str, units: Vec<(String, String)>) -> al_ir::TranslationFile {
         error: None,
         ..Default::default()
     }
+    .with_sources(&[("Bemærkning", "Note"), ("Ns Dims", "Ns Gadget"), ("Dims", "Gadget")])
 }
 
 /// The extension app's da-DK file: a unit for the field its table extension adds, and one for its own table's caption.

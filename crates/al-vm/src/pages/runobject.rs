@@ -127,10 +127,22 @@ impl Session {
         // The host reads its row again after a codeunit, even one that wrote nothing
         // (corpus:"Probe RunObject Contracts"/RunObject_PageTargetThatWrote_HostIsReadAgain, corpus:"Probe RunObject Contracts"/WriteThroughCard, corpus:"Probe RunObject Contracts"/RunObject_CodeunitTarget_HostIsReadAgain_EvenWhenItWroteNothing).
         self.reread_host_row(st, true)?;
+        if saved && self.is_list(st) && self.parts_without_row_triggers(st) {
+            // The factbox of a list shows the saved row.
+            al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::ListActionAfterSavedEdit);
+            self.sync_parts(st)?;
+        }
         if saved && !self.is_list(st) && st.borrow().open && !st.borrow().parts.is_empty() {
             self.sync_parts(st)?;
         }
         self.run_refresh(st)
+    }
+
+    fn parts_without_row_triggers(&self, st: &St) -> bool {
+        let s = st.borrow();
+        let quiet =
+            |part: &St| !self.declares(part, "onaftergetrecord") && !self.declares(part, "onaftergetcurrrecord");
+        s.open && !s.parts.is_empty() && s.parts.iter().all(|(_, part)| quiet(part))
     }
 
     /// A page target opens like `Page.Run` does, except in two things: the page opens and runs

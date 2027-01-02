@@ -97,10 +97,14 @@ impl Session {
     }
 
     /// An action saves the kept edit before anything else runs, on every page.
-    pub(super) fn save_kept_edit_before_action(&mut self, st: &St) -> Result<(), Signal> {
+    pub(super) fn save_kept_edit_before_action(&mut self, st: &St, idx: usize) -> Result<(), Signal> {
         if st.borrow().window.edit_kept.is_none() {
             return Ok(());
         }
-        self.save_row(st)
+        self.save_row(st)?;
+        if st.borrow().host.is_none() {
+            st.borrow_mut().saved_before_run_object = self.run_object_kind(st, idx) == Some(ir::RunKind::Codeunit);
+        }
+        Ok(())
     }
 }

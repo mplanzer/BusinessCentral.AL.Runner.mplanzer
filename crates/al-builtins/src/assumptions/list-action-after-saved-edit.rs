@@ -1,5 +1,5 @@
-ListActionModifyNotSavedAgain => {
-    id: "list-action-modify-not-saved-again",
+ListActionAfterSavedEdit => {
+    id: "list-action-after-saved-edit",
     assumed: "TODO",
     tests: "TODO",
     probe: "TODO",

@@ -107,7 +107,7 @@ impl Session {
             return Ok(false);
         }
         if matches!(change, RowChange::Written) && self.is_list(st) && start.in_store && !st.borrow().dirty {
-            assume(Assumption::ListActionModifyNotSavedAgain);
+            assume(Assumption::ListActionAfterSavedEdit);
             return Ok(false);
         }
         if !start.in_store || !self.save_rule_measured(st, start.typed, change) {

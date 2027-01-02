@@ -106,6 +106,10 @@ impl Session {
         if self.pinned_document_view(st, start, change) {
             return Ok(false);
         }
+        if matches!(change, RowChange::Written) && self.is_list(st) && start.in_store && !st.borrow().dirty {
+            assume(Assumption::ListActionModifyNotSavedAgain);
+            return Ok(false);
+        }
         if !start.in_store || !self.save_rule_measured(st, start.typed, change) {
             return Ok(true);
         }

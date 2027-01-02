@@ -2146,6 +2146,9 @@ impl Session {
         if self.marked_view_go_to_shown(st, key)? {
             return Ok(Value::Boolean(true));
         }
+        if self.goes_to_edited_first_row(st, key)? {
+            return Ok(Value::Boolean(true));
+        }
         let off_new_line = self.off_new_line_pinned(st, PageMethod::GoToKey)?;
         let holds_row = self.leaves_edited_row(st) && !Self::on_line_new_started(st);
         self.save_row(st)?;

@@ -234,6 +234,7 @@ impl Session {
             .is_some_and(|(before, _)| !Self::same_values(before, &self.page_rec(st).borrow().fields));
         if method == PageMethod::AssistEdit
             && !changed_by_trigger
+            && st.borrow().window.edit_kept.is_none()
             && st.borrow().open
             && self.has_source(st)
             && st.borrow().cursor == Cursor::Row

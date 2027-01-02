@@ -315,3 +315,55 @@ fn a_member_declared_again_with_its_object_named_by_number_is_reported() {
         interface X extends RA, RB { procedure Take(P: Record 50000); procedure Open(P: Page MyCard); }";
     assert_eq!(codes_with_dependency(&[src], None), ["AL0867", "AL0867"]);
 }
+
+/// The codes of `main`, which depends on `other`, with both apps of the workspace.
+fn codes_of_two_workspace_apps(other: &str, main: &str) -> Vec<String> {
+    let app = |id: &str, dependencies: &[&str], src: &str| AppSource {
+        id: id.into(),
+        name: id.into(),
+        dependencies: dependencies.iter().map(|d| d.to_string()).collect(),
+        files: vec![(format!("{id}.al"), src.to_string())],
+    };
+    let apps = vec![app("other", &[], other), app("main", &["other"], main)];
+    let ws = Workspace::load_apps(apps, vec![crate::workspace::AppKind::Workspace; 2], &Default::default());
+    let members = crate::members::build(&ws);
+    let found = crate::check::check(&ws, &members, &Catalog::load()).diagnostics;
+    let mut codes: Vec<String> = found
+        .iter()
+        .filter(|d| d.code.starts_with("AL"))
+        .map(|d| d.code.to_string())
+        .collect();
+    codes.sort();
+    codes
+}
+
+/// A page member in interfaces of two workspace apps is reported where the types are written alike, in a list and under one base:
+/// the exception for an unknown verdict holds only with a dependency app, and for a page written in two ways.
+#[test]
+fn a_page_member_of_two_workspace_apps_is_reported_where_it_is_written_alike() {
+    for page in ["Page Card", "array[2] of Page Card"] {
+        let other = format!("page 60000 Card {{ }} interface RA {{ procedure M(P: {page}); }} ");
+        for (main, expected) in [
+            ("interface X extends RA { procedure M(P: @); }", vec!["AL0867"]),
+            (
+                "interface L { } interface X extends RA, L { procedure M(P: @); }",
+                vec!["AL0867"],
+            ),
+            (
+                "interface L { procedure M(P: @); } interface X extends RA, L { }",
+                vec!["AL0868", "AL0868"],
+            ),
+        ] {
+            assert_eq!(
+                codes_of_two_workspace_apps(&other, &main.replace('@', page)),
+                expected,
+                "{main} {page}"
+            );
+            let by_number = main.replace('@', &page.replace("Card", "60000"));
+            assert!(
+                codes_of_two_workspace_apps(&other, &by_number).is_empty(),
+                "{by_number}"
+            );
+        }
+    }
+}

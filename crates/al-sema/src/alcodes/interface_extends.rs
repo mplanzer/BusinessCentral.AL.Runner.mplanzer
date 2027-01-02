@@ -58,6 +58,8 @@ struct Sig {
     name: String,
     declared_as: String,
     params: Vec<String>,
+    /// The parameter types as the file writes them.
+    written: Vec<String>,
     /// A parameter is a page or an array of pages.
     takes_page: bool,
 }
@@ -122,6 +124,7 @@ fn signatures(ws: &Workspace, i: usize) -> Vec<Sig> {
                         format!("{}{key}", if *var { "var:" } else { "" })
                     })
                     .collect(),
+                written: types.iter().map(|(_, t)| type_key(t.clone())).collect(),
                 takes_page: types.iter().flat_map(|(_, t)| t).any(|t| {
                     let element = t.type_args().pop();
                     element.as_ref().unwrap_or(t).type_name().eq_ignore_ascii_case("page")
@@ -208,33 +211,38 @@ fn interface(ws: &Workspace, oi: usize, obj: &ast::Object, out: &mut Vec<Diagnos
     same_in_two_bases(ws, oi, &direct, &closure, at, out);
 }
 
-/// Whether the compiler's verdict on `a` of interface `i` and `b` of interface `j`, one signature, is not known: the member has a
-/// `Page` parameter and the two are of two apps. AL 18.1 reports AL0868 there or not by what else the file holds, and no
-/// AL0867 (header of the probe of assumption `interface-list-of-other-app`), so neither is reported.
-fn undecided(ws: &Workspace, (i, a): (usize, &Sig), j: usize) -> bool {
-    a.takes_page && ws.objects[i].app != ws.objects[j].app
+/// Whether interface `j` declares member `a` of interface `i` again: the same name and parameter types. `None` where the
+/// compiler's verdict is not known: the member has a `Page` parameter, the two are of two apps, and either an interface of
+/// `family` is of a dependency app or the types are written in two ways. AL 18.1 reports AL0868 there or not by what else the
+/// file holds, and no AL0867 (header of the probe of assumption `interface-list-of-other-app`), so neither is reported. Two
+/// workspace apps that write the page alike keep the errors they had before that probe.
+fn repeats(ws: &Workspace, family: &[usize], (i, a): (usize, &Sig), j: usize) -> Option<bool> {
+    let Some(b) = signatures(ws, j).into_iter().find(|b| same_signature(a, b)) else {
+        return Some(false);
+    };
+    let two_apps = ws.objects[i].app != ws.objects[j].app;
+    let known = !a.takes_page || !two_apps || a.written == b.written && !family.iter().any(|&k| ws.is_dependency(k));
+    known.then_some(true)
 }
 
-/// Whether two interfaces of `family`, one the base of the other or not, declare one member that is `undecided`.
+/// Whether two interfaces of `family`, one the base of the other or not, declare one member with an unknown verdict (`repeats`).
 pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool {
     family.iter().any(|&i| {
-        signatures(ws, i).iter().filter(|a| a.takes_page).any(|a| {
-            family
-                .iter()
-                .filter(|&&j| undecided(ws, (i, a), j))
-                .any(|&j| signatures(ws, j).iter().any(|b| same_signature(a, b)))
-        })
+        signatures(ws, i)
+            .iter()
+            .filter(|a| a.takes_page)
+            .any(|a| family.iter().any(|&j| repeats(ws, family, (i, a), j).is_none()))
     })
 }
 
 /// AL0867: a procedure of interface `oi` that an interface of `closure` declares with the same name and parameter types
-/// (but see `undecided`).
+/// (but see `repeats`).
 fn redeclared(ws: &Workspace, oi: usize, closure: &[usize], at: usize, out: &mut Vec<Diagnostic>) {
     let file = ws.objects[oi].file;
     for mine in signatures(ws, oi) {
         let hit = closure
             .iter()
-            .find(|&&b| !undecided(ws, (oi, &mine), b) && signatures(ws, b).iter().any(|s| same_signature(&mine, s)));
+            .find(|&&b| repeats(ws, closure, (oi, &mine), b) == Some(true));
         if let Some(&b) = hit {
             push(
                 out,
@@ -272,8 +280,7 @@ fn same_in_two_bases(
                     e != d
                         && !bases_of_d.contains(&e)
                         && !ws.interface_bases(e).contains(&d)
-                        && !undecided(ws, (d, &s), e)
-                        && signatures(ws, e).iter().any(|t| same_signature(&s, t))
+                        && repeats(ws, closure, (d, &s), e) == Some(true)
                 })
                 .map(|e| (s, e))
         });

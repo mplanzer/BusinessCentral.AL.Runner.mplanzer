@@ -15,6 +15,7 @@ pub(in crate::pages) use failed_link::{
     refuse_rows_after_filter_beside_failed_link, refuse_unmeasured_beside_failed_link,
 };
 mod first_find_body;
+mod first_row_hosts;
 mod first_row_which;
 pub(crate) use first_row_which::FirstRowLanding;
 pub(in crate::pages) use first_row_which::Forward;
@@ -32,6 +33,7 @@ mod part_rec_row;
 mod plain_first;
 mod query_close_unhandled;
 mod read_denial;
+pub(in crate::pages) mod unopened_row;
 pub(crate) use read_denial::PageOpenDenial;
 mod record_refusals;
 mod repeater_new_line;

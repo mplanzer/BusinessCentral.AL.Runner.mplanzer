@@ -438,6 +438,12 @@ impl BlobBuf {
     /// Refuses a look at the buffer when it is pending (ADR-040).
     pub fn observe(&self) -> Result<(), Signal> {
         crate::stream_live_view::look_at_content(self);
+        self.observe_open()
+    }
+
+    /// [`BlobBuf::observe`] for `CreateInStream`: each read through the stream looks at the content itself (`stream_live_view::settle`).
+    fn observe_open(&self) -> Result<(), Signal> {
+        crate::stream_live_view::look_at_left(self);
         match self.content_mark() {
             Some(report) => Err(render_pending_error(report)),
             None => Ok(()),
@@ -1392,7 +1398,7 @@ fn blob_create_in(ctx: &mut dyn Ctx, r: Option<&mut Value>, a: &mut [Value]) -> 
         .as_deref()
         .is_some_and(crate::placeholder_output::is_placeholder);
     if pending.as_deref() != Some(QUERY_METADATA) && !carried && !placeholder {
-        b.borrow().observe()?;
+        b.borrow().observe_open()?;
     }
     {
         let mut buf = b.borrow_mut();

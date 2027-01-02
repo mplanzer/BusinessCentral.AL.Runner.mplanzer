@@ -400,6 +400,15 @@ pub(crate) fn position_put_back(b: &mut BlobBuf) {
 /// The Blob in `b` is cleared in place: what its record left stays known.
 pub(crate) fn cleared(b: &BlobBuf, fresh: &mut BlobBuf) {
     b.live_view.changed();
+    // After a failed Insert an InStream made on the buffer would keep what it held without the rule.
+    let at_insert = b
+        .live_view
+        .came_from
+        .last()
+        .is_some_and(|(old, _)| old.ptr_eq(&std::sync::Weak::new()));
+    if at_insert && b.live_view.left_unread && !b.loaded && !b.written && b.line_breaks.in_creates > 0 {
+        assume(Assumption::BlobNewAfterFailedCall);
+    }
     fresh.live_view.came_from = b.live_view.came_from.clone();
     fresh.live_view.writers = (b.live_view.writers.0.clone(), true);
 }

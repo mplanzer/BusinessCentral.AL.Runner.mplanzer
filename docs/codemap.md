@@ -58,6 +58,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `evaluate/option_blank.rs`: `Evaluate` of blank text to an Option field. Entry: `blank_text`.
 - `evaluate/filter_text.rs`: `Evaluate` of filter text to a number.
 - `evaluate/guid_hex_groups.rs`: `Evaluate` of hex groups to Guid.
+- `evaluate/into_variant.rs`: `Evaluate` into a Variant that holds an Action.
 - `evaluate/table_filter_names.rs`: TableFilter `Evaluate`: condition field.
 - `evaluate/table_filter_value.rs`: TableFilter `Evaluate`: filter value.
 - `evaluate/translated_caption.rs`: `Evaluate` into an Option field with translated captions.
@@ -80,6 +81,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `formatstr/comma_point.rs`: `<Comma,x>` at the end of a string.
 - `formatstr/field_places.rs`: Decimal field places in `<Standard Format,N>`. Entry: `standard_format`.
 - `formatstr/region.rs`: report region separators for a Decimal format string. Entry: `measured`.
+- `formatstr/action.rs`: format strings and numbers of an Action. Entry: `format`.
 - `http/mod.rs`: HttpClient, HttpRequestMessage, HttpResponseMessage. Entry: `native_for`.
 - `iso.rs`: ISO 8601 to date/time. Entry: `days_in_month`.
 - `json.rs`: Json type methods on a variable's node. Entry: `Handle`, `JsonCell`.
@@ -104,6 +106,7 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `date_difference.rs`: Difference of two Dates or DateTimes…
 - `conv/`: Implicit conversions at run time from the run…
 - `conv/variant_raises.rs`: TypeConversion of a non-text Variant. Entry: `raise`, `argument_conversion_error`.
+- `conv/action.rs`: a Variant or FieldRef.Value into an Action.
 - `conv/variant_records.rs`: RecordId, Record or RecordRef in a Variant. Entry: `record_slot_code`.
 - `conv/option_field_variant.rs`: captioned Option field in a Variant. Entry: `format`, `read`.
 - `conv/text_constant.rs`: TextConstant reads. Entry: `read`.

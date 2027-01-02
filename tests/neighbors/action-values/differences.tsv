@@ -1,2 +1,9 @@
 # key	entry
+NAV Tests::Case_Literals_AsOnMain	ASSUMED action-option-values
 NAV Tests::Case_ReadByName	ASSUMED action-option-values
+NAV Tests::Event_Parameter	ASSUMED action-option-values
+NAV Tests::Format_StandardNumberFrench	ASSUMED action-option-values
+NAV Tests::Interface_Parameter	ASSUMED action-option-values
+NAV Tests::Texts_StrSubstNoAndConcat	ASSUMED action-option-values
+NAV Tests::Try_VariantOfAnInteger	ASSUMED action-option-values
+NAV Tests::Option_OfTheNineNames_FormatString	PINNED corpus:"LT FM Option"/Format_Option_1_1 an Option with the names of Action is an Option

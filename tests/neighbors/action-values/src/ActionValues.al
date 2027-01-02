@@ -204,12 +204,12 @@ codeunit 50000 "NAV Tests"
     end;
 
     [Test]
-    procedure Option_OfTheNineNames_FormatString_AsOnMain()
+    procedure Option_OfTheNineNames_FormatString()
     var
         Row: Record "NAV Row";
     begin
         Row.Opt := Row.Opt::RunObject;
-        Check(Format(Row.Opt, 0, '<Standard Format,2>'), 'RunObject');
+        Check(Format(Row.Opt, 0, '<Standard Format,2>'), '7');
     end;
 
     [Test]

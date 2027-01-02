@@ -1563,7 +1563,7 @@ impl Session {
         }
         let mut r = rec.borrow_mut();
         for (pos, v) in values {
-            self.cut_temp_blobs_by_key(&mut r, pos, &v);
+            self.leave_temp_row_by_key(&mut r, pos, &v);
             crate::platform::assumed_value::al_write(&mut r.fields, pos, v);
         }
         Ok(())
@@ -1690,7 +1690,7 @@ impl Session {
         }
         crate::platform::assumed_value::transferred(&mut r.fields, &updates, &src_fields, same_table);
         for (dp, v) in updates {
-            self.cut_temp_blobs_by_key(&mut r, dp, &v);
+            self.leave_temp_row_by_key(&mut r, dp, &v);
             r.fields[dp] = v;
         }
         // Another record's fields went into the buffer, which keeps its row version (but below).

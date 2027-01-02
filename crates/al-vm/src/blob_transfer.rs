@@ -745,7 +745,7 @@ pub(crate) fn moved(
     kind: impl FnOnce() -> FieldKind,
 ) -> Result<Value, Signal> {
     if let Value::Blob(b) = &v {
-        al_builtins::stream_live_view::look_at_left(&b.borrow());
+        al_builtins::stream_live_view::look_at_content(&b.borrow());
     }
     let of_record = match (&v, how) {
         (
@@ -762,13 +762,9 @@ pub(crate) fn moved(
                 b.borrow_mut().replaced.own();
             }
             // A copy is no longer the buffer that stands for the temporary row's Blob.
-            let replaced = match b.borrow().replaced.clone() {
-                Replaced::No if set_table => Replaced::Own,
-                Replaced::Assigned { row, kept: None } => Replaced::Assigned {
-                    row,
-                    kept: Some(b.clone()),
-                },
-                state => state,
+            let replaced = match b.borrow().replaced {
+                Replaced::No | Replaced::Shared if set_table => Replaced::Own,
+                _ => al_builtins::stream::replaced_of_copy(b),
             };
             Some((replaced, std::sync::Arc::as_ptr(b)))
         }
@@ -806,7 +802,7 @@ fn note_replaced(cur: Option<&Value>, new: &Value, how: BlobMove) {
         match &o.replaced {
             Replaced::Assigned { kept: None, .. } if assigned => o.replaced.clone(),
             Replaced::Assigned { .. } | Replaced::Unserved => Replaced::Unserved,
-            Replaced::No if assigned => Replaced::Assigned {
+            Replaced::Shared if assigned => Replaced::Assigned {
                 row: std::sync::Arc::downgrade(old),
                 kept: None,
             },
@@ -945,6 +941,7 @@ fn measured_copy(
 fn cell_copy(b: &BlobRef) -> BlobRef {
     let mut copy = copy_for_assignment(b);
     copy.set_saved(b.saved());
+    al_builtins::stream::copied_unread(b, &copy);
     copy
 }
 

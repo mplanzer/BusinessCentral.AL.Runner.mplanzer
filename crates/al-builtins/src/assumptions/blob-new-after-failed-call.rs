@@ -1,0 +1,26 @@
+BlobNewAfterFailedCall => {
+    id: "blob-new-after-failed-call",
+    assumed: "A guarded Codeunit.Run with the record that fails, its Rename that fails, and RecordRef.GetTable and SetTable back into it give the record, temporary or not, with or without a row, a new Blob with the value from before the call in every Blob field, also where OnRun wrote into the Blob: a stream opened before stays with the old Blob, and so does the row of a temporary record. A temporary record whose own Insert stored the Blob empty still holds its row's Blob, also after a value was assigned or written, the field was cleared, or the row was renamed, deleted or inserted again, until a Modify of content, a CalcFields or a Get. When another value goes into a primary key field (by `:=`, Validate, Evaluate, SetPosition), or an Insert fails, the record leaves it: it gets an unloaded copy, which has the content's Length and HasValue, reads as an empty text until CalcFields, and is not stored by an Insert; a stream opened before stays with the old Blob. A temporary record that never inserted the Blob empty, and a record of a database table, keep their Blob then. Not served, with the earlier answer: an empty Blob at a changed key or a failed Insert, a Blob that two rows of the temporary table hold, and a temporary record whose row another variable on the same rows modified. Known to differ from BC, as before: a write through a stream still reaches the row of a temporary record after a Modify of content or a CalcFields; an InStream opened before a later write into a Blob inserted with content; CalcFields after a Rename of the row with an empty Blob.",
+    tests: "No Microsoft test.",
+    probe: "Corpus PR 3304 (open), tests/al-language/datatypes/record/calcfields/CalcFieldsNoRowStreams.al, codeunit \"REC CalcFields No Row Tests\": streams opened before each step and used after it, for a temporary record and one of a database table: 110 tests CalcFields_NoRowStream_* without a row (never inserted or deleted), 47 tests CalcFields_RowStream_* with one, which also read and store the record after the step. All pass on a local BC.",
+    awaiting: Awaiting {
+        issues: &[11730],
+        cases: &[
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRun"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRename"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRun_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyChanged_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedBeforeValue_FailedInsert_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedByOther_PositionSet_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedInsert_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_RecordRefRoundTrip_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_Cleared_FailedRun_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedAgain_KeyChanged_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_NotFilled_FailedRun_Temporary"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_RunThatWrites_FailedRun"#,
+            r#"corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_Inserted_FailedRunOfVariable"#,
+        ],
+        since: "2027-01-02",
+    },
+}

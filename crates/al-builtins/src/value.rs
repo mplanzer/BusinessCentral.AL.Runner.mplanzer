@@ -1259,6 +1259,24 @@ impl RecordState {
         .count()
     }
 
+    /// The record goes on with the Blob buffer `new` in field `pos` in the place of `old`, also in the snapshots its own methods
+    /// compare with ([`RecordState::blob_copies_of`]).
+    pub fn put_blob_for(&mut self, pos: usize, old: &crate::stream::BlobRef, new: &crate::stream::BlobRef) {
+        let (base, alt) = match &mut self.is_dirty_base {
+            DirtyBase::Row { base, alt, .. } => (Some(base), alt.as_mut()),
+            _ => (None, None),
+        };
+        let snapshots = [self.dirty_base.as_mut(), self.last_modify.as_mut(), base, alt];
+        let rows = snapshots.into_iter().flatten().map(Vec::as_mut_slice);
+        for row in rows.chain([&mut self.fields[..]]) {
+            if let Some(Value::Blob(b)) = row.get_mut(pos)
+                && std::sync::Arc::ptr_eq(b, old)
+            {
+                *b = new.clone();
+            }
+        }
+    }
+
     /// A copy of the record that is a variable of its own: a by-value parameter (also a temporary one). It reads the
     /// original's DECLARED value, not its current one, and `Clear` on it goes back to that value; the original keeps its
     /// current value (corpus:"LT AC Attributes"/PX_Attr_SecurityFiltering_ClearAndAssign; al-language/reports/runtime/

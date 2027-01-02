@@ -1,12 +1,13 @@
 //! The caller's record after a failed guarded `Codeunit.Run(Id, Rec)`.
 
+use al_builtins::stream::{BlobRef, copy_for_assignment};
 use al_builtins::value::RecordState;
 use al_builtins::value::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// The caller's record and what it held before the run.
-pub(crate) struct CallerRecord(Rc<RefCell<RecordState>>, RecordState);
+/// The caller's record and what it held before the run, with a copy of each Blob: OnRun writes into the buffer itself.
+pub(crate) struct CallerRecord(Rc<RefCell<RecordState>>, RecordState, Vec<(usize, BlobRef)>);
 
 impl CallerRecord {
     /// Takes the record's state (fields, keys, filters of every group, marks, position, calculated fields).
@@ -14,7 +15,13 @@ impl CallerRecord {
         let b = rec.borrow();
         let mut state = b.working_copy();
         state.is_dirty_base = b.is_dirty_base.copy();
-        CallerRecord(rec.clone(), state)
+        let blobs = (b.fields.iter().enumerate())
+            .filter_map(|(i, v)| match v {
+                Value::Blob(b) => Some((i, copy_for_assignment(b))),
+                _ => None,
+            })
+            .collect();
+        CallerRecord(rec.clone(), state, blobs)
     }
 
     /// A failed run that returned false leaves the caller's record exactly as before the call, whatever OnRun did to Rec
@@ -24,19 +31,24 @@ impl CallerRecord {
     /// The rows of a temporary table are not part of the state: the run's row changes stay (corpus:"LT RFR Run Failed Record"/CodeunitRun_FailedRun_TemporaryRecord).
     /// The record methods the variable ran are the runner's own fact, not the record's content (`state_render::compared`
     /// leaves them out too): the live ones stay.
-    fn restore(self) -> Rc<RefCell<RecordState>> {
-        let CallerRecord(rec, mut state) = self;
+    /// A Blob OnRun wrote to has the value from before again. Answers the record and those Blobs
+    /// (corpus PR 3304, CalcFields_RowStream_RunThatWrites_*).
+    fn restore(self) -> (Rc<RefCell<RecordState>>, Vec<(usize, BlobRef)>) {
+        let CallerRecord(rec, mut state, mut blobs) = self;
         state.methods = rec.borrow().methods;
+        blobs.retain(
+            |(i, before)| matches!(&state.fields[*i], Value::Blob(b) if b.borrow().bytes != before.borrow().bytes),
+        );
         *rec.borrow_mut() = state;
-        rec
+        (rec, blobs)
     }
 }
 
 impl crate::Session {
-    /// After a failed guarded run: [`CallerRecord::restore`], which parts a temporary record from its row (`temp_blob_share.rs`).
-    pub(crate) fn restore_caller(&self, caller: CallerRecord) {
-        let rec = caller.restore();
-        self.cut_temp_blobs(&mut rec.borrow_mut());
+    /// After a failed guarded run: [`CallerRecord::restore`], and the record's Blobs are new ones (`temp_blob_share.rs`).
+    pub(crate) fn restore_caller(caller: CallerRecord) {
+        let (rec, blobs) = caller.restore();
+        Self::new_blobs_after_failed_call(&mut rec.borrow_mut(), blobs);
     }
 }
 

@@ -1,0 +1,40 @@
+# axis	value	cell
+record	temporary	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRun_Temporary
+record	database table	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRun
+state of the record	never inserted	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_FailedRun_Temporary
+state of the record	row deleted	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyChanged_Temporary
+state of the record	row deleted by another variable	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedByOther_KeyChanged_Temporary
+state of the record	inserted with an empty Blob	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+state of the record	cleared	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_Cleared_KeyChanged_Temporary
+state of the record	inserted again	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedAgain_KeyChanged_Temporary
+state of the record	modified with an empty Blob	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_ModifiedEmpty_KeyChanged_Temporary
+state of the record	renamed with an empty Blob	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_RenamedEmpty_KeyChanged_Temporary
+state of the record	modified with content	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_Modified_KeyChanged_Temporary
+state of the record	read and calculated	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_Loaded_KeyChanged_Temporary
+state of the record	read, not calculated	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_GotUnloaded_KeyChanged_Temporary
+state of the record	calculated	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_CalculatedBefore_KeyChanged_Temporary
+state of the record	inserted again under another key	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedSecond_KeyChanged_Temporary
+state of the record	two rows hold the Blob	NOT MEASURED refused as before
+state of the record	row modified by another variable	NOT MEASURED keeps the earlier answer
+step	another key by assignment	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyChanged_Temporary
+step	another key by Validate	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyValidated_Temporary
+step	another key by Evaluate	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_KeyEvaluated_Temporary
+step	another key by SetPosition	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_DeletedAfterValue_PositionSet_Temporary
+step	the same key	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeySame_Temporary
+step	failed Insert	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedInsert_Temporary
+step	failed Codeunit.Run, result used	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRun_Temporary
+step	failed Run of a codeunit variable, result used	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRunOfVariable_Temporary
+step	failed Codeunit.Run statement under asserterror	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRunCaughtByAssertError_Temporary
+step	successful Codeunit.Run	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_NoRowStream_NeverInserted_SuccessfulRun_Temporary
+step	failed Rename	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRename_Temporary
+step	RecordRef.GetTable and SetTable	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_RecordRefRoundTrip_Temporary
+how the value came	assigned	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+how the value came	written through an OutStream	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+content at a failed run or Rename	value	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRun_Temporary
+content at a failed run or Rename	empty	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_NotFilled_FailedRun_Temporary
+content at another key or a failed Insert	value	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+content at another key or a failed Insert	empty	NOT MEASURED keeps the earlier answer
+OnRun of the failed run	fails at once	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_FailedRun_Temporary
+OnRun of the failed run	writes into the Blob and fails	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_RunThatWrites_FailedRun_Temporary
+stream opened before	OutStream	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary
+stream opened before	InStream	corpus-pr3304:"REC CalcFields No Row Tests"/CalcFields_RowStream_InsertedEmpty_KeyChanged_Temporary

@@ -240,32 +240,39 @@ impl Session {
 
     /// Before a temporary table's Insert stores `stored`, the record's fields. The table holds the record's own Blob object
     /// (corpus:"Test Blob Uncomm Isolation"/TempBlob_UncommittedWrite_SameInstanceReGet_KeepsWrite); one that holds content now is copied by the next CreateOutStream on
-    /// the record (`BlobBuf::temp_inserted`). Whether a Blob the row stores is empty. Any other record: false, nothing marked.
-    pub(crate) fn temp_insert_blobs(&mut self, rec: &Rc<RefCell<RecordState>>, t: &TableDef, stored: &[Value]) -> bool {
-        let mut empty = false;
+    /// the record (`BlobBuf::temp_inserted`). Whether a Blob the row stores is empty, and the marks before, for an Insert that fails
+    /// ([`Session::take_back_insert_marks`]). Any other record: false, nothing marked.
+    pub(crate) fn temp_insert_blobs(
+        &mut self,
+        rec: &Rc<RefCell<RecordState>>,
+        t: &TableDef,
+        stored: &[Value],
+    ) -> (bool, Vec<(usize, bool, Replaced)>) {
+        let (mut empty, mut before) = (false, Vec::new());
         if rec.borrow().temporary {
             for (pos, v) in stored.iter().enumerate() {
                 if let Value::Blob(b) = v {
                     // Two rows then hold it: which one a value assigned next is in is not served.
                     let second_row = b.borrow().bytes.is_empty() && self.last_row_holds(rec, t, pos, b);
                     let mut b = b.borrow_mut();
+                    before.push((pos, b.temp_inserted, b.replaced.clone()));
                     b.temp_inserted = !b.bytes.is_empty();
                     b.replaced = match (second_row, b.temp_inserted) {
                         (true, _) => Replaced::Unserved,
                         (false, true) => Replaced::Saved,
-                        (false, false) => Replaced::No,
+                        (false, false) => Replaced::Shared,
                     };
                     empty |= !b.temp_inserted;
                 }
             }
         }
-        empty
+        (empty, before)
     }
 
     /// Whether the row the temporary table's last Insert of an empty Blob stored holds buffer `b` in field `pos`.
     fn last_row_holds(&mut self, rec: &Rc<RefCell<RecordState>>, t: &TableDef, pos: usize, b: &BlobRef) -> bool {
         // The buffer went apart from a row before, or the record never inserted it.
-        if matches!(b.borrow().replaced, Replaced::No) {
+        if matches!(b.borrow().replaced, Replaced::No | Replaced::Shared) {
             return false;
         }
         let (Ok(cx), Some(id)) = (self.cx_for(rec, t), rec.borrow().temp_id.clone()) else {
@@ -276,10 +283,43 @@ impl Session {
         id.with_empty_blob_insert_key(|key| key.is_some_and(|key| store.row_field_holds(&cx, t, key, pos, is_b)))
     }
 
-    /// The temporary record goes apart from the row its Insert shares an empty Blob with: a value put into the record since does
-    /// not reach the row (`blob_replaced::part`). A failed `Codeunit.Run` with the record, a failed Insert or Rename and another value
-    /// in a primary key field do it (assumption `blob-calcfields-by-stored-row`).
-    pub(crate) fn cut_temp_blobs(&self, r: &mut RecordState) {
+    /// The Insert of a temporary record failed: the marks [`Session::temp_insert_blobs`] set for the row go back to `before`. The
+    /// row under the key keeps its content as a copy where the record's Modify or CalcFields went apart from it and the buffer
+    /// stayed one; with such a row under another key the mark stays, which keeps the next CreateOutStream off it.
+    pub(crate) fn take_back_insert_marks(
+        &mut self,
+        rec: &Rc<RefCell<RecordState>>,
+        t: &TableDef,
+        before: Vec<(usize, bool, Replaced)>,
+    ) -> Result<(), Signal> {
+        for (pos, temp_inserted, replaced) in before {
+            let Value::Blob(b) = rec.borrow().fields[pos].clone() else {
+                continue;
+            };
+            let counted = 1 + rec.borrow().blob_copies_of(pos, &b);
+            let mut elsewhere = false;
+            if b.borrow().temp_inserted && !matches!(replaced, Replaced::Shared) && Arc::strong_count(&b) > counted {
+                let h = self.blob_holders(rec, t, pos, &b, counted)?;
+                elsewhere = h.elsewhere > 0;
+                if h.at_key {
+                    let (cx, key) = (self.cx_for(rec, t)?, t.primary_key(&rec.borrow().fields));
+                    let row = Value::Blob(al_builtins::stream::proven_own_content(&b));
+                    self.store_for(rec)?.put_row_field(&cx, t, &key, pos, row);
+                }
+                if !temp_inserted && !elsewhere {
+                    al_builtins::stream_live_view::kept_by_record(&b, true);
+                }
+            }
+            let mut b = b.borrow_mut();
+            b.temp_inserted = temp_inserted || elsewhere;
+            b.replaced = replaced;
+        }
+        Ok(())
+    }
+
+    /// The temporary record leaves the row its Insert shares an empty Blob with: a failed Insert or another value in a primary key
+    /// field (`blob_replaced::leave_row`). Nothing else ends the sharing with an empty buffer but the note that it did.
+    pub(crate) fn leave_temp_row(r: &mut RecordState) {
         if !r.temporary {
             return;
         }
@@ -287,39 +327,40 @@ impl Session {
             let Value::Blob(b) = r.fields[pos].clone() else {
                 continue;
             };
-            let row = match &b.borrow().replaced {
-                Replaced::Assigned { row, kept: None } => Some(row.clone()),
-                _ => None,
-            };
-            match row {
-                Some(row) if self.a_row_holds(r, pos, &row) => {
-                    if let Some(own) = al_builtins::stream::part(&b) {
-                        r.fields[pos] = Value::Blob(own);
+            match al_builtins::stream::leave_row(&b) {
+                Some(own) => r.put_blob_for(pos, &b, &own),
+                None => {
+                    let copy = matches!(b.borrow().replaced, Replaced::Assigned { kept: Some(_), .. });
+                    if al_builtins::stream_live_view::left_row_at_failed_call(&b)
+                        || copy && Arc::strong_count(&b) > 1 + r.blob_copies_of(pos, &b)
+                    {
+                        al_builtins::stream_live_view::kept_by_record(&b, false);
                     }
+                    b.borrow_mut().replaced.own();
                 }
-                // Never inserted, or deleted since: no row can keep the value, so the record keeps its buffer.
-                Some(_) => b.borrow_mut().replaced = Replaced::Yes,
-                None => b.borrow_mut().replaced.own(),
             }
         }
     }
 
-    /// Whether a row of the temporary table of `r` holds the buffer `row` in field `pos`.
-    fn a_row_holds(&self, r: &RecordState, pos: usize, row: &std::sync::Weak<BlobCell>) -> bool {
-        let table = self.engine.tables[r.table as usize].as_ref();
-        let store = r.temp_id.as_ref().and_then(|id| self.temps.get(&id.id()));
-        let (Some(row), Some(t), Some(id), Some(store)) = (row.upgrade(), table, &r.temp_id, store) else {
-            return false;
-        };
-        let cx = al_data::AccessContext {
-            company: r.company.as_deref().map_or_else(|| self.cx.company.clone(), Into::into),
-            user: self.cx.user.clone(),
-        };
-        let holds = |v: &Value| matches!(v, Value::Blob(o) if Arc::ptr_eq(o, &row));
-        let key = t.primary_key(&r.fields);
-        let (at_key, others) =
-            id.with_empty_blob_insert_key(|first| store.field_holders_from_last(&cx, t, &key, first, pos, 1, holds));
-        at_key || others > 0
+    /// A failed guarded `Codeunit.Run` with the record, or its failed Rename: every Blob something else holds too (a stream, the
+    /// row of a temporary record) is a new one from now on (`blob_replaced::new_after_failed_call`).
+    /// `before` holds what a Blob at a position held before the call, where the call wrote to it.
+    pub(crate) fn new_blobs_after_failed_call(r: &mut RecordState, mut before: Vec<(usize, BlobRef)>) {
+        for pos in 0..r.fields.len() {
+            let Value::Blob(b) = r.fields[pos].clone() else {
+                continue;
+            };
+            let value = before
+                .iter()
+                .position(|(at, _)| *at == pos)
+                .map(|i| before.swap_remove(i).1);
+            if value.is_some() || Arc::strong_count(&b) > 1 + r.blob_copies_of(pos, &b) {
+                let own = al_builtins::stream::new_after_failed_call(&b, value);
+                r.put_blob_for(pos, &b, &own);
+            } else {
+                b.borrow_mut().replaced.own();
+            }
+        }
     }
 
     /// The fields of another record, `source`, went into `r`. In a database record each Blob is then a value nobody saved there
@@ -342,19 +383,19 @@ impl Session {
         }
     }
 
-    /// [`Session::cut_temp_blobs`] before `new` goes into field `pos`, where that changes the primary key.
-    pub(crate) fn cut_temp_blobs_by_key(&self, r: &mut RecordState, pos: usize, new: &Value) {
+    /// [`Session::leave_temp_row`] before `new` goes into field `pos`, where that changes the primary key.
+    pub(crate) fn leave_temp_row_by_key(&self, r: &mut RecordState, pos: usize, new: &Value) {
         if r.temporary && !matches!(new, Value::Blob(_)) && !new.identical(&r.fields[pos]) {
             let table = self.engine.program.objects[r.table as usize].table.as_ref();
             if table.is_some_and(|t| t.keys.first().is_some_and(|k| k.contains(&pos))) {
-                self.cut_temp_blobs(r);
+                Self::leave_temp_row(r);
             }
         }
     }
 
     /// `v`, the converted new value of a Validate, into field `pos`.
     pub(crate) fn write_validated(&self, rec: &Rc<RefCell<RecordState>>, pos: usize, v: Value) {
-        self.cut_temp_blobs_by_key(&mut rec.borrow_mut(), pos, &v);
+        self.leave_temp_row_by_key(&mut rec.borrow_mut(), pos, &v);
         crate::platform::assumed_value::al_write(&mut rec.borrow_mut().fields, pos, v);
     }
 

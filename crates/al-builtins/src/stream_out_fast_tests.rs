@@ -90,7 +90,11 @@ fn an_outstream_that_stays_skips_only_steps_that_change_nothing() {
     assert!(!out_stays(&b.borrow(), stamp, &view), "an assigned Blob");
 
     let (b, stamp, view) = opened();
-    stream_live_view::left_for(&b, &new_blob());
+    stream_live_view::left_for(
+        &b,
+        &new_blob(),
+        crate::assumptions::Assumption::BlobCalcFieldsByStoredRow,
+    );
     assert!(!out_stays(&b.borrow(), stamp, &view), "a buffer a record left");
 
     let (b, stamp, view) = opened();

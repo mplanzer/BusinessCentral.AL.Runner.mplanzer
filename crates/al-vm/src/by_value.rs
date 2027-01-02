@@ -253,7 +253,7 @@ impl Session {
                             // (`Session::load_blobs`, al-runner issue 7360).
                             written: b.written,
                             written_base: b.written_base.clone(),
-                            replaced: b.replaced.clone(),
+                            replaced: al_builtins::stream::replaced_of_copy(slot),
                             render_pending: b.render_pending.clone(),
                             replaced_longer: b.replaced_longer,
                             call_stack_text: b.call_stack_text,

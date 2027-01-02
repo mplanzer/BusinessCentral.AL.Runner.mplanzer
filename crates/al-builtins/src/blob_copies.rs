@@ -114,6 +114,7 @@ fn own_slot(b: &BlobRef, copy: BlobBuf) -> BlobRef {
         ..copy
     }));
     own.set_saved(b.saved());
+    crate::stream::copied_unread(b, &own);
     own
 }
 

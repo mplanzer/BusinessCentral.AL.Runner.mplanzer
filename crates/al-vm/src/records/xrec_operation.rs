@@ -153,13 +153,13 @@ impl Session {
     }
 
     /// A `Rename` that failed on its row (`exists` or `not found`) leaves `rec` with the `old` values and the write mark from
-    /// before the call (`mark`, `LoadState::write_mark`, assumption `load-fields-written`), and parts a temporary record from its
-    /// row (`temp_blob_share.rs`).
+    /// before the call (`mark`, `LoadState::write_mark`, assumption `load-fields-written`), and gives it new Blobs
+    /// ([`Session::new_blobs_after_failed_call`]).
     pub(crate) fn rename_taken_back(&self, rec: &Rec, old: Vec<Value>, mark: al_builtins::load_write_mark::WriteMark) {
         let mut rec = rec.borrow_mut();
         rec.fields = old.into();
         rec.load.write_mark = mark;
-        self.cut_temp_blobs(&mut rec);
+        Self::new_blobs_after_failed_call(&mut rec, Vec::new());
     }
 
     /// The end of a successful `Rename` of `rec` (the Rename arm of `op_inner.rs`): the Rename's xRec `xrec` becomes the

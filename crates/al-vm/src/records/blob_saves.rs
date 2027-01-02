@@ -10,6 +10,7 @@
 //! read.
 
 use super::*;
+use al_builtins::stream::Replaced;
 
 /// What [`Session`] keeps for this rule.
 #[derive(Debug, Default)]
@@ -153,6 +154,7 @@ impl Session {
                 }
             }
         }
+        Self::look_at_saved(rec);
         Self::mark_blobs_inserted(rec, stored, false);
     }
 
@@ -172,12 +174,22 @@ impl Session {
         }
     }
 
+    /// An Insert or Modify stores the Blobs of `rec` (assumption `blob-new-after-failed-call`).
+    fn look_at_saved(rec: &Rec) {
+        for v in &rec.borrow().fields {
+            if let Value::Blob(b) = v {
+                al_builtins::stream_live_view::saved(&b.borrow());
+            }
+        }
+    }
+
     /// After an Insert stored the row of `rec`: its Blobs count as saved ([`Session::clear_blob_written`]), the table
     /// notes an empty one ([`Session::note_empty_blob_insert`]), and the content a temporary record stored is
     /// persisted, as one a Modify stored (see Rename). The Blobs at `never_loaded` ([`Session::blobs_to_insert`]) get
     /// `never_loaded_insert` only here, and the test is flagged only here: a failed Insert leaves no mark and no flag
     /// (codeunit 73783 F1 to F4).
     pub(crate) fn blobs_after_insert(rec: &Rec, t: &TableDef, empty_blob: bool, never_loaded: &[usize]) {
+        Self::look_at_saved(rec);
         for &i in never_loaded {
             al_builtins::assumptions::assume(al_builtins::assumptions::Assumption::BlobNeverLoadedNotStored);
             if let Value::Blob(b) = &rec.borrow().fields[i] {
@@ -221,6 +233,17 @@ impl Session {
                     k.temp_read = true;
                 }
                 Value::Blob(kept)
+            }
+            Value::Blob(b) => {
+                let empty = self.default_value(&t.fields[i].ty);
+                // The record still holds its row's Blob after the Rename where its Insert stored it empty
+                // (assumption `blob-new-after-failed-call`).
+                if let (Value::Blob(new), Replaced::Shared, true) =
+                    (&empty, &b.borrow().replaced, b.borrow().bytes.is_empty())
+                {
+                    new.borrow_mut().replaced = Replaced::Shared;
+                }
+                empty
             }
             _ => self.default_value(&t.fields[i].ty),
         }

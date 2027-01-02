@@ -10,7 +10,6 @@ use super::*;
 use al_builtins::assumptions::{Assumption, assume};
 use al_builtins::stream::{AssignedWrite, BlobBuf, BlobRef, Replaced};
 use al_builtins::stream_live_view::left_for;
-use al_builtins::value::DirtyBase;
 
 /// What `CalcFields` does with the Blob in hand.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -113,20 +112,8 @@ pub(super) fn by_stored_row(
 /// [`InHand::NewEmpty`]: the record gets a new buffer in the place of `old`, in the snapshots its own methods compare with too.
 pub(super) fn new_empty(r: &mut RecordState, pos: usize, old: &BlobRef) -> BlobRef {
     let new = al_builtins::stream::copy_for_assignment(old);
-    left_for(old, &new);
-    let (base, alt) = match &mut r.is_dirty_base {
-        DirtyBase::Row { base, alt, .. } => (Some(base), alt.as_mut()),
-        _ => (None, None),
-    };
-    let snapshots = [r.dirty_base.as_mut(), r.last_modify.as_mut(), base, alt];
-    let rows = snapshots.into_iter().flatten().map(Vec::as_mut_slice);
-    for row in rows.chain([&mut r.fields[..]]) {
-        if let Some(Value::Blob(b)) = row.get_mut(pos)
-            && std::sync::Arc::ptr_eq(b, old)
-        {
-            *b = new.clone();
-        }
-    }
+    left_for(old, &new, Assumption::BlobCalcFieldsByStoredRow);
+    r.put_blob_for(pos, old, &new);
     new
 }
 
@@ -170,11 +157,14 @@ fn row_says(r: &RecordState, buf: &BlobBuf, row: Option<&Value>) -> Option<InHan
             Replaced::Assigned { row, kept } if std::ptr::eq(row.as_ptr(), std::sync::Arc::as_ptr(stored)) => {
                 Some(match kept {
                     None => InHand::Parts,
-                    Some(kept) if kept.borrow().bytes == buf.bytes => InHand::Keeps,
+                    Some(kept) if buf.loaded && kept.borrow().bytes == buf.bytes => InHand::Keeps,
                     Some(_) => InHand::ReadsKept,
                 })
             }
-            _ => Some(InHand::ReadsRow),
+            _ => {
+                al_builtins::stream_live_view::read_from_row(buf, &stored.borrow());
+                Some(InHand::ReadsRow)
+            }
         };
     }
     if !stored.borrow().bytes.is_empty() {

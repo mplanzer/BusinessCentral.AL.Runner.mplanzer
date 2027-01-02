@@ -38,7 +38,9 @@ pub enum AssignedWrite {
     Unmeasured,
 }
 
-pub use crate::blob_replaced::{Replaced, part};
+pub use crate::blob_replaced::{
+    Replaced, copied_unread, leave_row, new_after_failed_call, part, replaced_of_copy, still_of_row,
+};
 
 /// What a Blob field holds.
 #[derive(Debug, Default, Clone)]
@@ -434,7 +436,7 @@ pub fn take_pending_observation() -> Option<Signal> {
 impl BlobBuf {
     /// Refuses a look at the buffer when it is pending (ADR-040).
     pub fn observe(&self) -> Result<(), Signal> {
-        crate::stream_live_view::look_at_left(self);
+        crate::stream_live_view::look_at_content(self);
         match self.content_mark() {
             Some(report) => Err(render_pending_error(report)),
             None => Ok(()),
@@ -1312,6 +1314,9 @@ fn blob_create_out(_: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) 
             if std::sync::Arc::strong_count(b) > 1 {
                 let mut copy = b.borrow().clone();
                 copy.inserted = false;
+                if crate::stream_live_view::left_unread(b) {
+                    copy.live_view.left_unread();
+                }
                 *b = BlobRef::of(BlobCell::new(copy));
             }
         }

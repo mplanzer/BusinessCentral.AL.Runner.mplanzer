@@ -891,7 +891,7 @@ impl Session {
                     // No cell of `runner_rollback::statements_kept` has a run that fails at its commit.
                     self.catch_error(*e, TrappedBy::FailedCommit)?;
                     if let Some(c) = caller_rec.take() {
-                    self.restore_caller(c);
+                    Self::restore_caller(c);
                 }
                     return Ok(Value::Boolean(false));
                 }
@@ -934,7 +934,7 @@ impl Session {
                 }
                 self.catch_error(*e, TrappedBy::GuardedRun)?;
                 if let Some(c) = caller_rec.take() {
-                    self.restore_caller(c);
+                    Self::restore_caller(c);
                 }
                 Ok(Value::Boolean(false))
             }

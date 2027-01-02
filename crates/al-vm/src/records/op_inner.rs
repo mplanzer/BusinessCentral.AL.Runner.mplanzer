@@ -543,7 +543,7 @@ impl Session {
                     return self.insert_sql_range(rec, &t, bad, shape, (old_version, stamped));
                 }
                 crate::variant_copy::note_insert(rec);
-                let empty_blob = self.temp_insert_blobs(rec, &t, &stored);
+                let (empty_blob, marks_before) = self.temp_insert_blobs(rec, &t, &stored);
                 let never_loaded = self.blobs_to_insert(rec, &mut stored);
                 let before = self.store.change_counter();
                 // The SQL counters' buffer before their first read (sqlcount.rs, `SqlCounters::pre_insert`).
@@ -576,6 +576,7 @@ impl Session {
                         Ok(Value::Boolean(true))
                     }
                     (InsertOutcome::AlreadyExists, _) => {
+                        self.take_back_insert_marks(rec, &t, marks_before)?;
                         // A duplicate key in Active Session: Insert with a return value answers false and leaves an error whose
                         // text is not pinned (corpus:"LT RV Active Session Writes"/RV_ActiveSession_InsertDuplicateKey_Error, corpus:"LT RV Active Session Writes"/RV_ActiveSession_ModifyAndDeleteInsertedRow, "Error code:
                         // 85132273" on Linux, a suspect). Its statement form is not pinned.

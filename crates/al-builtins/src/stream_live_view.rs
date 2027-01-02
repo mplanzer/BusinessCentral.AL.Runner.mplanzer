@@ -50,7 +50,25 @@ pub struct LiveView {
     /// loaded from its stored form.
     pub(crate) copied_end: usize,
     /// The buffer the record went on with when it left this one to the streams opened before (`blob_replaced`).
-    left_for: Option<std::sync::Weak<BlobCell>>,
+    left_for: Option<(std::sync::Weak<BlobCell>, Assumption)>,
+    /// The buffer is the unloaded copy a temporary record got when it left its row's Blob (`blob_replaced::leave_row`).
+    left_unread: bool,
+    /// The buffer is the new Blob a record got at a failed call (`blob_replaced::new_after_failed_call`);
+    /// whether the row of a temporary record held the one before.
+    after_failed_call: Option<bool>,
+    /// What it held then, where the call wrote into the record's Blob and the value from before came back.
+    came_back: Option<Vec<u8>>,
+    /// What the buffer held when its record kept it although it left a row: the streams opened before stay with the record
+    /// ([`kept_by_record`]).
+    kept: Option<Kept>,
+}
+
+/// See [`LiveView::kept`].
+#[derive(Debug)]
+struct Kept {
+    content: Vec<u8>,
+    /// Only an InStream made up to this count of [`BlobBuf::content_edits`] shows it.
+    readers: Option<u32>,
 }
 
 /// A copy of a buffer stands in no view: it replaced nothing and nothing replaced it.
@@ -64,6 +82,11 @@ impl LiveView {
     /// The buffer lost its last bytes in place (`stream_copy_cut`): an InStream beyond the new end reads freed memory in BC.
     pub(crate) fn shortened(&mut self) {
         self.cuts = self.cuts.wrapping_add(1);
+    }
+
+    /// The record got the buffer as an unloaded copy when it left its row's Blob.
+    pub(crate) fn left_unread(&mut self) {
+        self.left_unread = true;
     }
 
     /// Whether another buffer took the place of this one for some stream.
@@ -87,9 +110,11 @@ impl LiveView {
             }
             && match (&self.left_for, &other.left_for) {
                 (None, None) => true,
-                (Some(a), Some(b)) => a.ptr_eq(b),
+                (Some(a), Some(b)) => a.0.ptr_eq(&b.0) && a.1 == b.1,
                 _ => false,
             }
+            && (self.left_unread, self.after_failed_call) == (other.left_unread, other.after_failed_call)
+            && (self.came_back.is_some(), self.kept.is_some()) == (other.came_back.is_some(), other.kept.is_some())
     }
 }
 
@@ -276,19 +301,88 @@ pub fn detached(old: &BlobRef) {
     old.live_view.detached = Some(empty);
 }
 
-/// The record whose field held `old` goes on with `new`; the streams on `old` stay there (assumption
-/// `blob-calcfields-by-stored-row`). Marked where that shows: [`look_at_left`] and [`write_to_left`].
-pub fn left_for(old: &BlobRef, new: &BlobRef) {
-    old.borrow_mut().live_view.left_for = Some(Arc::downgrade(new));
+/// Whether the record got `b` as an unloaded copy when it left its row's Blob.
+pub fn left_unread(b: &BlobRef) -> bool {
+    b.borrow().live_view.left_unread
+}
+
+/// `b` is the new Blob its record got at a failed call, with the value from before the call where that is `back` in the place of
+/// what the call wrote.
+/// `of_row`: the row of a temporary record held the Blob before.
+pub fn after_failed_call(b: &BlobRef, back: bool, of_row: bool) {
+    let mut b = b.borrow_mut();
+    b.live_view.after_failed_call = Some(of_row);
+    b.live_view.came_back = back.then(|| b.bytes.clone());
+}
+
+/// `copy` of `b` went to another holder: a look at it shows what a look at `b` does.
+pub(crate) fn copied(b: &BlobRef, copy: &BlobRef) {
+    let (b, mut copy) = (b.borrow(), copy.borrow_mut());
+    copy.live_view.came_back = b.live_view.came_back.clone();
+    copy.live_view.after_failed_call = b.live_view.after_failed_call;
+}
+
+/// Whether the record got `b` at a failed call, and the row of the temporary record held the Blob before.
+pub fn left_row_at_failed_call(b: &BlobRef) -> bool {
+    b.borrow().live_view.after_failed_call == Some(true)
+}
+
+/// `CalcFields` of a temporary record that holds `b` reads `row`: the record and the row would share one buffer but for the
+/// failed call.
+pub fn read_from_row(b: &BlobBuf, row: &BlobBuf) {
+    if b.live_view.after_failed_call.is_some() && b.bytes != row.bytes {
+        assume(Assumption::BlobNewAfterFailedCall);
+    }
+}
+
+/// The record that holds `b` stores it.
+pub fn saved(b: &BlobBuf) {
+    if came_back(b) || (b.live_view.left_unread && !b.loaded && !b.written) {
+        assume(Assumption::BlobNewAfterFailedCall);
+    }
+}
+
+/// The value that came back after a failed call is still there.
+fn came_back(b: &BlobBuf) -> bool {
+    b.live_view.came_back.as_ref().is_some_and(|back| *back == b.bytes)
+}
+
+/// The temporary record keeps `b` where another value went into its key or an Insert failed, and the streams opened before stay
+/// with it. Marked where they show what was written since: to an InStream made before (`readers`), or to every look.
+pub fn kept_by_record(b: &BlobRef, readers: bool) {
+    let mut b = b.borrow_mut();
+    b.live_view.kept = Some(Kept {
+        content: b.bytes.clone(),
+        readers: readers.then_some(b.content_edits),
+    });
+}
+
+/// The record whose field held `old` goes on with `new`; the streams on `old` stay there by the rule of `assumption`
+/// (`blob_replaced`). Marked where that shows: [`look_at_left`] and [`write_to_left`].
+pub fn left_for(old: &BlobRef, new: &BlobRef, assumption: Assumption) {
+    old.borrow_mut().live_view.left_for = Some((Arc::downgrade(new), assumption));
 }
 
 /// A look at `b` through something other than the record that left it: the answer differs from a shared buffer's when the content
 /// of the buffer the record ended at does, when another buffer took the place of that one, or when it is gone and not known.
 pub fn look_at_left(b: &BlobBuf) {
-    if let Some(next) = &b.live_view.left_for
+    if let Some((next, assumption)) = &b.live_view.left_for
         && !ends_at_content(next, &b.bytes)
     {
-        assume(Assumption::BlobCalcFieldsByStoredRow);
+        assume(*assumption);
+    }
+    let kept = b.live_view.kept.as_ref();
+    if came_back(b) || kept.is_some_and(|k| k.readers.is_none() && k.content != b.bytes) {
+        assume(Assumption::BlobNewAfterFailedCall);
+    }
+}
+
+/// [`look_at_left`] of a reader of the content: an unloaded copy a record got when it left its row's Blob has no text, where the
+/// Blob it left has.
+pub fn look_at_content(b: &BlobBuf) {
+    look_at_left(b);
+    if b.live_view.left_unread && !b.loaded && !b.written {
+        assume(Assumption::BlobNewAfterFailedCall);
     }
 }
 
@@ -298,7 +392,7 @@ fn ends_at_content(next: &std::sync::Weak<BlobCell>, bytes: &[u8]) -> bool {
     while let Some(b) = next.upgrade() {
         let b = b.borrow();
         match &b.live_view.left_for {
-            Some(further) => next = further.clone(),
+            Some((further, _)) => next = further.clone(),
             None => return !b.live_view.has_replacement() && b.bytes == bytes,
         }
     }
@@ -307,8 +401,14 @@ fn ends_at_content(next: &std::sync::Weak<BlobCell>, bytes: &[u8]) -> bool {
 
 /// A write to `b`: the record that left it does not see it.
 pub fn write_to_left(b: &BlobRef) {
-    if b.borrow().live_view.left_for.is_some() {
-        assume(Assumption::BlobCalcFieldsByStoredRow);
+    let left = b
+        .borrow()
+        .live_view
+        .left_for
+        .as_ref()
+        .map(|(_, assumption)| *assumption);
+    if let Some(assumption) = left {
+        assume(assumption);
     }
 }
 
@@ -336,11 +436,21 @@ pub(crate) fn settle(s: &mut InState) {
     };
     s.view.note_cut(&buf);
     if let Some(next) = s.view.settle(&buf) {
-        look_at_left(&next.borrow());
+        look_at_content(&next.borrow());
         s.source = Source::Live(next);
         s.on_blob_field = false;
     } else {
-        look_at_left(&buf.borrow());
+        let buf = buf.borrow();
+        look_at_content(&buf);
+        if let Some(Kept {
+            content,
+            readers: Some(edits),
+        }) = &buf.live_view.kept
+            && s.created_edits <= *edits
+            && *content != buf.bytes
+        {
+            assume(Assumption::BlobNewAfterFailedCall);
+        }
     }
 }
 

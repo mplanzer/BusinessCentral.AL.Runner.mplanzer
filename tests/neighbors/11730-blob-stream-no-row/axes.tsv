@@ -1,0 +1,9 @@
+# gate: al-builtins/src/blob_replaced.rs, leave_row and new_after_failed_call (called from al-vm/src/temp_blob_share.rs, run_restore.rs, records/xrec_operation.rs)
+record	rule
+state of the record	cells	never inserted|row deleted|row deleted by another variable|inserted with an empty Blob|cleared|inserted again|modified with an empty Blob|renamed with an empty Blob|modified with content|read and calculated|read, not calculated|calculated|inserted again under another key
+step	rule
+how the value came	rule
+content at a failed run or Rename	rule
+content at another key or a failed Insert	cells	value
+OnRun of the failed run	rule
+stream opened before	rule

@@ -161,6 +161,14 @@ impl WriteClock {
 }
 
 impl MemStore {
+    /// Gives field `pos` of the row of table `t` under primary key `key` the value `v`, which reads as the one there: no write
+    /// of AL code, so the row keeps its mark and nothing is counted (al-vm `temp_blob_share.rs`).
+    pub fn put_row_field(&mut self, cx: &AccessContext, t: &TableDef, key: &[Value], pos: usize, v: Value) {
+        if let Some(stored) = self.table_mut(cx, t).get_mut(&Key::of(t, key.to_vec())) {
+            stored.row[pos] = v;
+        }
+    }
+
     /// The next Insert, Modify or Rename of this store gives the row it writes the mark `mark` (al-vm `Session::marked`,
     /// right before every write that stamps the row); one that fails drops it. `None`: the write stamped nothing.
     pub fn mark_next_write(&mut self, mark: Option<RowMark>) {

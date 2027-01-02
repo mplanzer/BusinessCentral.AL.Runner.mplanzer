@@ -1,0 +1,6 @@
+ErrorInfoInternalText => {
+    id: "errorinfo-internal-text",
+    assumed: "Two readings of an ErrorInfo with ErrorType Internal that no corpus test measures keep a correlation id as main gave it. (1) One collected in a background session (the worker of a page background task, StartSession), by Error or TestField, gets a new id without braces, not the empty Guid a collected one has in a test. (2) A TestRunner's OnAfterTestRun that reads the failure text of a test that did not catch such an error gets a new id in braces (one TestField collected: the ErrorInfo's own Message). Both are wrong on a local BC container: a background session gives the empty Guid too, and the test runner shows the id of the error without braces. Everything else is pinned (corpus PR 2878, corpus PR 3303) and runs without this entry.",
+    tests: "No Microsoft test. A local BC container gives the readings above.",
+    probe: "An Internal error that a background session collects, raises and leaves at the end of a collecting procedure; a test method that fails with an uncaught Internal error, raised, collected by Error and collected by TestField, and the GetLastErrorText its runner's OnAfterTestRun reads (tests/al-language-isolation-probe).",
+}

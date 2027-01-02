@@ -243,6 +243,7 @@ impl AlError {
         if let Some(text) = e.main_text.take() {
             e.message = text;
             e.exception_message = None;
+            e.read_hits = e.read_hits.with(crate::assumptions::Assumption::ErrorInfoInternalText);
         }
         if let Some(origin) = e.main_origin.take() {
             e.origin = origin;

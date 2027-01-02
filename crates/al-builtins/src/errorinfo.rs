@@ -326,10 +326,10 @@ fn system_id(_: &mut dyn Ctx, r: Option<&mut Value>, a: &mut [Value]) -> Out {
     if let Some(g) = a.first() {
         let g = match g {
             Value::Guid(_) => g.clone(),
-            // A text in braces converts (corpus PR 3303, InternalErrorInfo_*EveryProperty_PropertiesAfter); no other form is pinned here.
-            Value::Text(t) if t.audited_str().starts_with('{') => match crate::ops::parse_guid(t.audited_str()) {
-                Some(id) => Value::Guid(id),
-                None => return unsupported(format!("SystemId with {}", g.describe())),
+            // A text as Format writes a Guid converts (corpus PR 3303, InternalErrorInfo_*EveryProperty_PropertiesAfter); no other form is pinned here.
+            Value::Text(t) => match crate::ops::parse_guid(t.audited_str()) {
+                Some(id) if crate::format::format_guid(&id) == t.audited_str() => Value::Guid(id),
+                _ => return unsupported(format!("SystemId with {}", g.describe())),
             },
             other => return unsupported(format!("SystemId with {}", other.describe())),
         };
@@ -407,9 +407,11 @@ const COLLECTED_ID: &str = "00000000-0000-0000-0000-000000000000";
 fn raise_internal(c: &mut dyn Ctx, info: &Value, collectible: bool) -> Out {
     if collectible {
         let copy = copy_of(info).expect("an ErrorInfo");
-        let main_message = collected_text(&crate::pagefmt::guid_text(&c.new_guid()));
-        collect_internal(&copy, main_message);
+        let id = crate::pagefmt::guid_text(&c.new_guid());
+        let in_worker = c.in_background_session();
+        collect_internal(&copy, collected_text(&id), in_worker.then(|| bare(&id)));
         if c.collect_error(&copy) {
+            assume_if(in_worker);
             return Ok(Value::Null);
         }
     }
@@ -426,9 +428,11 @@ fn raise_internal(c: &mut dyn Ctx, info: &Value, collectible: bool) -> Out {
 /// `copy` of an Internal ErrorInfo is about to be collected, by `Error` or by `TestField`: its Message is the
 /// generic text, a line break and the empty id, whatever Message it had (corpus PR 3303). The variable itself keeps its Message and
 /// DataClassification (corpus PR 3303, InternalErrorInfo_GivenTo*_PropertiesAfter). `main_message`: see `ErrorInfoState::main_message`.
-fn collect_internal(copy: &Value, main_message: String) {
+/// `worker_id`: the new id main gives in a background session (page background task, StartSession), which no corpus test measures
+/// (assumption `errorinfo-internal-text`).
+fn collect_internal(copy: &Value, main_message: String, worker_id: Option<&str>) {
     state_mut_of(copy, |s| {
-        s.message = collected_text(COLLECTED_ID);
+        s.message = collected_text(worker_id.unwrap_or(COLLECTED_ID));
         s.main_message = Some(main_message);
     });
 }
@@ -462,6 +466,12 @@ fn raised_text(id: &str) -> String {
     format!("{INTERNAL_ERROR_TEXT}\\Correlation ID: {id}")
 }
 
+fn assume_if(unpinned: bool) {
+    if unpinned {
+        crate::assumptions::assume(crate::assumptions::Assumption::ErrorInfoInternalText);
+    }
+}
+
 /// The text an Internal error shows instead of its message (corpus:"PA Misc Contracts":
 /// ErrorInfo_ErrorClientAndInternal).
 pub const INTERNAL_ERROR_TEXT: &str =
@@ -480,24 +490,44 @@ pub fn copy_of(v: &Value) -> Option<Value> {
     Some(Value::Library(name.clone(), copy))
 }
 
-/// What `TestField` on field `field_no` of table `table_id` collects for an Internal ErrorInfo, `raised` being the text the same call
-/// raises without one: `collect_internal`, and DetailedMessage (`raised`), TableId and FieldNo, each only where the ErrorInfo has none
-/// (corpus PR 3303, InternalErrorInfo_CollectedByTestFieldNoProperty_PropertiesAfter and
-/// InternalErrorInfo_CollectedByTestFieldEveryProperty_PropertiesAfter). The answer is whether it has no RecordId either.
-pub fn testfield_collect_internal(copy: &Value, table_id: i32, field_no: i32, raised: &str) -> bool {
+/// A failing `TestField` that collects: the field it names and the text the same call raises without an ErrorInfo.
+pub struct TestFieldError<'a> {
+    pub table_id: i32,
+    pub field_no: i32,
+    pub raised: &'a str,
+    /// `TestField(Field, Value, ErrorInfo)`.
+    pub with_value: bool,
+}
+
+/// What a collecting `TestField` writes into `copy` of an Internal ErrorInfo: `collect_internal`, then DetailedMessage (the raised text),
+/// TableId and FieldNo. Measured for the form without a value and an ErrorInfo with a Message: all three are filled where it has none of
+/// them (corpus PR 3303, InternalErrorInfo_CollectedByTestFieldNoProperty_PropertiesAfter) and kept where it has all
+/// (InternalErrorInfo_CollectedByTestFieldEveryProperty_PropertiesAfter). Any other shape keeps main's answer: TableId and FieldNo of the
+/// field, DetailedMessage as it was. The answer is whether the RecordId of the row is measured too: the ErrorInfo had none of the four.
+pub fn testfield_collect_internal(c: &mut dyn Ctx, copy: &Value, error: &TestFieldError) -> bool {
     let given = message_of(copy).filter(|m| !m.is_empty());
-    collect_internal(copy, given.unwrap_or_else(|| raised.to_string()));
+    let measured = given.is_some() && !error.with_value;
+    let worker_id = c
+        .in_background_session()
+        .then(|| crate::pagefmt::guid_text(&c.new_guid()));
+    assume_if(worker_id.is_some());
+    collect_internal(
+        copy,
+        given.unwrap_or_else(|| error.raised.to_string()),
+        worker_id.as_deref().map(bare),
+    );
     state_mut_of(copy, |s| {
-        if s.detailed_message.is_empty() {
-            s.detailed_message = raised.to_string();
+        let given = [!s.detailed_message.is_empty(), s.table_id != 0, s.field_no != 0];
+        if measured && given == [true; 3] {
+            return false;
         }
-        if s.table_id == 0 {
-            s.table_id = table_id;
+        s.table_id = error.table_id;
+        s.field_no = error.field_no;
+        if measured && given == [false; 3] {
+            s.detailed_message = error.raised.to_string();
+            return s.record_id.is_none();
         }
-        if s.field_no == 0 {
-            s.field_no = field_no;
-        }
-        s.record_id.is_none()
+        false
     })
     .unwrap_or(false)
 }

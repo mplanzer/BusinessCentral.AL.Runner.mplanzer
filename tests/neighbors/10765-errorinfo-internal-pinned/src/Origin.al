@@ -478,4 +478,33 @@ codeunit 78666 "EIN Origin"
         asserterror EI.SystemId('{x}');
         Check(GetLastErrorCode(), 'InvalidGuidFormat');
     end;
+
+    [TryFunction]
+    local procedure TryError(var EI: ErrorInfo)
+    begin
+        Error(EI);
+    end;
+
+    [Test]
+    procedure Internal_Raised_DataClassification()
+    var
+        EI: ErrorInfo;
+    begin
+        EI := Make(true, 0);
+        EI.Collectible(false);
+        EI.DataClassification(DataClassification::SystemMetadata);
+        if TryError(EI) then;
+        Check(Format(EI.DataClassification), 'CustomerContent');
+    end;
+
+    [Test]
+    procedure Internal_RaisedCollectibleNoScope_DataClassification()
+    var
+        EI: ErrorInfo;
+    begin
+        EI := Make(true, 0);
+        EI.DataClassification(DataClassification::SystemMetadata);
+        if TryError(EI) then;
+        Check(Format(EI.DataClassification), 'CustomerContent');
+    end;
 }

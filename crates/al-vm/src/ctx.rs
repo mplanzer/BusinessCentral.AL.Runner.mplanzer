@@ -472,6 +472,9 @@ impl al_builtins::native::Ctx for Session {
     fn collect_error(&mut self, info: &Value) -> bool {
         Session::collect_error(self, info)
     }
+    fn in_background_session(&self) -> bool {
+        self.pages.bg_worker.is_some() || self.background_session
+    }
     fn fs_exists(&mut self, path: &str) -> Result<bool, Signal> {
         // Whether a file of carried content exists is no look at it (owner decision 2026-10-23 "Carry bytes unread"), nor
         // whether a placeholder report output does (ADR-040 amendment 2026-11-11).

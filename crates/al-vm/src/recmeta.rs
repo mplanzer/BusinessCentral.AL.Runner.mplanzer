@@ -1199,22 +1199,28 @@ impl Session {
         }
     }
 
-    /// What a failing `TestField` on the field at `pos` writes into the ErrorInfo it collects; `raised` is the text the same call raises
+    /// What a failing `TestField` on the field `plain` names (its arguments without the ErrorInfo) writes into the ErrorInfo it collects; `raised` is the text the same call raises
     /// without an ErrorInfo.
     fn fill_testfield_error(
         &mut self,
         rec: &Rec,
         t: &TableDef,
-        pos: usize,
+        plain: &[Value],
         copy: &Value,
         raised: &str,
     ) -> Result<(), Signal> {
         use al_builtins::assumptions::{Assumption, assume};
         use al_builtins::errorinfo;
         let table_id = crate::object_ids::declared_id(self.engine.program.objects[t.object as usize].id)? as i32;
-        let field_no = t.fields[pos].id as i32;
+        let field_no = t.fields[arg_pos(plain, 0)?].id as i32;
         let pinned_record = if errorinfo::is_internal(copy) {
-            errorinfo::testfield_collect_internal(copy, table_id, field_no, raised)
+            let error = errorinfo::TestFieldError {
+                table_id,
+                field_no,
+                raised,
+                with_value: plain.len() > 1,
+            };
+            errorinfo::testfield_collect_internal(self, copy, &error)
         } else {
             errorinfo::set_origin_of(copy, table_id, field_no);
             // No Message on the ErrorInfo: the collected one says what the uncollected call raises. The given Message is
@@ -1249,7 +1255,7 @@ impl Session {
                         && al_builtins::errorinfo::is_collectible(&copy)
                         && self.collect_error_if_collecting()
                     {
-                        self.fill_testfield_error(rec, t, arg_pos(plain, 0)?, &copy, &e.message)?;
+                        self.fill_testfield_error(rec, t, plain, &copy, &e.message)?;
                         self.collect_error(&copy);
                         return Ok(Value::Null);
                     }

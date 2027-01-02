@@ -705,6 +705,10 @@ pub trait Ctx: FormatCtx {
     fn collect_error(&mut self, _info: &Value) -> bool {
         false
     }
+    /// Whether the worker of a page background task or a session `StartSession` started is running.
+    fn in_background_session(&self) -> bool {
+        false
+    }
     /// The session's media objects and media sets (`Media` and `MediaSet` fields).
     fn media_store(&mut self) -> Option<&mut crate::media::MediaStore> {
         None

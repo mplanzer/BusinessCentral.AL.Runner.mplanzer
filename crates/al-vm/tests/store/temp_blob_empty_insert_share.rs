@@ -295,7 +295,7 @@ codeunit 50994 C
         exit(Lib.ReadGet(R, 1) + '|' + Lib.ReadGet(R, 2));
     end;
 
-    // Not measured: a write after an empty Insert under the same key, then a key change and a Clear (main: row 1 emptied).
+    // A write after an empty Insert under the same key, then a key change and a Clear.
     procedure SameKeyWriteThenKeyChangeClear(): Text
     var R: Record "Tbs Row" temporary;
     begin
@@ -306,7 +306,7 @@ codeunit 50994 C
         exit(Lib.ReadGet(R, 1));
     end;
 
-    // Not measured: a write after an empty Insert under the same key, then a key change and another write.
+    // A write after an empty Insert under the same key, then a key change and another write.
     procedure SameKeyWriteThenKeyChangeWrite(): Text
     var R: Record "Tbs Row" temporary;
     begin
@@ -824,15 +824,15 @@ fn a_write_after_the_second_empty_insert_refuses() {
 }
 
 #[test]
-fn a_clear_of_content_shared_with_a_row_under_another_key_refuses() {
-    // Main emptied row 1, which held 'X' written under its own key.
-    assert!(refused("SameKeyWriteThenKeyChangeClear").starts_with(REFUSED));
+fn a_clear_under_another_key_leaves_the_content_of_the_earlier_row() {
+    // corpus PR 3304, Blob_KeyChanged_IntegerKey_Written_NewKey_FirstRowKeepsValue, step 'clear'.
+    assert_eq!(run("SameKeyWriteThenKeyChangeClear"), "hv:X");
 }
 
 #[test]
-fn a_write_into_content_shared_with_a_row_under_another_key_refuses() {
-    // Main read 'hv:Y' in row 1.
-    assert!(refused("SameKeyWriteThenKeyChangeWrite").starts_with(REFUSED));
+fn a_write_under_another_key_leaves_the_content_of_the_earlier_row() {
+    // corpus PR 3304, Blob_KeyChanged_IntegerKey_Written_NewKey_FirstRowKeepsValue, step 'write'.
+    assert_eq!(run("SameKeyWriteThenKeyChangeWrite"), "hv:X");
 }
 
 #[test]

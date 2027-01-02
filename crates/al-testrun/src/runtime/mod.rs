@@ -102,6 +102,9 @@ pub struct Manifest {
     /// `propagateDependencies` of the app's own app.json (absent is `false`); `None` for a dependency package, whose
     /// manifest's value is not read (al-sema `Workspace::set_propagate_dependencies`).
     pub propagate_dependencies: Option<bool>,
+    /// Whether `features` of the app's own app.json lists `NoImplicitWith`; `None` for a dependency package, whose
+    /// manifest's value is not read (al-sema `Workspace::set_no_implicit_with`).
+    pub no_implicit_with: Option<bool>,
     /// The declared dependencies and floors of the manifest, for `ModuleInfo.Dependencies` (`al_ir::AppInfo::listed_dependencies`);
     /// `None` when not read.
     pub listed_dependencies: Option<al_ir::ListedDependencies>,
@@ -253,6 +256,9 @@ pub fn load_manifest_reading(dir: &std::path::Path) -> Result<(Manifest, Vec<std
         // Set by the corpus run (`Manifest::set_implied_dependencies`, al-test-cli `run_version_inner`).
         implied_dependencies: Vec::new(),
         propagate_dependencies: Some(manifest["propagateDependencies"].as_bool().unwrap_or(false)),
+        no_implicit_with: Some(manifest["features"].as_array().is_some_and(|features| {
+            (features.iter().filter_map(|f| f.as_str())).any(|f| f.eq_ignore_ascii_case("NoImplicitWith"))
+        })),
         // The one app.json reader of al-deps; a manifest it cannot read keeps the graph list (al-vm module_dependencies.rs).
         listed_dependencies: al_deps::load::parse_app_json(&text)
             .ok()

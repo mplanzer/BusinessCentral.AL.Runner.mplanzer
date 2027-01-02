@@ -1645,6 +1645,7 @@ pub(crate) use infer::in_request_page;
 mod fit;
 mod fold_overflow;
 mod for_loop;
+mod implicit_record;
 mod infer;
 mod joker_compound;
 mod member;

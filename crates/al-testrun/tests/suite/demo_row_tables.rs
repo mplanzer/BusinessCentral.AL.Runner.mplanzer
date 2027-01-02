@@ -61,6 +61,7 @@ fn a_count_of_an_empty_corpus_demo_table_is_refused() {
         unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
+        no_implicit_with: None,
         listed_dependencies: None,
         publisher: p.into(),
         version: "1.0.0.0".into(),

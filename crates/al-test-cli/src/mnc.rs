@@ -314,6 +314,8 @@ fn compile(case: &Case, bc_major: u16) -> (Workspace, al_sema::check::CheckResul
     apps.extend(corpus_apps);
     let mut ws = Workspace::load(apps, &case_symbols(bc_major));
     ws.set_propagate_dependencies(propagate);
+    // The corpus app the case is measured in has the implicit `with`.
+    ws.set_no_implicit_with(vec![("mnc".into(), false)]);
     let members = al_sema::members::build(&ws);
     // The corpus apps' runtime on this leg (`oracle.toml` app_runtime): 16.1, 17.1, 18.0, unless `@appjson` names one.
     let runtime = case.appjson_runtime.or_else(|| {

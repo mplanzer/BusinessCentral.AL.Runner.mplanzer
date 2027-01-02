@@ -510,6 +510,7 @@ fn session_builtins_of_microsofts_subscribers_count_with_the_record_call() {
         unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
+        no_implicit_with: None,
         listed_dependencies: None,
         publisher: p.into(),
         version: "1.0.0.0".into(),

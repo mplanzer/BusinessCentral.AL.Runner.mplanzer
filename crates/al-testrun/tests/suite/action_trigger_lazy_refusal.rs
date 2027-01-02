@@ -435,6 +435,7 @@ fn cached_local_outcomes() -> Vec<(String, Outcome)> {
         unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
+        no_implicit_with: None,
         listed_dependencies: None,
         publisher: publisher.into(),
         version: version.into(),

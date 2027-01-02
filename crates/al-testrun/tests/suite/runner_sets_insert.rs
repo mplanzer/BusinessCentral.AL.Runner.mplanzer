@@ -488,6 +488,7 @@ fn run_with(base: &str, extra: &str) -> CorpusRuntime {
         unsourced: Default::default(),
         implied_dependencies: Vec::new(),
         propagate_dependencies: None,
+        no_implicit_with: None,
         listed_dependencies: None,
         publisher: p.into(),
         version: "1.0.0.0".into(),

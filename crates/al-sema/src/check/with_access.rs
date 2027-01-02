@@ -14,11 +14,11 @@ use super::with_region::With;
 use super::*;
 use al_builtins::assumptions::Assumption;
 
-/// The names that a `with` statement passed over, by file and start offset.
+/// The names that mean something else than without the access rules of `with`, by file and start offset.
 #[derive(Default)]
 pub(crate) struct PassedOver {
-    /// The ones that mean something else than the hidden procedure.
-    names: HashSet<(usize, usize)>,
+    /// The assumptions each one rests on.
+    names: HashMap<(usize, usize), Vec<Assumption>>,
     /// The hidden overloads of the ones of which the record has a visible overload too.
     overloads: HashMap<(usize, usize), Vec<Cand>>,
 }
@@ -27,14 +27,18 @@ impl PassedOver {
     /// The names at `origins` (offset there, offset in file `file`) stand for the ones passed over in the file.
     pub(super) fn copy_to(&mut self, file: usize, origins: &[(usize, usize)]) {
         for (there, at) in origins {
-            if self.names.contains(&(file, *at)) {
-                self.names.insert((file, *there));
+            if let Some(why) = self.names.get(&(file, *at)).cloned() {
+                self.names.insert((file, *there), why);
             }
         }
     }
 
-    fn holds(&self, file: usize, node: &SyntaxNode) -> bool {
-        !self.names.is_empty() && self.names.contains(&(file, node.text_range().start().into()))
+    fn at(&self, file: usize, node: &SyntaxNode) -> &[Assumption] {
+        if self.names.is_empty() {
+            return &[];
+        }
+        let at = (file, node.text_range().start().into());
+        self.names.get(&at).map_or(&[], Vec::as_slice)
     }
 
     /// The hidden overloads of the name at `node` beside its visible ones.
@@ -43,22 +47,27 @@ impl PassedOver {
         self.overloads.get(&at).map_or(&[], Vec::as_slice)
     }
 
-    /// The name at `node` means something else than the hidden procedure.
-    pub(super) fn note(&mut self, file: usize, node: &SyntaxNode) {
-        self.names.insert((file, node.text_range().start().into()));
+    /// What the name at `node` means rests on `why`.
+    pub(super) fn note(&mut self, file: usize, node: &SyntaxNode, why: Assumption) {
+        let at = (file, node.text_range().start().into());
+        let all = self.names.entry(at).or_default();
+        if !all.contains(&why) {
+            all.push(why);
+        }
     }
 
-    /// `r`, what the code at `node` resolved to, on the assumption where the name was passed over.
+    /// `r`, what the code at `node` resolved to, on the assumptions noted for the name.
     pub(super) fn mark(&self, file: usize, node: &SyntaxNode, r: Res) -> Res {
-        let assumption = Assumption::WithHiddenProcedure;
-        if !self.holds(file, node)
-            || matches!(r, Res::AssignCall(_) | Res::WithRegion(_))
-            || r.assumptions().any(|a| a == assumption)
-        {
+        if matches!(r, Res::AssignCall(_) | Res::WithRegion(_)) {
             return r;
         }
-        let inner = Box::new(r);
-        Res::Assumed { assumption, inner }
+        self.at(file, node).iter().fold(r, |r, &assumption| {
+            if r.assumptions().any(|a| a == assumption) {
+                return r;
+            }
+            let inner = Box::new(r);
+            Res::Assumed { assumption, inner }
+        })
     }
 }
 
@@ -91,13 +100,13 @@ impl Checker<'_> {
             return Some(left);
         }
         if !self.names_the_same(sc, with, &name_of(node), &hidden) {
-            self.passed_over.note(sc.file, node);
+            self.passed_over.note(sc.file, node, Assumption::WithHiddenProcedure);
         }
         None
     }
 
     /// Whether candidate `c`, a member of a record of table `ti`, is a procedure that the code cannot call on a record.
-    fn hidden_from(&self, sc: &Scope, ti: usize, c: &Cand) -> bool {
+    pub(super) fn hidden_from(&self, sc: &Scope, ti: usize, c: &Cand) -> bool {
         let Res::Proc { object, offset } = c.target else {
             return false;
         };
@@ -128,34 +137,16 @@ impl Checker<'_> {
     }
 
     /// AR1006, and the lowering refuses the call: a name that a `with` statement passed over, in a page or in the OnRun of
-    /// a codeunit with TableNo, where both the implicit record and the object have a procedure of it. The implicit record's
-    /// runs (corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst,
-    /// corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_ImplicitRecordFirst), unless the app has the feature NoImplicitWith
-    /// or the code stands after `#pragma implicitwith disable`, which the checker does not read.
+    /// a codeunit with TableNo, where both the implicit record and the object have a procedure of it and the app's manifest
+    /// was not read, so that it is not known which one runs (`implicit_record.rs`).
     pub(super) fn implicit_record_or_own(&mut self, sc: &Scope, node: &SyntaxNode, name: &str) {
-        let on_page = matches!(self.ws.objects[sc.oi].kind, ObjKind::Page | ObjKind::PageExtension);
-        if !(sc.rec_unqualified && (on_page || sc.codeunit_on_run)) || !self.passed_over.holds(sc.file, node) {
-            return;
-        }
-        let Some(Ty::Record { table, .. }) = &sc.rec else {
-            return;
-        };
-        let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
-            return;
-        };
-        let of_record: Vec<Cand> = self.members[ti]
-            .procedures_named(name)
-            .iter()
-            .map(|p| proc_cand(p))
-            .collect();
-        let own = !self.members[sc.oi].procedures_named(name).is_empty() || !self.base_proc_cands(sc, name).is_empty();
-        if own && of_record.iter().any(|c| !self.hidden_from(sc, ti, c)) {
+        if !self.passed_over.at(sc.file, node).is_empty() && self.implicit_with_decides(sc, name) {
             self.diag(
                 sc,
                 node,
                 "AR1006",
                 format!(
-                    "`{name}` in a with statement is a procedure of the implicit record and of the object: which one runs depends on NoImplicitWith, which is not read"
+                    "`{name}` in a with statement is a procedure of the implicit record and of the object: which one runs depends on NoImplicitWith, which is not read for a dependency package"
                 ),
             );
         }

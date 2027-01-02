@@ -70,6 +70,7 @@ pub(crate) fn manifest_digest(m: &Manifest) -> [u8; 32] {
         web_services,
         implied_dependencies,
         propagate_dependencies,
+        no_implicit_with,
         listed_dependencies,
         unsourced,
     } = m;
@@ -92,6 +93,7 @@ pub(crate) fn manifest_digest(m: &Manifest) -> [u8; 32] {
             .map_or("unknown", |p| if p { "true" } else { "false" })
             .as_bytes(),
     );
+    put("no_implicit_with", format!("{no_implicit_with:?}").as_bytes());
     if let Some(l) = listed_dependencies {
         put("listed_dependencies", l.declared.join(",").as_bytes());
         put("listed_floors", &[u8::from(l.platform), u8::from(l.application)]);

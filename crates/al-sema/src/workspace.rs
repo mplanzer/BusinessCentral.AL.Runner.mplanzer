@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 mod dump;
+mod implicit_with;
 mod implied_use;
 mod moved_tables;
 pub(crate) use moved_tables::Naming;
@@ -314,6 +315,9 @@ pub struct Workspace {
     /// The ids (lower case) of the apps whose manifest the caller read, with its `propagateDependencies`
     /// ([`Workspace::set_propagate_dependencies`]); an app not listed is not known (`moved_tables.rs`).
     propagate_dependencies: Vec<(String, bool)>,
+    /// The ids of the apps whose manifest the caller read, with whether it has the feature `NoImplicitWith`
+    /// ([`Workspace::set_no_implicit_with`]); an app not listed is not known (`implicit_with.rs`).
+    no_implicit_with: Vec<(String, bool)>,
     /// The dependencies the caller added for the apps' floors, and whether the compile used one (`implied_use.rs`).
     implied: implied_use::ImpliedUse,
 }
@@ -501,6 +505,7 @@ impl Workspace {
             bc_major: al_version::corpus_symbols_major(symbols),
             internals_granted: Vec::new(),
             propagate_dependencies: Vec::new(),
+            no_implicit_with: Vec::new(),
             implied: Default::default(),
         };
         let all: Vec<&AppSource> = apps.iter().collect();

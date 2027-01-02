@@ -20,6 +20,7 @@ fn manifest(publisher: &str, implied: &[&str]) -> Manifest {
         unsourced: Default::default(),
         implied_dependencies: implied.iter().map(|d| d.to_string()).collect(),
         propagate_dependencies: None,
+        no_implicit_with: None,
         listed_dependencies: None,
         publisher: publisher.into(),
         version: "1.0.0.0".into(),

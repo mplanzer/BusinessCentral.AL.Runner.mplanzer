@@ -291,7 +291,8 @@ impl<'a> Checker<'a> {
                     ret = Ty::BigInteger;
                 }
                 if passed_over {
-                    self.passed_over.note(sc.file, node);
+                    self.passed_over
+                        .note(sc.file, node, al_builtins::assumptions::Assumption::WithHiddenProcedure);
                 }
                 self.record_with(sc, node, target, with);
                 ret
@@ -344,42 +345,11 @@ impl<'a> Checker<'a> {
                 return Some(c);
             }
         }
-        // In a report data item's trigger or column source, a procedure of the data item's table runs before the report's of
-        // the same name; in a report trigger the report's runs (corpus:"LT CJ Dataset Tests"/SameNameProcedure_ExtensionField_SaveAsXml,
-        // SameNameProcedure_ExtensionField_SaveAsXml: `FooCol = table 1,..`, `row 1 foo=table 1`, `prereport foo=report`).
-        // Pinned only for one procedure on each side, declared by the table itself, with the same parameters. Any other
-        // shape (other parameters, more overloads, a procedure of a table extension) is not pinned: AR1006 here, and the
-        // lowering refuses the call (`Lowerer::report_item_same_name_refusal`).
-        if let Some(c) = self.own_named_bare(sc, node, n) {
+        if let Some(c) = self.implicit_record_call(sc, node, n) {
             return Some(c);
         }
-        if sc.report_item && sc.rec_unqualified && !self.members[sc.self_obj].procedures_named(n).is_empty() {
-            if let Some(rec @ Ty::Record { .. }) = sc.rec.clone() {
-                let Ty::Record { table, .. } = &rec else { unreachable!() };
-                let ti = self.resolve_quiet(sc.file, ObjKind::Table, table);
-                if let Some(E::Callable(cs)) = self.member(sc, &rec, n) {
-                    let procs: Vec<&Cand> = cs.iter().filter(|c| matches!(c.target, Res::Proc { .. })).collect();
-                    let mine = self.members[sc.self_obj].procedures_named(n);
-                    let pinned = mine.len() == 1
-                        && cs.len() == 1
-                        && procs.len() == 1
-                        && matches!(procs[0].target, Res::Proc { object, .. } if Some(object) == ti)
-                        && proc_cand(mine[0]).param_tys == procs[0].param_tys;
-                    if pinned {
-                        return Some(cs);
-                    }
-                    if !procs.is_empty() {
-                        self.diag(
-                            sc,
-                            node,
-                            "AR1006",
-                            format!(
-                                "`{n}` is declared by the report and by the data item's table (or its extension) with other parameters or overloads: which one runs is not pinned"
-                            ),
-                        );
-                    }
-                }
-            }
+        if let Some(c) = self.own_named_bare(sc, node, n) {
+            return Some(c);
         }
         let mut c: Vec<Cand> = self.members[sc.self_obj]
             .procedures_named(n)
@@ -390,18 +360,6 @@ impl<'a> Checker<'a> {
             c.extend(self.members[sc.oi].procedures_named(n).iter().map(|p| proc_cand(p)));
         }
         self.same_signature_in_two_objects(sc, node, n, &mut c);
-        // In the OnRun of a codeunit with TableNo a bare IsDirty() is Record.IsDirty (runtime 18.0), not the codeunit's own
-        // IsDirty (corpus:"LT WithAmb"/BN_With_ImplicitWithInTableNoCodeunit, codeunit 82156 at corpus:"LT BN Implicit IsDirty"; on runtime
-        // 16.1 and 17.1 BC refuses the call, must-not-compile case 1407). Only IsDirty and only OnRun are pinned: another
-        // procedure of the codeunit is refused by the lowering (`Lowerer::bare_is_dirty_unpinned`).
-        if !c.is_empty() && sc.codeunit_on_run && sc.rec_unqualified && n.eq_ignore_ascii_case("isdirty") {
-            if let Some(rec) = sc.rec.clone() {
-                let record = self.catalog_cands("Record", n, true, &rec);
-                if record.iter().any(|r| r.hidden.is_none()) {
-                    c = record;
-                }
-            }
-        }
         // A bare call in a table that declares a procedure of a built-in Record method's name is the built-in on Rec when it does
         // not fit the procedure, as `Rec.` is (`member`): bare `Insert()` and `Get(1)` next to own Insert(Integer; Text; Boolean)
         // and Get(Record; Record) (corpus:table:"LT Y36 SameArity"/Delete, corpus:table:"LT Y36 SameArity"/Validate, corpus:table:"LT Y36 SameArity"/BareInsertAndGet, corpus:"LT Y36 SameArity"/Y36_SameArity_Insert_InsideTable), bare `Init()`
@@ -815,7 +773,7 @@ impl<'a> Checker<'a> {
             self.record(sc, node, res);
             return Some(E::Val(t));
         }
-        if sc.rec_unqualified {
+        if sc.rec_unqualified && !self.own_before_record(sc, node, &n) {
             if let Some(rec) = sc.rec.clone() {
                 if rec == Ty::Unknown {
                     return Some(E::Val(Ty::Unknown));

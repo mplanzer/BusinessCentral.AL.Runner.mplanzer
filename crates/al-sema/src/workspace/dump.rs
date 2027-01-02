@@ -49,6 +49,7 @@ impl Workspace {
             bc_major,
             internals_granted,
             propagate_dependencies,
+            no_implicit_with,
             implied,
         } = self;
         let mut out = String::new();
@@ -120,6 +121,11 @@ impl Workspace {
             .map(|(id, p)| format!("{id}={p}"))
             .collect();
         let _ = writeln!(out, "propagate_dependencies {}", propagate.join(","));
+        let off: Vec<String> = no_implicit_with
+            .iter()
+            .map(|(id, p)| format!("{id}={p}"))
+            .collect();
+        let _ = writeln!(out, "no_implicit_with {}", off.join(","));
         let _ = writeln!(
             out,
             "bc_major {bc_major:?} internals_granted {internals_granted:?} implied {:?}",

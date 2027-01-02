@@ -58,6 +58,15 @@ pub(crate) fn propagate_dependencies(apps: &[AppSource], manifests: &[Manifest])
         .collect()
 }
 
+/// Per app whose manifest says it, its id and whether it has the feature `NoImplicitWith` (al-sema
+/// `Workspace::set_no_implicit_with`).
+fn no_implicit_with(apps: &[AppSource], manifests: &[Manifest]) -> Vec<(String, bool)> {
+    apps.iter()
+        .zip(manifests)
+        .filter_map(|(a, m)| Some((a.id.clone(), m.no_implicit_with?)))
+        .collect()
+}
+
 /// [`al_sema::Workspace::load_apps_symbols`] with the apps' grants set (see [`internals_grants`]).
 pub(crate) fn load_workspace(
     apps: Vec<AppSource>,
@@ -70,9 +79,11 @@ pub(crate) fn load_workspace(
     let granted = internals_grants(&apps, manifests);
     let implied = implied_dependencies(&apps, manifests);
     let propagate = propagate_dependencies(&apps, manifests);
+    let no_implicit_with = no_implicit_with(&apps, manifests);
     let mut ws = al_sema::Workspace::load_apps_implied(apps, kinds, symbols, dep_symbols, lazy, implied);
     ws.set_internals_granted(granted);
     ws.set_propagate_dependencies(propagate);
+    ws.set_no_implicit_with(no_implicit_with);
     ws.set_unsourced(unsourced(manifests));
     ws
 }
@@ -96,9 +107,11 @@ pub(crate) fn load_stored(
     let granted = internals_grants(&apps, manifests);
     let implied = implied_dependencies(&apps, manifests);
     let propagate = propagate_dependencies(&apps, manifests);
+    let no_implicit_with = no_implicit_with(&apps, manifests);
     let mut ws = al_sema::Workspace::load_stored(apps, kinds, symbols, &dep_symbols, lazy, stored)?;
     ws.set_internals_granted(granted);
     ws.set_propagate_dependencies(propagate);
+    ws.set_no_implicit_with(no_implicit_with);
     ws.set_implied_dependencies(implied);
     ws.set_unsourced(unsourced(manifests));
     Ok(ws)

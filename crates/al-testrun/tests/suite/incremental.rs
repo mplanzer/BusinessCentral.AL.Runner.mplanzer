@@ -168,6 +168,7 @@ fn manifests() -> Vec<Manifest> {
             unsourced: Default::default(),
             implied_dependencies: Vec::new(),
             propagate_dependencies: None,
+            no_implicit_with: None,
             listed_dependencies: None,
             publisher: p.to_string(),
             version: v.into(),

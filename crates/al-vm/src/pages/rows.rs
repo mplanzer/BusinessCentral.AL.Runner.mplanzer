@@ -22,7 +22,7 @@ impl Session {
                 match c.prop(name) {
                     Some(routine @ (ir::PropVal::Routine(_) | ir::PropVal::Ext(..))) => {
                         let v = self
-                            .prop_routine_value(st, idx, routine)?
+                            .expression_prop_value(st, idx, name, routine)?
                             .expect("a routine-valued property");
                         if name == "captionclass" {
                             Self::refuse_rendered_caption_class(&v)?;
@@ -2126,6 +2126,13 @@ impl Session {
             return Ok(Value::Boolean(true));
         }
         let off_new_line = self.off_new_line_pinned(st, PageMethod::GoToKey)?;
+        if let Some(own) = self.part_key_in_place_beside_failed_link(st, key)? {
+            return if own {
+                Ok(Value::Boolean(true))
+            } else {
+                Self::miss_in_place(result_used)
+            };
+        }
         self.save_row(st)?;
         // The cursor leaves the new row: the row it was started below no longer decides where Next goes.
         st.borrow_mut().take_after_new();
@@ -2159,6 +2166,11 @@ impl Session {
             return if shown {
                 Ok(Value::Boolean(true))
             } else {
+                self.save_again_at_key_miss(st)?;
+                if Self::swallowed_beside_failed_link(st) {
+                    // The statement is measured too (`*_HostKeyOther_Statement` of "PGF Host Save Error Tests").
+                    return Self::miss_in_place(result_used);
+                }
                 self.go_to_key_miss_in_place(st, &from, result_used)
             };
         }
@@ -2766,6 +2778,9 @@ impl Session {
                 let view_only = st.borrow().set_view && Value::all_identical(&r.borrow().fields, &blank);
                 if !view_only {
                     self.typed_handler_record(&rec, r)?;
+                    // The page's Rec and the record the run was given share their Blobs, for every answer. Which answers hand
+                    // the record back is served below for LookupOK only.
+                    rec.borrow_mut().fields = r.borrow().fields.clone();
                 }
             }
         }

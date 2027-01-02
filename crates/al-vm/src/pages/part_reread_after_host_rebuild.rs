@@ -140,7 +140,7 @@ impl Session {
         Ok(before)
     }
 
-    fn row_keys(&mut self, rec: &Rec) -> Result<Vec<Vec<Value>>, Signal> {
+    pub(super) fn row_keys(&mut self, rec: &Rec) -> Result<Vec<Vec<Value>>, Signal> {
         let used = self.ret_used;
         let rows = self.view_rows(rec, usize::MAX);
         self.ret_used = used;

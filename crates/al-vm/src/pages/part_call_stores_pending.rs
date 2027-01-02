@@ -147,7 +147,7 @@ impl Session {
         Ok(true)
     }
 
-    fn same_table(&mut self, a: &St, b: &St) -> Result<bool, Signal> {
+    pub(super) fn same_table(&mut self, a: &St, b: &St) -> Result<bool, Signal> {
         let (a, b) = (self.page_rec(a), self.page_rec(b));
         Ok(self.table(&a)?.object == self.table(&b)?.object)
     }
@@ -284,6 +284,7 @@ impl Session {
             unlinked: true,
             card_part: false,
             view_filter: false,
+            source_view_filter: false,
             sibling_parts: false,
             user_filter: false,
             host_temporary: false,
@@ -344,6 +345,9 @@ impl Session {
             let parts = h.parts.iter().map(|(_, c)| c.clone());
             parts.filter(|c| c.borrow().open && c.borrow().dirty).collect()
         };
+        if Self::failed_host_row_goes_last(st) {
+            return Ok(false);
+        }
         if pending.is_empty() || !st.borrow().dirty || !pending.iter().chain([st]).any(Self::held_until_close) {
             return Ok(false);
         }
@@ -428,7 +432,8 @@ impl Session {
     /// The test types into control `idx` of `st`: the focus leaves the control another page of the tree, or `st`, was saved at.
     /// A held edit of another page stays held (F_Card_Name_Name_ExtrasSetValue).
     pub(super) fn focus_left_saved_control(st: &St, idx: usize) {
-        if st.borrow().saved_by_part_call.is_none_or(|s| s.control != idx) {
+        Self::note_typing_after_own_move(st);
+        if st.borrow().saved_by_part_call.is_none_or(|s| s.control != Some(idx)) {
             st.borrow_mut().saved_by_part_call = None;
         }
         let (root, _) = Self::tree_root(st);
@@ -475,7 +480,10 @@ impl Session {
             }
             Ok(()) => {
                 let focus = st.borrow().focus;
-                st.borrow_mut().saved_by_part_call = focus.map(|control| SavedAtPartCall { control, inserted });
+                st.borrow_mut().saved_by_part_call = focus.map(|idx| SavedAtPartCall {
+                    control: Some(idx),
+                    inserted,
+                });
                 Ok(())
             }
             r => r,

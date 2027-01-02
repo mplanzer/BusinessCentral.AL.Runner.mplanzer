@@ -108,6 +108,7 @@ impl Session {
                 && !s.save_failed
                 && !s.refused
                 && s.part_save_swallowed != Some(SwallowedSave::TestField)
+                && !Self::failed_save_pending(st)
         };
         if !measured
             || !self.has_source(st)

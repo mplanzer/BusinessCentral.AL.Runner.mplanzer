@@ -2144,7 +2144,9 @@ impl Session {
         if hrec.borrow().temporary || self.stored_row(&hrec)?.is_none() {
             return Ok(());
         }
-        self.save_row(&host)?;
+        if !self.save_host_at_part_write(&host)? {
+            return Ok(());
+        }
         // The host's next read sees the saved row as xRec (QjPartPropagation.al:2297 QN_Both_HostEdited_PartUpdate_HostRowUnchanged
         // `H.MODR(t=9 x.t=1) ... H.AGR(t=9 x.t=9)`; :1332 QJ_Both_HostEdited_PartModifiesHost_ThenHostSave `H.AGR(t=5 ... x.t=1)`
         // after saving t=1): the saved row counts as the host's last read.

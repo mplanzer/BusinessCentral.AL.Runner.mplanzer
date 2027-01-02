@@ -41,7 +41,10 @@ impl Session {
         let engine = self.engine();
         let object = |st: &St| st.borrow().object as usize;
         let part = &page_of(&engine, host).controls[control];
-        let linked = part.part_link.as_ref().is_some_and(|l| l.provider.is_none() && !l.entries.is_empty());
+        let linked = part
+            .part_link
+            .as_ref()
+            .is_some_and(|l| l.provider.is_none() && !l.entries.is_empty());
         part.factbox
             && linked
             && !self.part_in_provider_chain(host, control)

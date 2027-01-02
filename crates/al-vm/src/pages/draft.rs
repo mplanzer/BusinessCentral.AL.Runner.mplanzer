@@ -777,6 +777,9 @@ impl Session {
     /// save, a new line): the first SetValue on a clean row starts it again, so nothing else has to clear it.
     pub(super) fn note_set_value(&self, st: &St, dirty_before: bool, before: &[Value]) {
         let changed = !Self::same_but_unwritten_blobs(&self.page_rec(st).borrow().fields, before);
+        if !changed && !dirty_before {
+            self.same_value_after_veto(st);
+        }
         let mut s = st.borrow_mut();
         s.set_value_changed_rec = changed || (dirty_before && s.set_value_changed_rec);
         s.save_failed_beside_action = false;
@@ -784,12 +787,9 @@ impl Session {
     }
 
     pub(super) fn save_row(&mut self, st: &St) -> Result<(), Signal> {
-        if let Some(e) = Self::take_kept_save_error(st) {
-            return Err(Signal::Error(e));
-        }
-        let stored = self.write_mark();
+        let before = self.fields_before_save_beside_failed_link(st);
         let saved = self.save_row_outcome(st).map(|_| ());
-        self.failed_save_beside_failed_link(st, saved, stored)
+        self.failed_save_beside_failed_link(st, saved, before)
     }
 
     /// `save_row`, with what it did to a stored row: `Some` when the page's own Modify of the row ran, after OnModifyRecord.
@@ -802,7 +802,8 @@ impl Session {
         if cursor == Cursor::None || !dirty || !self.has_source(st) {
             return Ok(None);
         }
-        if Self::stores_nothing_after_swallow(st) {
+        let given_up = st.borrow().host.is_some() && st.borrow().part_save_swallowed.is_some();
+        if given_up || Self::stores_nothing_after_swallow(st) && !Self::part_row_stored_after_failed_save(st) {
             st.borrow_mut().dirty = false;
             return Ok(None);
         }

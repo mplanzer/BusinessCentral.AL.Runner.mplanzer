@@ -345,7 +345,11 @@ impl Session {
                 let carried = self.lookup_move_start(method, &st, carried_before)?;
                 let moved = self.code_close_client_call(method, &st, |s| {
                     s.marked_only_unshown_call(method, &st, |s| {
-                        s.shown_client_call(method, &st, None, arg_false, |s| s.test_page_op_held(method, &st, args))
+                        s.shown_client_call(method, &st, None, arg_false, |s| {
+                            s.host_step_beside_failed_link(&st, method.method(), None, !args.is_empty(), |s| {
+                                s.test_page_op_held(method, &st, args)
+                            })
+                        })
                     })
                 });
                 self.test_call_ended(method, &st, &moved);
@@ -806,6 +810,21 @@ impl Session {
         self.code_inserted_saved(st)?;
         self.note_row_stored_by_save(st)?;
         Ok(Value::Null)
+    }
+
+    /// The record a Page variable that is not open keeps from `SetRecord`: its own values and Blobs. The rows of a temporary
+    /// record stay with it, so the page shows the table's rows
+    /// (corpus:"LT P81 Page Temp Source"/PageVar_SetRecord_TempRecord: `D1`, `D2`).
+    pub(super) fn record_for_a_page_variable(r: &Rec) -> Rec {
+        let copy = Rc::new(RefCell::new(
+            r.borrow().transfer(al_builtins::marks::Transfer::PageSetRecord),
+        ));
+        al_builtins::stream::own_contents(&mut copy.borrow_mut().fields);
+        copy.borrow_mut().crm_opened.into_new_record();
+        copy.borrow_mut().temporary = false;
+        copy.borrow_mut().temp_id = None;
+        Self::without_marked_only(&copy);
+        copy
     }
 
     pub(super) fn test_page_op_inner(&mut self, method: PageOp, st: &St, args: &mut [Value]) -> Result<Value, Signal> {
@@ -1325,7 +1344,11 @@ impl Session {
             }
             PageMethod::ValidationErrorCount => {
                 self.require_open(st)?;
-                Ok(Value::Integer(st.borrow().errors.len() as i32))
+                let s = st.borrow();
+                // A typed key that OK could not save counts as one error (`request_source_table.rs`).
+                let unsaved = matches!(s.taken_key, Some(super::request_source_table::TakenKey::AtOk(_)));
+                let count = s.errors.len() + usize::from(unsaved);
+                Ok(Value::Integer(count as i32))
             }
             PageMethod::GetValidationError => {
                 self.require_open(st)?;

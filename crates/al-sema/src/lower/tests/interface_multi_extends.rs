@@ -527,21 +527,23 @@ fn a_page_member_in_both_apps_is_refused_where_main_refused_it() {
     }
 }
 
-/// A member whose type names an object that is not loaded: whether both apps mean one object is not known.
+/// A member whose type names an object that is not loaded: whether both apps mean one object is not known. A page declared again
+/// compiles in any case.
 #[test]
 fn a_member_of_both_apps_with_an_object_that_is_not_loaded_is_refused() {
-    for ty in ["Record Customer", "List of [Codeunit Helper]"] {
+    for (ty, refused) in [
+        ("Record Customer", true),
+        ("List of [Codeunit Helper]", true),
+        ("Page Card", false),
+    ] {
         let dep = format!("interface A {{ procedure MA(P: {ty}); }} interface B {{ }} interface FL extends A, B {{ }}");
         let main = format!(
             "interface X extends FL {{ procedure MA(P: {ty}); }} codeunit 1 I implements X {{ procedure MA(P: {ty}) begin end; }} \
              codeunit 3 U {{ procedure Run() var V: Interface X; I: Codeunit I; begin V := I; end; }}"
         );
         let l = dep_apps(&dep, &main, crate::workspace::AppKind::Dependency);
-        assert!(
-            reasons(&l).iter().any(|r| r.contains("spans another app")),
-            "{ty}: {:?}",
-            reasons(&l)
-        );
+        let got = reasons(&l).iter().any(|r| r.contains("spans another app"));
+        assert_eq!(got, refused, "{ty}: {:?}", reasons(&l));
     }
 }
 

@@ -337,17 +337,17 @@ fn codes_of_two_workspace_apps(other: &str, main: &str) -> Vec<String> {
     codes
 }
 
-/// A page member in interfaces of two workspace apps is reported where the types are written alike, in a list and under one base:
-/// the exception for an unknown verdict holds only with a dependency app, and for a page written in two ways.
+/// One page in interfaces of two workspace apps. Declared again, it compiles (AL 18.1, in every file measured). In two bases the
+/// compiler reports AL0868 in some files and not in others, so it is reported where the page is written alike.
 #[test]
-fn a_page_member_of_two_workspace_apps_is_reported_where_it_is_written_alike() {
+fn a_page_member_of_two_workspace_apps_is_reported_only_in_two_bases() {
     for page in ["Page Card", "array[2] of Page Card"] {
         let other = format!("page 60000 Card {{ }} interface RA {{ procedure M(P: {page}); }} ");
         for (main, expected) in [
-            ("interface X extends RA { procedure M(P: @); }", vec!["AL0867"]),
+            ("interface X extends RA { procedure M(P: @); }", vec![]),
             (
                 "interface L { } interface X extends RA, L { procedure M(P: @); }",
-                vec!["AL0867"],
+                vec![],
             ),
             (
                 "interface L { procedure M(P: @); } interface X extends RA, L { }",
@@ -369,27 +369,33 @@ fn a_page_member_of_two_workspace_apps_is_reported_where_it_is_written_alike() {
 }
 
 /// The same with an object that is not loaded: whether both apps mean one object is not known, so the types are compared as
-/// written.
+/// written. A page declared again compiles here too.
 #[test]
 fn a_member_of_two_workspace_apps_with_an_object_that_is_not_loaded_is_compared_as_written() {
-    for ty in [
-        "Page \"Customer Card\"",
-        "Record Customer",
-        "List of [Codeunit \"Type Helper\"]",
+    for (ty, again) in [
+        ("Page \"Customer Card\"", vec![]),
+        ("Record Customer", vec!["AL0867"]),
+        ("List of [Codeunit \"Type Helper\"]", vec!["AL0867"]),
     ] {
-        let other = format!("interface RA {{ procedure M(P: {ty}); }} ");
-        for (main, expected) in [
-            ("interface X extends RA { procedure M(P: @); }", vec!["AL0867"]),
-            (
-                "interface L { procedure M(P: @); } interface X extends RA, L { }",
-                vec!["AL0868", "AL0868"],
-            ),
-        ] {
+        let codes = |other_type: &str, main: &str| {
+            let other = format!("interface RA {{ procedure M(P: {other_type}); }} ");
             let mut codes = codes_of_two_workspace_apps(&other, &main.replace('@', ty));
             codes.retain(|c| ["AL0867", "AL0868"].contains(&c.as_str()));
-            assert_eq!(codes, expected, "{main} {ty}");
-        }
+            codes
+        };
+        assert_eq!(
+            codes(ty, "interface X extends RA { procedure M(P: @); }"),
+            again,
+            "{ty}"
+        );
+        let two_bases = "interface L { procedure M(P: @); } interface X extends RA, L { }";
+        assert_eq!(codes(ty, two_bases), ["AL0868", "AL0868"], "{ty}");
     }
+    // A blank inside a quoted name counts.
+    let ship = |name: &str| format!("interface RA {{ procedure M(P: Record \"{name}\"); }}");
+    let again = "interface X extends RA { procedure M(P: Record \"Ship To\"); }";
+    assert!(codes_of_two_workspace_apps(&ship("Ship To"), again).contains(&"AL0867".to_string()));
+    assert!(!codes_of_two_workspace_apps(&ship("ShipTo"), again).contains(&"AL0867".to_string()));
 }
 
 /// Each app has a page of one name, in two namespaces: two objects, so two members. AL 18.1 compiles each of these shapes, each

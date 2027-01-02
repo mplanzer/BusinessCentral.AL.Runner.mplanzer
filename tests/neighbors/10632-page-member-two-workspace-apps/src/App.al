@@ -1,5 +1,5 @@
 // Interfaces of two apps with a page member (issue 10632, review of runner pull request 12017). Every shape keeps main's result.
-// The errors the change brings back between two workspace apps (AL0867, AL0868) and the refusal of a type that names an object that
+// The error the change brings back between two workspace apps (AL0868 for two bases) and the refusal of a type that names an object that
 // is not loaded cannot be rows here, because an app with a compile error does not run. The Rust tests in al-sema hold them.
 
 // One: a local interface over a root, with the member for another type. Another type is another member.

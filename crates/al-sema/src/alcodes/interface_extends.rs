@@ -73,13 +73,19 @@ impl Sig {
     }
 }
 
+/// The type as text in lower case, without the blanks outside quoted names.
 fn type_key(t: Option<ast::TypeRef>) -> String {
+    let mut quoted = false;
+    let mut kept = |c: &char| {
+        quoted ^= *c == '"';
+        quoted || !c.is_whitespace()
+    };
     t.map(|t| {
         t.syntax()
             .text()
             .to_string()
             .chars()
-            .filter(|c| !c.is_whitespace())
+            .filter(&mut kept)
             .collect::<String>()
             .to_lowercase()
     })
@@ -229,10 +235,10 @@ fn interface(ws: &Workspace, oi: usize, obj: &ast::Object, out: &mut Vec<Diagnos
 }
 
 /// Whether interface `j` declares member `a` of interface `i` again, as far as it is reported: the same name and parameter
-/// types. Where the two are of two apps, the compiler's verdict on two kinds of types is not known:
-/// - one page in both: AL 18.1 reports AL0868 there or not by what else the file holds, and no AL0867 (header of the probe of
-///   assumption `interface-list-of-other-app`); two pages of one name are two types;
-/// - an object that is not loaded: whether both apps mean one object is open.
+/// types. Where the two are of two apps, the verdict on two kinds of types is not known:
+/// - one page in both: a member declared again compiles (`redeclared`), and for two bases AL 18.1 reports AL0868 or not by what
+///   else the two apps hold (header of the probe of assumption `interface-list-of-other-app`); two pages of one name are two types;
+/// - an object that is not loaded: whether both apps mean one object is open, also when they write it alike.
 ///
 /// With an interface of a dependency app in `family` such a member is not reported. Without one it is when it is written alike.
 fn repeats(ws: &Workspace, family: &[usize], (i, a): (usize, &Sig), j: usize) -> bool {
@@ -256,14 +262,15 @@ fn same_across_apps(a: &Sig, b: &Sig) -> bool {
 }
 
 /// Whether interfaces of two apps in `family` declare one member the compiler's verdict is not known for (`repeats`): one with a
-/// page, or one with an object that is not loaded where an interface has both declarations. Nothing compares the others.
+/// page, or one with another object that is not loaded where an interface has both declarations. Nothing compares the others.
 pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool {
     let reaches = |k: usize, x: usize| k == x || ws.interface_bases(k).contains(&x);
     let joined = |i: usize, j: usize| family.iter().any(|&k| reaches(k, i) && reaches(k, j));
     let repeated = |a: &Sig, i: usize, j: usize| {
-        signatures(ws, j)
-            .iter()
-            .any(|b| same_across_apps(a, b) && (!(a.not_loaded || b.not_loaded) || joined(i, j)))
+        signatures(ws, j).iter().any(|b| match a.takes_page {
+            true => same_signature(a, b),
+            false => same_across_apps(a, b) && joined(i, j),
+        })
     };
     family.iter().any(|&i| {
         let members: Vec<Sig> = signatures(ws, i).into_iter().filter(Sig::undecided).collect();
@@ -275,11 +282,15 @@ pub(crate) fn repeats_undecided_member(ws: &Workspace, family: &[usize]) -> bool
 }
 
 /// AL0867: a procedure of interface `oi` that an interface of `closure` declares with the same name and parameter types
-/// (but see `repeats`).
+/// (but see `repeats`). Not for a member with a page where the two are of two apps: AL 18.1 compiles it in every file measured
+/// (a base, a list, a list of the other app; `Page`, `var` and `array` of it).
 fn redeclared(ws: &Workspace, oi: usize, closure: &[usize], at: usize, out: &mut Vec<Diagnostic>) {
     let file = ws.objects[oi].file;
     for mine in signatures(ws, oi) {
-        let hit = closure.iter().find(|&&b| repeats(ws, closure, (oi, &mine), b));
+        let compiles = |b: usize| mine.takes_page && ws.objects[oi].app != ws.objects[b].app;
+        let hit = closure
+            .iter()
+            .find(|&&b| !compiles(b) && repeats(ws, closure, (oi, &mine), b));
         if let Some(&b) = hit {
             push(
                 out,

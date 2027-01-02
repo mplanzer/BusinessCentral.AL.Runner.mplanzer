@@ -160,7 +160,9 @@ impl Session {
             && walks
             && let Some(step) = step_in_set(&read, forward)
         {
-            // Without a sign the caller marks a row that differs from the one next to the buffer's place.
+            // Without a sign the caller marks a row that differs from the one next to the buffer's place. That is all that is
+            // marked after a turn of the direction; a loop that goes on in one direction is marked as soon as `CalcFields`
+            // has changed the buffer.
             let onward = matches!(step, Step::Onward { .. });
             let as_pinned = match signed {
                 true => {
@@ -171,7 +173,7 @@ impl Session {
                         && !of_source
                         && read.rollbacks == self.rollbacks
                 }
-                false => untouched || !read.in_set,
+                false => untouched || !read.in_set || read.forward != forward,
             };
             if !as_pinned {
                 assume(if onward {

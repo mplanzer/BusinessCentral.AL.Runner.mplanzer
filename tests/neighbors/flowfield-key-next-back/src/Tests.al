@@ -65,6 +65,13 @@ codeunit 50100 "Neighbor NNB Tests"
         Check(false, 'set n1 p3:70 n-1 n-1 n1', '1H2 -1H1 0H1 1H2');
     end;
 
+    // The same answer as without this rule, so it stays without a mark (generated cases, Business Central 28.5).
+    [Test]
+    procedure BeforeTheFirstRowOfASet_ReadsNothing_SameAnswerAfterCalcFields()
+    begin
+        Check(false, 'set p1:70 calc n-1 n-1', '0H1 0H1');
+    end;
+
     [Test]
     procedure AfterFindFirstAndFindLast_ReadsNothing_FindFirst()
     begin

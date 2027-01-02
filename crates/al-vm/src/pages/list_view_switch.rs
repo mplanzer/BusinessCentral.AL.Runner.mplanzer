@@ -216,7 +216,10 @@ impl Session {
         }
         let mode = if edit { PageMode::Edit } else { PageMode::View };
         match row {
-            ListSwitchRow::Current => self.switch_mode_and_read(st, mode),
+            ListSwitchRow::Current => {
+                self.read_cursor_row_first(st)?;
+                self.switch_mode_and_read(st, mode)
+            }
             ListSwitchRow::Unread => {
                 assume(Assumption::TestPageRowReread);
                 self.switch_mode(st, mode)
@@ -227,6 +230,49 @@ impl Session {
                 Ok(v)
             }
         }
+    }
+
+    /// `TestPage.Close()` of a list the built-in View switched reads the row the client stands on, as the View did
+    /// (Remembers_OpenEdit_Day30_VP1C `C:[R29;]`), and nothing when that row was read last (Remembers_OpenEdit_Day1_VP1C `C:[]`).
+    pub(super) fn switched_list_reads_at_close(&mut self, st: &St, test_close: bool) -> Result<(), Signal> {
+        let switched = matches!(st.borrow().list_view, ListViewSwitch::InView | ListViewSwitch::EditBack);
+        if test_close && switched {
+            self.read_cursor_row_first(st)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The server call of the View or Edit on the list `st`: BC first reads the row the client stands on when the
+    /// page's OnAfterGetRecord ran for another row last, as after the step back of the open or after moves over rows held
+    /// (corpus-pr3359:"TP View Keeps Row"/Remembers_OpenEdit_Day30_VP1C `V:30[R30;F=30;R30;]`, NoFind_OpenEdit_Day1_N1VP2C
+    /// `V:2[R2;R2;]`), and not when it ran for that row (Remembers_OpenEdit_Day30_P20VP1C `V:10[F=10;R10;]`). The row
+    /// is read from the table (neighbor test Plain_ChangedThenView `R3new;R3new;`). A row with a typed value reads its old values there
+    /// before BC saves it, which is not modelled, and a row that is gone takes another path: no read for both, as before. Nor on a
+    /// page with `Editable = false`, where BC ends the test (neighbor test Locked_ViewAtOpen).
+    fn read_cursor_row_first(&mut self, st: &St) -> Result<(), Signal> {
+        let lags = |key: &[Value]| {
+            let s = st.borrow();
+            (s.opened_by_test || (s.modal && !s.lookup))
+                && s.cursor == Cursor::Row
+                && !s.draft
+                && !s.dirty
+                && s.agr_row.as_ref().is_some_and(|k| !Self::same_key(k, key))
+        };
+        let rec = self.page_rec(st);
+        let key = self.row_key(&rec)?;
+        if !lags(&key) || self.says_editable_false(st) {
+            return Ok(());
+        }
+        let Some(at) = st.borrow().window.iter().position(|w| Self::same_key(&w.key, &key)) else {
+            return Ok(());
+        };
+        let Some(stored) = self.stored_row(&rec)? else {
+            return Ok(());
+        };
+        st.borrow_mut().window[at].stored = stored;
+        assume(Assumption::ListViewReadsCursorRowFirst);
+        self.read_held_row(st, at)
     }
 
     /// Whether `st` is the list of corpus PR 1467 (merged; testpage/lifecycle/ReopenAfterListModeSwitch.al, measured on a local BC

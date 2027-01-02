@@ -311,10 +311,16 @@ impl Session {
     /// Then OnNextRecord(-1) and the read of each row until it answers 0. Returns the rows read, the first row of the view first.
     fn step_up_from_the_rows_held(&mut self, st: &St, at: usize, held: HeldAbove) -> Result<Vec<WindowRow>, Signal> {
         let rec = self.page_rec(st);
-        if at > 0 {
+        // After a View the page read the cursor row last (corpus-pr3359:"TP View Keeps Row"/Follows_OpenEdit_Day30_VFC
+        // `F:true:1[R10;N-1:-1;...]`).
+        let read_last =
+            |s: &PageState, at: usize| s.agr_row.as_ref().is_some_and(|k| Self::same_key(k, &s.window[at].key));
+        if at > 0 && !read_last(&st.borrow(), at) {
             self.read_held_row(st, at)?;
         }
-        if at > 0 || !held.top_read_last {
+        // Follows_OpenEdit_Day30_VP20P1C `P1:false:10[R10;N-1:-1;...]`: the row the View read, not the top row, was the last.
+        let other_last = st.borrow().agr_row.is_some() && !read_last(&st.borrow(), 0);
+        if at > 0 || !held.top_read_last || other_last {
             self.read_held_row(st, 0)?;
         }
         let mut new_rows = Vec::new();

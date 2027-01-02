@@ -796,6 +796,69 @@ codeunit 94677 "LT ImplOff Tests"
     Subtype = Test;
     TestPermissions = Disabled;
 
+    // First: on main the tests after one with a refused report carry a mark for it.
+    [Test]
+    procedure ImplicitWithOff_Page_ActionTrigger_RunsTheOwn()
+    // CLAIM: in the OnAction trigger: what runs when the record and the page both have the name.
+    var
+        Row: Record "LT ImplWith Row";
+        Caller: TestPage "LT ImplOff Page";
+    begin
+        Initialize();
+
+        Row.Insert();
+        Caller.OpenEdit();
+        Caller.FromAction.Invoke();
+
+        Assert.AreEqual('own', Caller.FromValidate.Value(), 'ActionTrigger');
+    end;
+
+    [Test]
+    procedure ImplicitWithOff_Page_ControlExpression_RunsTheOwn()
+    // CLAIM: in the source expression of a control: what runs when the record and the page both have the name.
+    var
+        Row: Record "LT ImplWith Row";
+        Caller: TestPage "LT ImplOff Page";
+    begin
+        Initialize();
+
+        Row.Insert();
+        Caller.OpenEdit();
+
+        Assert.AreEqual('own', Caller.FromExpression.Value(), 'ControlExpression');
+    end;
+
+    [Test]
+    procedure ImplicitWithOff_Page_ControlTrigger_RunsTheOwn()
+    // CLAIM: in the OnValidate trigger of a control: what runs when the record and the page both have the name.
+    var
+        Row: Record "LT ImplWith Row";
+        Caller: TestPage "LT ImplOff Page";
+    begin
+        Initialize();
+
+        Row.Insert();
+        Caller.OpenEdit();
+        Caller.FromValidate.SetValue('x');
+
+        Assert.AreEqual('own', Caller.FromValidate.Value(), 'ControlTrigger');
+    end;
+
+    [Test]
+    procedure ImplicitWithOff_Page_PageTrigger_RunsTheOwn()
+    // CLAIM: in the OnAfterGetRecord trigger: what runs when the record and the page both have the name.
+    var
+        Row: Record "LT ImplWith Row";
+        Caller: TestPage "LT ImplOff Page";
+    begin
+        Initialize();
+
+        Row.Insert();
+        Caller.OpenEdit();
+
+        Assert.AreEqual('own', Caller.FromTrigger.Value(), 'PageTrigger');
+    end;
+
     [Test]
     procedure ImplicitWithOff_OnRun_Call_RunsTheOwn()
     // CLAIM: in OnRun, a call: what runs when the record and the object both have the name.
@@ -2190,68 +2253,6 @@ codeunit 94677 "LT ImplOff Tests"
         Xml := SaveAsXml(Caller);
 
         Assert.AreEqual('1000', ValueOf(Xml, 'SystemFunction'), 'SystemFunction');
-    end;
-
-    [Test]
-    procedure ImplicitWithOff_Page_ControlExpression_RunsTheOwn()
-    // CLAIM: in the source expression of a control: what runs when the record and the page both have the name.
-    var
-        Row: Record "LT ImplWith Row";
-        Caller: TestPage "LT ImplOff Page";
-    begin
-        Initialize();
-
-        Row.Insert();
-        Caller.OpenEdit();
-
-        Assert.AreEqual('own', Caller.FromExpression.Value(), 'ControlExpression');
-    end;
-
-    [Test]
-    procedure ImplicitWithOff_Page_PageTrigger_RunsTheOwn()
-    // CLAIM: in the OnAfterGetRecord trigger: what runs when the record and the page both have the name.
-    var
-        Row: Record "LT ImplWith Row";
-        Caller: TestPage "LT ImplOff Page";
-    begin
-        Initialize();
-
-        Row.Insert();
-        Caller.OpenEdit();
-
-        Assert.AreEqual('own', Caller.FromTrigger.Value(), 'PageTrigger');
-    end;
-
-    [Test]
-    procedure ImplicitWithOff_Page_ControlTrigger_RunsTheOwn()
-    // CLAIM: in the OnValidate trigger of a control: what runs when the record and the page both have the name.
-    var
-        Row: Record "LT ImplWith Row";
-        Caller: TestPage "LT ImplOff Page";
-    begin
-        Initialize();
-
-        Row.Insert();
-        Caller.OpenEdit();
-        Caller.FromValidate.SetValue('x');
-
-        Assert.AreEqual('own', Caller.FromValidate.Value(), 'ControlTrigger');
-    end;
-
-    [Test]
-    procedure ImplicitWithOff_Page_ActionTrigger_RunsTheOwn()
-    // CLAIM: in the OnAction trigger: what runs when the record and the page both have the name.
-    var
-        Row: Record "LT ImplWith Row";
-        Caller: TestPage "LT ImplOff Page";
-    begin
-        Initialize();
-
-        Row.Insert();
-        Caller.OpenEdit();
-        Caller.FromAction.Invoke();
-
-        Assert.AreEqual('own', Caller.FromValidate.Value(), 'ActionTrigger');
     end;
 
     local procedure Initialize()

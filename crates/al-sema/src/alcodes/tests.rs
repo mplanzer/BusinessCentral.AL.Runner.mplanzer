@@ -2879,6 +2879,7 @@ mod handler_functions_char;
 mod interface_extends;
 mod internals_grant;
 mod keyword_member_names;
+mod keyword_namespace_names;
 mod keyword_option_members;
 mod keyword_section_names;
 mod keyword_variable_names;

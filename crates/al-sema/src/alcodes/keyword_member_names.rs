@@ -26,7 +26,7 @@ use al_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, ast};
 /// The words the AL compilers reject as an unquoted member name. Of 99 words measured as a record field written and read
 /// through a record variable, and as an enum value after `::` on an enum variable, the same 32 give AL0107 at the word; the
 /// other 67 compile (`local`, `key`, `area`, `value`, `page`, ...).
-const MEMBER_KEYWORDS: [&str; 32] = [
+pub(super) const MEMBER_KEYWORDS: [&str; 32] = [
     "and",
     "asserterror",
     "begin",

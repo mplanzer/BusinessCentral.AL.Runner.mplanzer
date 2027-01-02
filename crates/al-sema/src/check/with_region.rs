@@ -444,7 +444,8 @@ impl<'a> Checker<'a> {
             }
             return Some(e);
         }
-        self.implicit_record_after_with(sc, node, n)
+        self.implicit_record_or_own(sc, node, n);
+        None
     }
 
     /// Notes that statement `w` supplies the name at `node`, where it means the candidates `cs`.

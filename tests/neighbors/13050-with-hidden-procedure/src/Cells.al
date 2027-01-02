@@ -1116,18 +1116,6 @@ codeunit 94657 "LT WithHid Tests"
     end;
 
     [Test]
-    procedure With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst()
-    // CLAIM: the implicit record of OnRun has a public procedure of the name, and the codeunit one too.
-    var
-        Visible: Record "LT WithHid Public";
-    begin
-        Visible.Input := 4;
-        Codeunit.Run(Codeunit::"LT WithHid On Run", Visible);
-
-        Assert.AreEqual(4, Visible."Stored Result", 'Codeunit_OnRunWithTableNo_ImplicitRecordFirst');
-    end;
-
-    [Test]
     procedure With_Hidden_Codeunit_InternalOfOtherApp_CallsOwn()
     // CLAIM: an internal procedure of an app that grants nothing is passed over, a public one is a member.
     var
@@ -1179,18 +1167,6 @@ codeunit 94657 "LT WithHid Tests"
     end;
 
     [Test]
-    procedure With_Hidden_Page_ImplicitRecordFirst()
-    // CLAIM: the source record of the page has a public procedure of the name, and the page one too.
-    var
-        CallerPage: Page "LT WithHid Page";
-        Other: Record "LT WithHid Other";
-    begin
-        Other.Input := 3;
-
-        Assert.AreEqual(4, CallerPage.CalculateImplicit(Other), 'Page_ImplicitRecordFirst');
-    end;
-
-    [Test]
     procedure With_Hidden_Report_CallsOwn()
     // CLAIM: a procedure in a report calls the one of the report.
     var
@@ -1238,6 +1214,40 @@ codeunit 94679 "LT WithHid Function Result"
         Twin.Input := 2;
 
         Assert.AreEqual(1, Row.FunctionResult(), 'SameTable_FunctionResult_RunsOnCurrentRecord');
+    end;
+
+    var
+        Assert: Codeunit "NB Assert";
+}
+
+// On their own: the branch refuses them.
+codeunit 94678 "LT WithHid Implicit Record"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+
+    [Test]
+    procedure With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst()
+    // CLAIM: the implicit record of OnRun has a public procedure of the name, and the codeunit one too.
+    var
+        Visible: Record "LT WithHid Public";
+    begin
+        Visible.Input := 4;
+        Codeunit.Run(Codeunit::"LT WithHid On Run", Visible);
+
+        Assert.AreEqual(4, Visible."Stored Result", 'Codeunit_OnRunWithTableNo_ImplicitRecordFirst');
+    end;
+
+    [Test]
+    procedure With_Hidden_Page_ImplicitRecordFirst()
+    // CLAIM: the source record of the page has a public procedure of the name, and the page one too.
+    var
+        CallerPage: Page "LT WithHid Page";
+        Other: Record "LT WithHid Other";
+    begin
+        Other.Input := 3;
+
+        Assert.AreEqual(4, CallerPage.CalculateImplicit(Other), 'Page_ImplicitRecordFirst');
     end;
 
     var

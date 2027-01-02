@@ -9,7 +9,7 @@
 //! corpus-pr3316:"LT WithAmb"/With_HiddenProcedureOfOtherTable_CallsTheCallersProcedure; the neighbors are in
 //! tests/neighbors/13050-with-hidden-procedure). Assumption `with-hidden-procedure` until they are in the pin.
 //!
-//! Entry points: `Checker::accessible_in_with`, `Checker::implicit_record_after_with`, `Checker::hidden_with_member`.
+//! Entry points: `Checker::accessible_in_with`, `Checker::implicit_record_or_own`, `Checker::hidden_with_member`.
 use super::with_region::With;
 use super::*;
 use al_builtins::assumptions::Assumption;
@@ -127,26 +127,38 @@ impl Checker<'_> {
                 .all(|c| matches!(c.target, Res::Proc { object, .. } if object == sc.oi))
     }
 
-    /// The procedures `name` of the implicit record of a page or of the OnRun of a codeunit with TableNo, for a name that a
-    /// `with` statement inside passed over: that record is the outermost `with`
-    /// (corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst,
-    /// corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_ImplicitRecordFirst).
-    pub(super) fn implicit_record_after_with(&mut self, sc: &Scope, node: &SyntaxNode, name: &str) -> Option<E> {
+    /// AR1006, and the lowering refuses the call: a name that a `with` statement passed over, in a page or in the OnRun of
+    /// a codeunit with TableNo, where both the implicit record and the object have a procedure of it. The implicit record's
+    /// runs (corpus-pr3316:"LT WithHid Tests"/With_Hidden_Codeunit_OnRunWithTableNo_ImplicitRecordFirst,
+    /// corpus-pr3316:"LT WithHid Tests"/With_Hidden_Page_ImplicitRecordFirst), unless the app has the feature NoImplicitWith
+    /// or the code stands after `#pragma implicitwith disable`, which the checker does not read.
+    pub(super) fn implicit_record_or_own(&mut self, sc: &Scope, node: &SyntaxNode, name: &str) {
         let on_page = matches!(self.ws.objects[sc.oi].kind, ObjKind::Page | ObjKind::PageExtension);
         if !(sc.rec_unqualified && (on_page || sc.codeunit_on_run)) || !self.passed_over.holds(sc.file, node) {
-            return None;
+            return;
         }
         let Some(Ty::Record { table, .. }) = &sc.rec else {
-            return None;
+            return;
         };
-        let ti = self.resolve(sc, ObjKind::Table, table)?;
-        let mut cs: Vec<Cand> = self.members[ti]
+        let Some(ti) = self.resolve(sc, ObjKind::Table, table) else {
+            return;
+        };
+        let of_record: Vec<Cand> = self.members[ti]
             .procedures_named(name)
             .iter()
             .map(|p| proc_cand(p))
             .collect();
-        cs.retain(|c| !self.hidden_from(sc, ti, c));
-        (!cs.is_empty()).then_some(E::Callable(cs))
+        let own = !self.members[sc.oi].procedures_named(name).is_empty() || !self.base_proc_cands(sc, name).is_empty();
+        if own && of_record.iter().any(|c| !self.hidden_from(sc, ti, c)) {
+            self.diag(
+                sc,
+                node,
+                "AR1006",
+                format!(
+                    "`{name}` in a with statement is a procedure of the implicit record and of the object: which one runs depends on NoImplicitWith, which is not read"
+                ),
+            );
+        }
     }
 
     /// The hidden procedure `name` of a `with` statement around `node`, for a name that means nothing else. BC reports

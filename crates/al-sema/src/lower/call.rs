@@ -582,6 +582,7 @@ impl Lowerer<'_> {
                     // A page or report extension calling a procedure of the page or report it extends.
                     None if self.base_object().is_some_and(|(b, _, _)| b == object) => {
                         self.base_call_allowed(object, routine)?;
+                        self.report_item_same_name_refusal(node)?;
                         Some(Box::new(ir::Expr::BaseInstance))
                     }
                     // A table extension calling its table's procedure: on the same Rec.

@@ -5,4 +5,4 @@ caller	rule
 code	rule
 form of the call	rule
 subject	rule
-what has the name next	cells	own procedure|outer with|implicit record|global variable|local variable|own field|built-in of the record|system function|public overload
+what has the name next	cells	own procedure|outer with|global variable|local variable|own field|built-in of the record|system function|public overload

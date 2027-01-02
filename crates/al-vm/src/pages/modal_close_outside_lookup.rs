@@ -40,7 +40,8 @@ pub(super) fn run_form_measured(s: &PageState) -> bool {
 }
 
 impl Session {
-    /// The `RunModal` that runs now is compiled in the method body of the innermost running `asserterror`: the call depth of that
+    /// The `RunModal` (or `Page.Run`, `page_run_close.rs`) that runs now is compiled in the method body of the innermost
+    /// running `asserterror`: the call depth of that
     /// asserterror (`tx.assert_frames`) is the depth now. The statement form does not matter, a call one or more frames below
     /// does (corpus PR 2352 `NoLookup_*_Refused`; corpus PR 2390 ModalFormsStatement.al, 45 statement forms).
     pub(super) fn run_modal_asserted(&self) -> bool {
@@ -203,7 +204,7 @@ impl Session {
                         "The message shown for an error of OnQueryClosePage",
                     )?;
                     self.hold_error((*e).clone())?;
-                    let raised = self.raised_by_query_code_error(e)?;
+                    let raised = self.raised_by_query_code_error(e, st.borrow().modal)?;
                     self.pages.walk_raised = Some(*raised);
                     return Ok(false);
                 }
@@ -242,11 +243,16 @@ impl Session {
     /// What RunModal raises for error `e` of query-close code: its text is shown as a Message first, and without a
     /// MessageHandler the unhandled Message is raised instead. `Error('')` shows nothing. An unhandled Confirm shows
     /// nothing and is raised with code TestWrapped.
-    fn raised_by_query_code_error(&mut self, e: Box<AlError>) -> Result<Box<AlError>, Signal> {
+    fn raised_by_query_code_error(&mut self, e: Box<AlError>, modal: bool) -> Result<Box<AlError>, Signal> {
         if is_empty_error(&e) {
             return Ok(e);
         }
-        if self.unhandled_ui_is(&e, crate::ui::UiKind::Confirm) {
+        // A page of Page.Run (corpus PR 3353, CemRunEndsTests.al): an unhandled Message too, and an error a dialog handler raised
+        // in the trigger comes out as it is.
+        if !modal && e.code.starts_with("TestWrapped") {
+            return Ok(e);
+        }
+        if self.unhandled_ui_is(&e, crate::ui::UiKind::Confirm) || !modal && e.code == "MissingUIHandler" {
             let mut wrapped = e;
             wrapped.code = "TestWrapped".into();
             return Ok(wrapped);

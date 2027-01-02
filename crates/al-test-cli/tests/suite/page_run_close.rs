@@ -326,11 +326,18 @@ const PINNED: Shape = Shape {
 
 /// The outcome of the test: `run` the page (a case of `TryRun`), with the error `source` switched on and the handler in `mode`.
 fn outcome(shape: Shape, handlers: &str, run: &str, source: &str, mode: u32) -> Outcome {
+    let o = al_testkit::outcomes_in(&al_source(shape, handlers, run, source, mode), "RV Tests");
+    assert_eq!(o.len(), 1, "{o:?}");
+    o[0].1.clone()
+}
+
+/// The AL of `outcome`.
+fn al_source(shape: Shape, handlers: &str, run: &str, source: &str, mode: u32) -> String {
     let modify_call = match shape.modify_call {
         "" => "Cfg.ModRec(Rec.Name);",
         call => call,
     };
-    let src = FIXTURE
+    FIXTURE
         .replace("/*TABLE-PROPS*/", shape.table_props)
         .replace("/*CARD-MODIFY-CALL*/", modify_call)
         .replace("/*CARD-PROPS*/", shape.props)
@@ -345,10 +352,7 @@ fn outcome(shape: Shape, handlers: &str, run: &str, source: &str, mode: u32) -> 
         .replace("/*HANDLERS*/", handlers)
         .replace("/*RUN*/", run)
         .replace("/*SOURCE*/", source)
-        .replace("/*MODE*/", &mode.to_string());
-    let o = al_testkit::outcomes_in(&src, "RV Tests");
-    assert_eq!(o.len(), 1, "{o:?}");
-    o[0].1.clone()
+        .replace("/*MODE*/", &mode.to_string())
 }
 
 /// The pinned card run by `Page.Run(Id, Rec)`.
@@ -373,8 +377,6 @@ const ON_CLOSE_PAGE_REFUSED: &str =
 /// main's refusal of a failed save at the platform's close of a page that is not modal.
 const SAVE_REFUSED: &str =
     "an error raised while the page saved its edited row as the platform closed it after the handler returned";
-/// The module's refusal after a handler error.
-const HANDLER_ERROR_CLOSE_REFUSED: &str = "a page left open by a PageHandler that raised an error, whose close then";
 
 // The pinned cells on the pages of the pinned shape (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_ClosePageError CardStaticRun_HandlerReturns_ClosePageError,
 // corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_ClosePageConfirmUnhandled _HandlerReturns_ClosePageConfirmUnhandled, corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerReturns_QueryCloseError _HandlerReturns_QueryCloseError, corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerEditReturns_QueryCloseError _HandlerEditReturns_QueryCloseError,
@@ -904,7 +906,7 @@ fn other_error_sources_keep_mains_outcome() {
 }
 
 // Other pages, runs and rows than the cells measure keep main's outcome: a Worksheet, a List by a Page variable, a NavigatePage
-// by `Page.Run(Id, Rec)`, a failed save on a Card by a Page variable or a List, a typed value on a List, a typed value before the handler's error.
+// by `Page.Run(Id, Rec)`, a typed value before the handler's error.
 #[test]
 fn other_pages_runs_and_rows_keep_mains_outcome() {
     main_gives(
@@ -930,16 +932,6 @@ fn other_pages_runs_and_rows_keep_mains_outcome() {
         "c-confirm",
         0,
         &refused(ON_CLOSE_PAGE_REFUSED),
-    );
-    main_gives(PINNED, "CardH", "card-var", "m-error", 6, &refused(SAVE_REFUSED));
-    main_gives(PINNED, "ListH", "list", "m-error", 6, &refused(SAVE_REFUSED));
-    main_gives(
-        PINNED,
-        "ListH",
-        "list",
-        "q-error",
-        6,
-        "error=MissingUIHandler|Unhandled UI: Message RV query error log=H; M EDIT; T-mod EDIT; Q OK;  others=0 name=EDIT",
     );
     main_gives(
         PINNED,
@@ -1018,6 +1010,29 @@ fn what_happens_beside_the_close_changes_no_cell() {
             "none",
             3,
             "error=TestActionNotFound|The built-in action = Cancel is not found on the page. log=H; Q OK; C; C-done;  others=0 name=one",
+        ),
+        // A typed value: CardVarRun_EditReturns_ModifyRecordError_Nothing, ListRun_EditReturns_ModifyRecordError_Nothing,
+        // ListRun_EditReturns_QueryError_Nothing.
+        (
+            "CardH",
+            "card-var",
+            "m-error",
+            6,
+            "returned log=H; M EDIT;  others=0 name=one",
+        ),
+        (
+            "ListH",
+            "list",
+            "m-error",
+            6,
+            "returned log=H; M EDIT;  others=0 name=one",
+        ),
+        (
+            "ListH",
+            "list",
+            "q-error",
+            6,
+            "returned log=H; M EDIT; T-mod EDIT; Q OK;  others=0 name=EDIT",
         ),
         // CardRun_Returns_QueryError_Message, CardRun_Ok_QueryError_Message, CardRun_Ok_CloseError_Message, CardRun_Error_NoError_Message.
         (
@@ -1109,15 +1124,57 @@ fn other_save_errors_keep_mains_refusal() {
     main_gives(PINNED, "CardH", "card", "m-testfield", 6, &refused(SAVE_REFUSED));
     main_gives(PINNED, "CardH", "card", "m-write-error", 6, &refused(SAVE_REFUSED));
 }
-// The handler raised its error on a page and run of the pins: the platform asks the close, as BC does
-// (corpus:"CEM Page Handler Tests"/CardStaticRun_HandlerError_NoError CardStaticRun_HandlerError_NoError `log` `Q-card OK; C-card;`). main asked no close there. A
-// close that then fails outside the pinned cells, is refused by OnQueryClosePage or writes is not pinned: refused.
+// After an error of the handler the page closes, whatever its triggers do, and a procedure's caller gets the handler's error
+// (corpus PR 3353, CemRunEndsTests.al, `CardRun_Error_<ending>_ViaCodeunit`): an unhandled Message in OnClosePage, a refused
+// close, an unhandled Confirm in OnQueryClosePage, a write, a Commit.
 #[test]
-fn a_handler_error_then_an_unpinned_close_on_a_pinned_page_is_refused() {
-    refused_with(&card("c-message", 2), ON_CLOSE_PAGE_REFUSED);
-    refused_with(&card("q-veto", 2), HANDLER_ERROR_CLOSE_REFUSED);
-    refused_with(&card("q-confirm", 2), HANDLER_ERROR_CLOSE_REFUSED);
-    refused_with(&card("c-write-only", 2), HANDLER_ERROR_CLOSE_REFUSED);
+fn after_a_handler_error_the_page_closes_whatever_its_triggers_do() {
+    let error = "error=Dialog|RV handler error log=H; Q OK;";
+    for (source, rest) in [
+        ("c-message", " C;  others=0 name=one"),
+        ("q-veto", "  others=0 name=one"),
+        ("q-confirm", "  others=0 name=one"),
+        ("c-write-only", " C; C-done;  others=1 name=one"),
+        ("q-commit", "  others=0 name=one"),
+    ] {
+        assert_eq!(card(source, 2), obs(&format!("{error}{rest}")), "{source}");
+    }
+}
+
+// The error a close raised after the handler's ends with its test: the next test of the codeunit reads its own error.
+#[test]
+fn the_error_of_a_close_does_not_reach_the_next_test() {
+    let tests = r#"[Test] [HandlerFunctions('CardH')]
+    procedure A()
+    var R: Record "RV Row";
+    begin
+        R.DeleteAll(); R.Code := 'R1'; R.Name := 'one'; R.Insert(); Commit();
+        Cfg.Set('q-veto', 2);
+        R.SetRange("Code", 'R1');
+        asserterror Page.Run(Page::"RV Card", R);
+        /*READ*/
+    end;
+    [Test]
+    procedure B()
+    begin
+        asserterror Error('RV next');
+        Error('OBS %1|%2', GetLastErrorCode(), GetLastErrorText());
+    end;
+    [TryFunction]
+    local procedure TryRun("#;
+    let src =
+        al_source(PINNED, "CardH", "card", "none", 0).replace("[TryFunction]\n    local procedure TryRun(", tests);
+    for (read, a) in [
+        ("", Outcome::Pass),
+        (
+            "Error('OBS %1|%2', GetLastErrorCode(), GetLastErrorText());",
+            obs("FormCloseNotAllowed|The page cannot be closed at this time."),
+        ),
+    ] {
+        let o = al_testkit::outcomes_in(&src.replace("/*READ*/", read), "RV Tests");
+        let of = |name: &str| o.iter().find(|(n, _)| n == name).map(|(_, o)| o.clone());
+        assert_eq!((of("A"), of("B")), (Some(a), Some(obs("Dialog|RV next"))), "{o:?}");
+    }
 }
 
 // The save of the typed value fails at OK in the handler of the pinned card: BC logs neither close trigger and `Page.Run`
@@ -1196,9 +1253,6 @@ fn a_commit_in_the_close_keeps_mains_outcome() {
         0,
         "error=MissingUIHandler|Unhandled UI: Message RV query after commit log=H; Q OK;  others=0 name=one",
     );
-    // After a handler error the close triggers run before the Commit in OnQueryClosePage is seen: main's outcome (no close)
-    // cannot be given any more, so it is refused as every close outside the cells after a handler error.
-    refused_with(&card("q-commit", 2), HANDLER_ERROR_CLOSE_REFUSED);
     main_gives(
         MOD_VAR,
         "CardH",

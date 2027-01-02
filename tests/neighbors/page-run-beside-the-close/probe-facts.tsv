@@ -34,7 +34,7 @@ what the handler does before the close	writes after it typed a value	corpus-pr33
 what the handler does before the close	runs another page	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_NestedPage
 the page's row at the close of a typed value	as the page read it	corpus-pr3353:"CEM Run Beside Tests"/CardRun_EditReturns_QueryError_InsertOther
 write pending before the run	of another row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_WriteBeforeRun
-write pending before the run	of the page's row	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_ModifyOwnBefore
+write pending before the run	of the page's row	corpus-pr3353:"CEM Run Beside Own Row Tests"/CardRun_Error_QueryError_ModifyOwnBefore
 write pending before the run	no	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
 kind of a further handler the test binds	none	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_InsertOther
 kind of a further handler the test binds	ConfirmHandler	corpus-pr3353:"CEM Run Beside Tests"/CardRun_Error_QueryError_Confirm
@@ -58,3 +58,24 @@ reader of the last error	GetLastErrorCode	corpus-pr3353:"CEM Run Beside Tests"/C
 reader of the last error	GetLastErrorCallStack	NOT MEASURED not read
 reader of the last error	GetLastErrorObject	NOT MEASURED not read
 reader of the last error	GetLastErrorText(true)	NOT MEASURED not read
+how the close triggers end after an error of the handler	refuses the close	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryFalse_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage raises TestField	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryTestField_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage raises an empty error	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryEmptyError_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage writes	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryWrites_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage writes and raises	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryWritesThenError_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage commits	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryCommits_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage asks a Confirm	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirm_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage asks a Confirm and refuses	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirmFalse_Nothing
+how the close triggers end after an error of the handler	OnQueryClosePage shows a message	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryMessage_Nothing
+how the close triggers end after an error of the handler	OnClosePage raises TestField	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseTestField_Nothing
+how the close triggers end after an error of the handler	OnClosePage raises an empty error	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseEmptyError_Nothing
+how the close triggers end after an error of the handler	OnClosePage raises an ErrorInfo	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseErrorInfo_Nothing
+how the close triggers end after an error of the handler	OnClosePage writes	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseWrites_Nothing
+how the close triggers end after an error of the handler	OnClosePage writes and raises	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseWritesThenError_Nothing
+how the close triggers end after an error of the handler	OnClosePage commits	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseCommits_Nothing
+how the close triggers end after an error of the handler	OnClosePage shows a message	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseMessage_Nothing
+how the close triggers end after an error of the handler	OnClosePage asks a StrMenu	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_CloseStrMenu_Nothing
+what the dialog handler of a close trigger does after an error of the handler	is not bound	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirm_Nothing
+what the dialog handler of a close trigger does after an error of the handler	answers	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirm_Nothing_ConfirmAnswered
+what the dialog handler of a close trigger does after an error of the handler	writes	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirm_Nothing_ConfirmWrites
+what the dialog handler of a close trigger does after an error of the handler	raises	corpus-pr3353:"CEM Run Ends Tests"/CardRun_Error_QueryConfirm_Nothing_ConfirmRaises

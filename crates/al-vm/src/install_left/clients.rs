@@ -103,10 +103,6 @@ pub(crate) fn pages_as_new(p: &PageClients, weaks: Weaks) -> bool {
         measured_close_walk,
         closing_after_handler,
         walk_raised,
-        // Emptied before the close that sets it; install code runs no page a handler answers.
-        dropped_close_error: _,
-        // Emptied when the next page is run and when an error is caught.
-        close_error_raised_last: _,
         close_save_error,
         set_value_insert_error,
         close_save_raised_in,

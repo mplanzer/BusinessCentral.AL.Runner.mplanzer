@@ -814,11 +814,6 @@ pub(crate) struct PageClients {
     /// The next close is the one asked for a page its handler left open; taken by `close_with` (`pages/part_filled_before_read.rs`).
     pub(crate) closing_after_handler: bool,
     pub(crate) walk_raised: Option<al_builtins::native::AlError>,
-    /// The error of a close trigger that the close after a PageHandler's error dropped (`pages/page_run_close.rs`).
-    pub(crate) dropped_close_error: Option<al_builtins::native::AlError>,
-    /// The error raised last in that close, with the number of routines running where the page was run; taken by the
-    /// `asserterror` that catches the handler's error (`pages/page_run_close.rs` `error_raised_last`).
-    pub(crate) close_error_raised_last: Option<(usize, al_builtins::native::AlError)>,
     /// The AL Error the save of the close running now failed with (`pages/close_save_failed.rs`,
     /// `pages/modal_close_save_error.rs`).
     pub(crate) close_save_error: Option<al_builtins::native::AlError>,

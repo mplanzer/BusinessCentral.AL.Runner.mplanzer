@@ -9,6 +9,7 @@ use super::part_new_row_update::{NewLineStart, NewRowUpdate};
 use super::part_reload_reads::Reread;
 use super::provider_hidden::ProviderPass;
 use super::runobject::HostFlowFilter;
+use super::state::FactboxView;
 use super::*;
 use al_builtins::filter::{FieldFilter, FilterExpr};
 use al_builtins::page_op::PageMethod;
@@ -189,7 +190,9 @@ impl Session {
     pub(super) fn set_part_modes(&mut self, st: &St, mode: PageMode) {
         let parts = st.borrow().parts.clone();
         for (_, child) in parts {
-            child.borrow_mut().mode = mode;
+            if child.borrow().factbox_view == FactboxView::No {
+                child.borrow_mut().mode = mode;
+            }
             self.set_part_modes(&child, mode);
         }
     }
@@ -661,7 +664,8 @@ impl Session {
                             && (self.declares(child, "onfindrecord") || self.declares(child, "onnextrecord")))
                     .then_some(false)
                     // A part linked through a Provider whose row did not change keeps what it shows (see `keeps_provider_link`).
-                    .or_else(|| (has_provider(*i) && self.link_by_fields_only(st, *i)).then_some(true));
+                    .or_else(|| (has_provider(*i) && self.link_by_fields_only(st, *i)).then_some(true))
+                    .or_else(|| (how != Sync::Plain && child.borrow().factbox_view != FactboxView::No).then_some(true));
                     if matches!(how, Sync::Move { .. } | Sync::GoToKeyMoved | Sync::HostRows) {
                         self.note_held_row(child);
                     }
@@ -1296,6 +1300,7 @@ impl Session {
             s.update_reread_no_row = false;
         }
         self.part_rec_back_to_open_row(host, control, child, open_row)?;
+        self.settle_factbox_mode(host, control, child)?;
         let mode = child.borrow().mode;
         // The refill runs the CaptionClass expressions with its first row only (corpus:"LT QD CaptionClass Areas"/QO_Doc_OpenEdit_HostSteps, corpus:"LT QD CaptionClass Areas"/QO_Doc_OpenNew
         // QO_Doc_OpenEdit_HostSteps `host_next = rest=70@3;71@3;`, `host_next_exprA = Line 3`).

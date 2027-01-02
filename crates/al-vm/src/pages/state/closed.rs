@@ -318,6 +318,7 @@ closed_check! {
     gone_view_list: !*gone_view_list,
     gone_temp_list: !*gone_temp_list,
     failed_link: failed_link.is_none(),
+    factbox_view: *factbox_view == FactboxView::No,
     link_reopen: *link_reopen == LinkReopen::No,
     link_flow_unfiltered: !*link_flow_unfiltered,
     settled_first_row: !*settled_first_row,

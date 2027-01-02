@@ -23,6 +23,7 @@ mod close;
 mod closed;
 mod control_onvalidate;
 mod editable_left;
+mod factbox_view;
 mod failed_link;
 mod list_view;
 mod lookup_left;
@@ -43,6 +44,7 @@ pub use caption_set::CaptionSet;
 pub use close::{CloseOutcome, EarlierRecord, OwnSetRecord, RowGoneBy, ShownRow, veto_error};
 pub use control_onvalidate::{ControlOnValidate, CurrPageSave, RecCall};
 pub use editable_left::{EditableLeft, LeftValue};
+pub use factbox_view::FactboxView;
 pub use failed_link::{FailedLink, FailedLinkScope, LinkReopen};
 pub use list_view::ListViewSwitch;
 pub use lookup_left::LookupLeft;
@@ -1258,6 +1260,8 @@ pub struct PageState {
     pub gone_temp_list: bool,
     /// The link values of the page's parts that failed their validation (`open/failed_link.rs`).
     pub failed_link: Option<FailedLink>,
+    /// See `FactboxView`, on the part.
+    pub factbox_view: FactboxView,
     /// See `LinkReopen`, on the part.
     pub link_reopen: LinkReopen,
     /// A `field()` entry of the part's link passed no filter, the host having none on its FlowFilter (`Session::link_filters`).

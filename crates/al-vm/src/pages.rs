@@ -345,6 +345,7 @@ mod control_as;
 mod expr_set_value;
 mod ext_column_visible;
 mod ext_validate_part_reads;
+mod factbox_opens_for_view;
 mod factbox_part_editable;
 mod failed_step_blank;
 mod fn_controls;

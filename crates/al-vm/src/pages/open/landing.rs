@@ -357,7 +357,10 @@ impl Session {
         // The measured unlinked ListParts read their rows on such a host (`unlinked_part.rs`; corpus PR 2072
         // OpenFirstRowWhich.al:989, corpus PR 2107 NoRowHostNeighbors.al); opened for edit they are not served.
         let unlinked_reads = (view_host_no_row || edit_host_no_row) && self.unlinked_part_reads(st)?;
-        let host_shows_no_row = (view_host_no_row && !unlinked_reads) || edit_host_no_row;
+        // Any other part without a link reads its rows there as on a host with a row (`lone_part.rs`).
+        let lone_part = view_host_no_row && !unlinked_reads && self.lone_part_reads(st);
+        let unlinked_reads_any = unlinked_reads || lone_part;
+        let host_shows_no_row = (view_host_no_row && !unlinked_reads_any) || edit_host_no_row;
         // It is asked at every landing, as an open that is not served (OpenEdit and OpenNew too) marks the part's log.
         if !unlinked_reads {
             self.note_unserved_open(st)?;
@@ -376,6 +379,9 @@ impl Session {
             self.find_at_open(st, which, forward)?
         };
         if let Some(landing) = found {
+            if lone_part {
+                self.note_lone_part_read(st);
+            }
             // A part linked by a field that shows rows of a host that is a new, unsaved record: BC inserts the host at Close although
             // nothing was typed (PartLineBeforeHostKey.al:1057 PYB_OpenNew_LinkedPart_BlankKeyRowsExist `close =
             // [HP.OnInsertRecord: | H.OnInsert:]`). Not modelled: refused.
@@ -495,7 +501,7 @@ impl Session {
             let view_part_no_host_row = self.has_source(st)
                 && !host_on_row
                 && !host_shows_no_row
-                && !unlinked_reads
+                && !unlinked_reads_any
                 && st.borrow().host.is_some()
                 && st.borrow().mode == PageMode::View
                 && page_of(&self.engine(), st)
@@ -517,7 +523,9 @@ impl Session {
             // A part whose Provider passes no row runs both there in every mode, a CardPart too.
             if view_part
                 || (self.has_source(st) && self.link_without_provider_row(st).is_some())
-                || ((host_shows_no_row || unlinked_reads) && self.has_source(st) && st.borrow().mode == PageMode::View)
+                || ((host_shows_no_row || unlinked_reads_any)
+                    && self.has_source(st)
+                    && st.borrow().mode == PageMode::View)
             {
                 let rec = self.page_rec(st);
                 let table = rec.borrow().table as usize;

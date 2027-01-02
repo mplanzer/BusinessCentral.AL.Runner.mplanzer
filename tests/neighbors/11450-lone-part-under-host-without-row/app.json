@@ -1,0 +1,19 @@
+{
+  "id": "0b8f5a41-6d2e-4c97-9a13-11450fe5e001",
+  "name": "Neighbors: parts without a link under a host without a row",
+  "publisher": "al-runner neighbors",
+  "version": "1.0.0.0",
+  "platform": "27.0.0.0",
+  "runtime": "16.0",
+  "target": "Cloud",
+  "idRanges": [
+    {
+      "from": 87906,
+      "to": 87999
+    }
+  ],
+  "dependencies": [],
+  "features": [
+    "NoImplicitWith"
+  ]
+}

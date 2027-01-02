@@ -415,7 +415,7 @@ impl Session {
     }
 
     /// Whether the page or one of its extensions declares trigger `name` (lower case).
-    fn declares_or_extended(&self, st: &St, name: &str) -> bool {
+    pub(in crate::pages) fn declares_or_extended(&self, st: &St, name: &str) -> bool {
         let engine = self.engine();
         self.declares(st, name) || page_of(&engine, st).ext_triggers.iter().any(|(n, ..)| n == name)
     }

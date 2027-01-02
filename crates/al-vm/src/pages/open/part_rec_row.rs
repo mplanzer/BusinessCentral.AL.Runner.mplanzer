@@ -379,6 +379,7 @@ impl Session {
         // after it (probe PR 2516 pages/parts/PartOpenMovedRecCodeCalls.al:41).
         if !row_one {
             assume(Assumption::PlainPartGetLaterRow);
+            self.note_lone_part_read(st);
             self.open_part_on_moved_row(st)?;
         }
         let rec = self.page_rec(st);
@@ -484,7 +485,9 @@ impl Session {
         );
         let route = {
             let h = host.borrow();
-            h.still_as_opened() && (h.test_open_edit() || h.test_open_view()) && h.cursor == Cursor::Row
+            h.still_as_opened()
+                && (h.test_open_edit() || h.test_open_view())
+                && (h.cursor == Cursor::Row || self.lone_part_opens_on_moved_rec(st, &h))
         };
         let rec = self.page_rec(st);
         let temporary = rec.borrow().temporary;

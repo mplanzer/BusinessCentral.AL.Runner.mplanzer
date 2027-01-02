@@ -131,7 +131,8 @@ al-testkit   dev only: run AL from a string      al-testfiles  dev only: Microso
 - `stream_self_copy.rs`: Position of one Blob's streams. Entry: `shared_start`.
 - `stream_state.rs`: Position rule states. Entry: `state`, `use_stream`.
 - `blob_replaced.rs`: A record Blob buffer's origin. Entry: `Replaced`.
-- `stream_write_len.rs`: OutStream.Write(Text, Length). Entry: `text`.
+- `stream_write_char.rs`: OutStream.Write of a Char. Entry: `char`.
+- `stream_write_len.rs`: OutStream.Write(Value, Length) and Write(Text). Entry: `text`.
 - `blob_form.rs`: All fields of a Blob buffer. Entry: `put`.
 - `buffer_assumption.rs`: Assumption mark of a record buffer. Entry: `BufferAssumption::mark`.
 - `placeholder_output.rs`: Placeholder report output mark. Entry: `mark`.

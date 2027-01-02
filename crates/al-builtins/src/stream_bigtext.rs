@@ -1,7 +1,7 @@
 //! `BigText.Read(InStream)` and `BigText.Write(OutStream)`: the whole text in the encoding of the stream.
 
 use crate::native::{Signal, unsupported};
-use crate::stream::{Encoding, out_buf, with_in, write_best_fit, write_text_bytes};
+use crate::stream::{Encoding, text_out_buf, with_in, write_best_fit, write_text_bytes};
 use crate::value::Value;
 
 /// `BigText.Read(InStream)`: the rest of the stream as text, in the stream's encoding, and the stream
@@ -52,7 +52,10 @@ pub(crate) fn read_all_text(stream: &mut Value) -> Result<String, Signal> {
 /// the same three (corpus:"LT BTW Tests" Write_NonAscii_*). A character beyond those and the characters the other stream writes
 /// pin (`Encoding::encode_pinned`) is refused.
 pub(crate) fn write_bigtext(stream: &mut Value, text: &str) -> Result<(), Signal> {
-    let (b, enc) = out_buf(Some(stream))?;
+    let (b, enc, event) = text_out_buf(Some(stream))?;
+    if event && !text.is_ascii() {
+        crate::assumptions::assume(crate::assumptions::Assumption::ReportEventStreamEncoding);
+    }
     // The characters `OutStream.Write(Text)` pins are written the same way, best fit included: é, ß, “, Ω, 中, a surrogate pair
     // and a no-break space on a default, MS-DOS, Windows and UTF-16 stream (corpus:"LT AU Edge Tests"/OtherChars, corpus:"LT AU Edge Tests"/BigText_Write_OtherChars_DefaultStream, corpus:"LT AU Edge Tests"/BigText_Write_OtherChars_WindowsStream, corpus:"LT AU Edge Tests"/BigText_Write_OtherChars_MSDosAndUtf16Stream,
     // BigText_Write_OtherChars_*).

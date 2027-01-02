@@ -1,0 +1,23 @@
+# gate: al-builtins/src/stream_write_char.rs, char and variant
+char encoding	rule
+char kind	cells	ASCII|code page|outside the code page|zero|half of a pair
+char Length	rule	-1|0|2147483647
+char call	rule
+char argument	rule
+char target	no-shape	the bytes are made before the stream is looked at; the cells write to a Blob, and a File takes the bytes of a Write as a Blob does (corpus PR 2832, LT P110 File Streams): a chain of measured steps (CLAUDE.md rule 3)
+# gate: al-builtins/src/stream_write_len.rs, fixed and moment_bytes
+fixed type	cells	Integer|Boolean|BigInteger|Byte|Decimal|Guid|Option|Date|Time|DateTime|Duration
+fixed encoding	rule
+fixed Length	rule	-1|0|2147483647
+fixed call	cells	result used|Integer statement on a default stream
+fixed DateTime	cells	defined
+# gate: al-builtins/src/stream_write_len.rs, whole, text, halves_written, accents_written
+text half of a pair	rule
+text half encoding	rule
+text half Length	rule	1|2|3
+text U+0301 encoding	rule
+text zero inside encoding	rule
+text place of the character	no-shape	each character is encoded on its own; the cells have it in the middle and at the end, and the same values were measured at both ends on a local BC
+# gate: al-builtins/src/stream.rs, text_out_buf
+event stream	cells	DocumentStream|TargetStream
+event writer	cells	Write|Write with a Length|WriteText|BigText.Write|Write of a Char

@@ -419,6 +419,8 @@ impl Lowerer<'_> {
             // A Text inside a Variant goes by ordinal digits on an Enum or Option control
             // (corpus:"LT BE Enum SetValue Tests"/SetValue_FCompat_VariantTexts_FromBlank).
             "TestField.SetValue#1" if variant(0) => Some("TestField.SetValueVariant#1"),
+            // A Char inside a Variant cannot be written, a Char can (al-runner issue 11954; al-builtins `stream_write_char`).
+            "OutStream.Write#1" if variant(0) => Some("OutStream.WriteVariant#1"),
             // A value of another type than the field's converts by how it is written (al-vm `setrange_convert`).
             "FieldRef.SetRange#1" | "FieldRef.SetFilter#1" | "Record.SetRange#1" | "Record.SetFilter#1" => {
                 self.setrange_written_id(id, args)

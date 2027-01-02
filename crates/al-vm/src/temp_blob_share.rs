@@ -561,7 +561,7 @@ impl Session {
 /// value and is not told apart.
 fn measured_detached_write(id: BuiltinId, values: &[Value]) -> bool {
     let one_text = matches!(values, [Value::Text(t)] if !t.audited_str().is_empty());
-    one_text && (id == ids::OUTSTREAM_WRITETEXT_1 || id == ids::OUTSTREAM_WRITE_1)
+    one_text && (id == ids::OUTSTREAM_WRITETEXT_1 || id.written_base() == ids::OUTSTREAM_WRITE_1)
 }
 
 fn refusal(t: &TableDef, pos: usize) -> Signal {

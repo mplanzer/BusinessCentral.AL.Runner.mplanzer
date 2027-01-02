@@ -254,6 +254,7 @@ fn every_registered_id_is_in_the_catalog() {
         "Record.SetFilterText#1",
         "Record.SetFilterFieldRefValue#1",
         "FieldRef.SetFilterFieldRefValue#1",
+        "OutStream.WriteVariant#1",
         "TestField.SetValueVariant#1",
         "Record.ValidateVariant#1",
         "System.FormatDecimalField#1",

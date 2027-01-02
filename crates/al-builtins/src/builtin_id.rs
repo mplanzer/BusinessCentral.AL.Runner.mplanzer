@@ -106,7 +106,8 @@ impl BuiltinId {
     /// `System.FormatRecordId#1` and `System.FormatXmlNode#1`, the ids lowering picks for an argument typed RecordId or as an XML node, and `System.Evaluate#1` for
     /// `System.EvaluateNumber#1` and `System.EvaluateOtherNumber#1`, the ids it picks for a number target, and `System.EvaluateBooleanVariable#1`, the id it picks for a Boolean variable, `System.EvaluateEnumTarget#1`, and `FieldRef.Value#1` for
     /// `FieldRef.ValueInteger#1`, the id it picks for a value of static type Integer, and `FieldRef.Validate#1` and
-    /// `FieldRef.Value#1` for the ids it picks for a Boolean, Text, Variant or `FieldRef.Value()` value (al-sema `lower/call.rs`); every
+    /// `FieldRef.Value#1` for the ids it picks for a Boolean, Text, Variant or `FieldRef.Value()` value, and `OutStream.Write#1` for
+    /// `OutStream.WriteVariant#1`, the id it picks for a Variant (al-sema `lower/call.rs`); every
     /// other id is itself. A reader that matches a call by its id or name matches this one.
     pub fn written_base(self) -> BuiltinId {
         match self {
@@ -141,6 +142,7 @@ impl BuiltinId {
             | ids::FIELDREF_VALIDATETEXT_1
             | ids::FIELDREF_VALIDATEVARIANT_1
             | ids::FIELDREF_VALIDATEFIELDREFVALUE_1 => ids::FIELDREF_VALIDATE_1,
+            ids::OUTSTREAM_WRITEVARIANT_1 => ids::OUTSTREAM_WRITE_1,
             other => other,
         }
     }

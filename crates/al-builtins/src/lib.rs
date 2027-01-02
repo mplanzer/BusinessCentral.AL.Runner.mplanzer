@@ -41,6 +41,7 @@ pub mod stream_resource_copy;
 pub mod stream_self_copy;
 pub mod stream_state;
 mod stream_unicode_switch;
+mod stream_write_char;
 mod stream_write_len;
 mod temp_table;
 pub mod testcontexts;

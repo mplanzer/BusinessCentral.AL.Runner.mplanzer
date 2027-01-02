@@ -2469,6 +2469,15 @@ pub(crate) fn out_buf(r: Option<&mut Value>) -> Result<(BlobRef, Encoding), Sign
     }
 }
 
+/// [`out_buf`] for a writer that encodes a text or a Char, and whether a report event handed the stream to its subscriber: BC
+/// writes those on such a stream as on one of the default encoding (assumption `report-event-stream-encoding`, which the
+/// writer reads where that is not what main's UTF-8 gives). Every other writer keeps the encoding the stream says.
+pub(crate) fn text_out_buf(r: Option<&mut Value>) -> Result<(BlobRef, Encoding, bool), Signal> {
+    let event = matches!(r.as_deref(), Some(Value::Library(_, h)) if h.borrow().is_report_event_stream());
+    let (b, enc) = out_buf(r)?;
+    Ok((b, if event { Encoding::default() } else { enc }, event))
+}
+
 /// Writes serialised JSON (or other text a builtin produces) to an `OutStream` argument at its
 /// write position. The bytes are UTF-8 whatever the encoding of the stream: UTF-8, UTF-16, Windows and
 /// MS-DOS streams all receive the same bytes, and non-ASCII characters take their UTF-8 form
@@ -2624,22 +2633,24 @@ fn out_write_text(c: &mut dyn Ctx, r: Option<&mut Value>, a: &mut [Value]) -> NR
     if let Some(answer) = crate::stream_cleared::write_text_uncreated(r.as_deref(), a, c.ret_used()) {
         return answer;
     }
-    let (b, enc) = out_buf(r)?;
+    // With a Length no cell has a stream of a report event: it keeps the encoding the stream says.
+    let (b, enc) = if a.len() > 1 {
+        out_buf(r)?
+    } else {
+        let (b, enc, event) = text_out_buf(r)?;
+        if event && crate::stream_write_len::differs_on_event_stream(a) {
+            crate::assumptions::assume(crate::assumptions::Assumption::ReportEventStreamEncoding);
+        }
+        (b, enc)
+    };
     let cut = write_text_length(enc, a)?;
     let text = match a.first() {
         None => "\r\n".to_string(),
         Some(v) => match crate::native::text_of_carrying_call_stack(v) {
-            // Half of a surrogate pair is written as U+FFFD on a UTF-8 and a UTF-16 stream (ADR-068; corpus:"LT StT Encodings"/LoneSurrogate
-            // LoneSurrogate: 'a' + D83D + 'b' is 5 bytes in UTF-8 and 6 in UTF-16, and reads back as `a,U+FFFD,b`). Other
-            // encodings are not pinned.
-            Some(t) if t.has_lone() => {
-                if !matches!(enc, Encoding::Utf8 | Encoding::Utf16) {
-                    return unsupported(
-                        "OutStream.WriteText of half of a surrogate pair on a stream that is neither UTF-8 nor UTF-16 (not pinned)",
-                    );
-                }
-                t.audited_str().to_string()
-            }
+            // Half of a surrogate pair is written as U+FFFD on a UTF-8 and a UTF-16 stream and as `?` on the others
+            // (corpus:"LT StT Encodings"/LoneSurrogate, corpus:"LT SH Ops"/Stream_WriteText_HalfHi). Cut by a Length on
+            // the others it is not pinned: `write_text_length` reads the characters, which refuses it.
+            Some(t) if t.has_lone() => crate::stream_write_len::halves_written(&t, enc).into_owned(),
             Some(t) => t.to_string(),
             None => return unsupported("OutStream.WriteText of a value that is not text"),
         },
@@ -2751,11 +2762,11 @@ fn whole_number_bytes(v: &Value) -> Option<([u8; 8], usize)> {
 /// millisecond of the day plus one), a Text its characters and a zero byte
 /// (:OutStream_Write_BinaryFormsOfEachType, all little endian), a Date 4 and a Decimal 12 (see
 /// [`date_bytes`], [`decimal_bytes`]).
-fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NResult {
+pub(crate) fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NResult {
     if let Some(answer) = crate::stream_cleared::write_uncreated(r.as_deref(), a, c.ret_used()) {
         return answer;
     }
-    let (b, enc) = out_buf(r.as_deref_mut())?;
+    let (b, enc, event) = text_out_buf(r.as_deref_mut())?;
     if let [value] = &*a
         && let Some((bytes, len)) = whole_number_bytes(value)
     {
@@ -2767,6 +2778,12 @@ fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NRe
         write_bytes(&b, &bytes[..len]);
         crate::stream_borrowed::note_measured(&mut b.borrow_mut(), measured);
         return Ok(Value::Integer(len as i32));
+    }
+    if event && crate::stream_write_len::differs_on_event_stream(a) {
+        crate::assumptions::assume(crate::assumptions::Assumption::ReportEventStreamEncoding);
+    }
+    if let Value::Char(unit) = a[0] {
+        return crate::stream_write_char::char(&b, enc, unit, a.get(1), c.ret_used());
     }
     // A Record or a RecordId cannot be written to a stream of a Blob or a Temp Blob, with a length or without one: the error
     // is raised and nothing is written (corpus:"LT P102 Write Record"/P102_RecordId, corpus:"LT P102 Write Record"/P102_Record, streams/instream-outstream/
@@ -2791,52 +2808,17 @@ fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NRe
     }
     if a.len() == 2
         && let Value::Integer(n) = a[1]
-        && let Some(width) = fixed_stream_width(&a[0], enc)
+        && let Some(width) = crate::stream_write_len::width(&a[0])
     {
-        // The length of the type writes as without one (corpus:"LT Q Stream Len Int"/Integer_WriteReadLength_1
-        // `w4_wret`, :BigInteger_WriteReadLength_1 `w8_wret`, corpus:"LT Q Stream Len Oth" `w12_wret`, `w16_wret`, `w1_wret`, `w4_wret`).
-        if usize::try_from(n).ok() == Some(width) {
-            return out_write(c, r, &mut a[..1]);
-        }
-        if n < 0 {
-            return unsupported("OutStream.Write with a negative length of a fixed-size value (not pinned)");
-        }
-        // Any other length raises and writes nothing (corpus:"LT Q Stream Len Int"/Integer_WriteReadLength_2 `w1_w`, `w1_bytes` 0:).
-        // Only the used result is pinned.
-        if !c.ret_used() {
-            return unsupported("OutStream.Write with a wrong length, result unused (not pinned)");
-        }
-        return Err(invalid_stream_length(n, width));
+        return crate::stream_write_len::fixed(c, r, enc, a, n, width);
     }
     if a.len() == 2 {
-        let report_event = matches!(r.as_deref(), Some(Value::Library(_, h)) if h.borrow().is_report_event_stream());
-        return crate::stream_write_len::text(&b, enc, report_event, a);
+        return crate::stream_write_len::text(&b, enc, a);
     }
     if a.len() != 1 {
         return unsupported("OutStream.Write with more arguments (not pinned)");
     }
     let bytes: Vec<u8> = match &a[0] {
-        // A Char is one byte in the stream's encoding (corpus:"PA Stream Contracts"/WriteText_NonAscii_Char_Byte_Length:
-        // 65 is 41, 228 is 84 on a default stream); a Char of the Byte to Char table above 255 is its byte on an MS-DOS
-        // stream (`msdos_table_byte`).
-        Value::Char(c)
-            if (*c < 256
-                || (enc == Encoding::MsDos && char::from_u32(u32::from(*c)).and_then(msdos_table_byte).is_some()))
-                && char::from_u32(u32::from(*c)).is_some_and(|ch| enc.encode_pinned(&ch.to_string())) =>
-        {
-            enc.encode(&char::from_u32(u32::from(*c)).expect("checked").to_string())
-        }
-        // Another Char is the byte the text of that one character writes (corpus:"LT Q Stream Len Oth" Char_WriteReadLength_High_1, _2,
-        // corpus PR 1248: 182 is 14, 128 is 3F, 255 is 98, 256 is 41, 8364 is B1; al-runner issue 7387).
-        Value::Char(c)
-            if char::from_u32(u32::from(*c))
-                .is_some_and(|ch| enc.write_text_pinned(&write_best_fit(enc, &ch.to_string()))) =>
-        {
-            enc.encode(&write_best_fit(
-                enc,
-                &char::from_u32(u32::from(*c)).expect("checked").to_string(),
-            ))
-        }
         // A Guid is written as .NET writes it: the first three groups little endian
         // (corpus:"PA Stream Contracts"/WriteBooleanGuidBigIntegerOthers).
         Value::Guid(g) => {
@@ -2851,26 +2833,9 @@ fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NRe
             .to_le_bytes()
             .to_vec(),
         Value::Date(d, closing) => date_bytes(*d, *closing)?,
+        Value::DateTime(_) | Value::Duration(_) => crate::stream_write_len::moment_bytes(&a[0], enc)?,
         Value::Decimal(d) => decimal_bytes(d)?,
-        // Non-ASCII characters are pinned only for a Windows stream, as one cp1252 byte each
-        // (corpus:"Probe Json Stream Bytes"/InStreamRead_Text_AfterWriteTextAndAfterWriteText_NonAscii:
-        // 'wörld' is 77 F6 72 6C 64 00).
-        // The text ends at its first NUL character (corpus:"LT P89 Stream Text"/Text_BytesWritten `nul_char`).
-        // Cyrillic and Japanese text on every encoding: `Encoding::write_text_pinned`.
-        // A call stack text is written on every encoding (corpus:"LT WD Call Stack Write Text"/RoundTrip, WD_*_Collected_Write).
-        Value::Text(t) | Value::Code(t)
-            if enc.write_text_pinned(
-                &write_best_fit(enc, t.split('\0').next().unwrap_or_default())
-                    .replace(crate::native::CALL_STACK_MARK, ""),
-            ) =>
-        {
-            if crate::stream_call_stack::holds_mark(t.as_str()) && c.ret_used() {
-                crate::stream_call_stack::refuse_count("OutStream.Write")?;
-            }
-            let mut v = enc.encode(&write_best_fit(enc, t.split('\0').next().unwrap_or_default()));
-            v.extend(std::iter::repeat_n(0, enc.unit()));
-            v
-        }
+        Value::Text(t) | Value::Code(t) => crate::stream_write_len::whole(t, enc, c.ret_used())?,
         other => {
             return unsupported(format!(
                 "OutStream.Write of {} (its binary form is not pinned)",
@@ -2883,14 +2848,16 @@ fn out_write(c: &mut dyn Ctx, mut r: Option<&mut Value>, a: &mut [Value]) -> NRe
     }
     match &a[0] {
         Value::Text(t) | Value::Code(t) => {
-            crate::stream_after_stop::write_text(&b, enc, &bytes, false, || write_text_bytes(&b, &bytes, t.as_str()))?;
+            crate::stream_after_stop::write_text(&b, enc, &bytes, false, || {
+                write_text_bytes(&b, &bytes, t.audited_str())
+            })?;
         }
         _ => write_bytes(&b, &bytes),
     }
     Ok(Value::Integer(bytes.len() as i32))
 }
 
-/// The bytes `Write(Value)` and `Read(Value)` take for a type whose length form is pinned
+/// The bytes `Read(Value)` takes for a type whose length form is pinned
 /// (corpus:"LT Q Stream Len Int" and corpus:"LT Q Stream Len Oth": Integer, Boolean and Option 4, BigInteger 8,
 /// Byte 1, Decimal 12, Guid 16, and Char 1 on a stream of the default encoding).
 fn fixed_stream_width(v: &Value, enc: Encoding) -> Option<usize> {
@@ -2955,14 +2922,14 @@ pub fn native_for(sig: &Signature) -> Option<NativeFn> {
     Some(f)
 }
 
-/// Builtin `id` runs `in_read` or `out_write` (the `InStream.Read` and `OutStream.Write` arms of [`native_for`]), or
+/// Builtin `id` runs `in_read` or `out_write` (the `InStream.Read` and `OutStream.Write` arms of [`native_for`], and `OutStream.WriteVariant#1`), or
 /// `tb_append` or `tb_append_line` (`textfns`): a native that changes what is behind the handle of its receiver and never
 /// puts another value in the receiver itself.
 pub fn keeps_receiver(id: crate::builtin_id::BuiltinId) -> bool {
     let receiver = id.name().split_once('.').map_or("", |(r, _)| r);
     matches!(
         (receiver, id.method()),
-        ("InStream", "Read") | ("OutStream", "Write") | ("TextBuilder", "Append" | "AppendLine")
+        ("InStream", "Read") | ("OutStream", "Write" | "WriteVariant") | ("TextBuilder", "Append" | "AppendLine")
     )
 }
 

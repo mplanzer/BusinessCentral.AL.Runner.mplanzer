@@ -1,0 +1,11 @@
+OutstreamWriteChar => {
+    id: "outstream-write-char",
+    assumed: "OutStream.Write of a Char (al-builtins `stream_write_char`, the one site). (1) Write(C) and Write(C, 1) write one code unit and no terminator: on a stream created with TextEncoding::UTF8 or TextEncoding::UTF16 the two bytes of the UTF-16 unit, low byte first (233 is E9 00), on a Windows stream one byte of the code page (E9), and half of a surrogate pair is 3F on a Windows, an MS-DOS and a default stream. The result is the number of bytes. (2) Any other Length raises `An invalid length N was specified in stream function. 1 was expected.` (InvalidStreamLength) and writes nothing, with the result used and as a statement. (3) An argument written as a Variant that holds a Char raises `The type Char is not supported.` (NotSupportedType) and writes nothing, on every encoding, with a Length and without one. The entry is read only where the answer differs from the one without it: not for a Char without a Length on a UTF-16, a Windows, an MS-DOS or a default stream, not for the Length 1 on an MS-DOS or a default stream, and not for the error of a used result there with a Length from 0 on, which the pinned corpus has. Not served: a character whose byte on a code page is not known (U+0301) is refused as before, and so is an InStream.Read of a Text over what a Write(C) without a Length put on a UTF-16 stream.",
+    tests: "No Microsoft test.",
+    probe: "Corpus PR 2832 (merged, not in this corpus pin): tests/al-language/datatypes/outstream/write/LTP89StreamText.Codeunit.al, codeunit \"LT P89 Stream Text\", the tests OutStream_WriteChar_*: six characters with and without a Length on each encoding, five Lengths with the result used and as a statement, and a Char in a Variant.",
+    awaiting: Awaiting {
+        issues: &[11954],
+        cases: &[r#"corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength"#, r#"corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf16_WithAndWithoutLength"#, r#"corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength"#, r#"corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_MsDos_WithAndWithoutLength"#, r#"corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_InVariant_Raises"#],
+        since: "2027-01-02",
+    },
+}

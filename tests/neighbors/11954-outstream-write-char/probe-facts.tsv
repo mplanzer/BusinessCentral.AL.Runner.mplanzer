@@ -1,0 +1,72 @@
+# axis	value	cell
+char encoding	Utf8	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char encoding	Utf16	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf16_WithAndWithoutLength
+char encoding	Windows	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char encoding	MsDos	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_MsDos_WithAndWithoutLength
+char kind	ASCII	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char kind	code page	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char kind	outside the code page	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char kind	zero	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char kind	half of a pair	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Windows_WithAndWithoutLength
+char Length	none	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	-1	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	0	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	1	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	2	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	3	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char Length	2147483647	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_LengthOutOfRange_Refused
+char call	result used	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char call	statement	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char argument	Char	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_Utf8_WithAndWithoutLength
+char argument	Variant	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteChar_InVariant_Raises
+fixed type	Integer	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Boolean	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	BigInteger	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Byte	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Decimal	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Guid	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Option	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Date	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Time	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	DateTime	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed type	Duration	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed encoding	Utf8	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_LengthOutOfRange_Refused
+fixed encoding	Utf16	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf16_LengthOutOfRange_Refused
+fixed encoding	Windows	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Windows_LengthOutOfRange_Refused
+fixed encoding	MsDos	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_MsDos_LengthOutOfRange_Refused
+fixed Length	-1	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_LengthOutOfRange_Refused
+fixed Length	0	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_LengthOutOfRange_Refused
+fixed Length	2147483647	corpus-pr2832:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_LengthOutOfRange_Refused
+fixed Length	own	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed Length	3	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed call	result used	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteLength_FixedSize_Utf8_OnlyOwnWidthWrites
+fixed call	Integer statement on a default stream	corpus:"LT PnA Stream WriteMisc"/Write_Types_A
+fixed call	another statement	NOT MEASURED no cell of the probe has it, refused
+fixed DateTime	defined	corpus:"LT PnA Stream WriteMisc"/Write_Types_B
+fixed DateTime	undefined	NOT MEASURED no cell of the probe has it, refused
+text half of a pair	high	corpus:"LT SH Ops"/Stream_WriteText_HalfHi
+text half of a pair	low	corpus:"LT SH Ops"/Stream_WriteText_HalfLo
+text half encoding	Utf8	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half encoding	Utf16	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half encoding	Windows	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half encoding	MsDos	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half Length	none	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half Length	1	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half Length	2	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text half Length	3	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_LoneSurrogate_WritesReplacement
+text U+0301 encoding	Utf8	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_CharactersOutsideCodePage_CutLikeAnyOther
+text U+0301 encoding	Utf16	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_CharactersOutsideCodePage_CutLikeAnyOther
+text U+0301 encoding	Windows	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_CharactersOutsideCodePage_CutLikeAnyOther
+text U+0301 encoding	MsDos	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteTextLength_CharactersOutsideCodePage_CutLikeAnyOther
+text zero inside encoding	Utf8	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteText_ZeroCharacterInside_NoLength_WritesWholeText
+text zero inside encoding	Utf16	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteText_ZeroCharacterInside_NoLength_WritesWholeText
+text zero inside encoding	Windows	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteText_ZeroCharacterInside_NoLength_WritesWholeText
+text zero inside encoding	MsDos	corpus-pr2817:"LT P89 Stream Text"/OutStream_WriteText_ZeroCharacterInside_NoLength_WritesWholeText
+event stream	DocumentStream	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event stream	TargetStream	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_DocumentReadyStream_NonAscii_DefaultEncoding
+event writer	Write	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event writer	Write with a Length	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event writer	WriteText	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event writer	BigText.Write	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event writer	Write of a Char	corpus-pr2832:"LT P89 Stream Events"/OutStream_WriteTextLength_MergerStream_NonAscii_DefaultEncoding
+event writer	WriteText with a Length	NOT MEASURED no cell of the probe has it, keeps the result it had

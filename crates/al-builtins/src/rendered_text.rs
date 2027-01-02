@@ -464,6 +464,13 @@ static ALLOWED: &[Row] = &[
         cite: "P7",
     },
     Row {
+        name: "OutStream.WriteVariant#1",
+        at: At::Arg(0),
+        when: When::Utf8Write,
+        form: None,
+        cite: "P7",
+    },
+    Row {
         name: "BigText.Write#1",
         at: At::Recv,
         when: When::StreamArgUtf8,

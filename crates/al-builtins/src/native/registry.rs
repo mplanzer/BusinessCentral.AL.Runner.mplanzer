@@ -174,6 +174,8 @@ pub(super) const REGISTRY: &[(&str, NativeFn)] = &[
         c.set_value_from_variant(false);
         out
     }),
+    // `OutStream.Write(V)` with a Variant argument (lowering picks it): BC refuses a Char in it.
+    ("OutStream.WriteVariant#1", crate::stream_write_char::variant),
     (
         "System.FormatDecimalField#1",
         super::format_field_places::format_decimal_field,

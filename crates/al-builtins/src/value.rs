@@ -2295,8 +2295,8 @@ impl LibraryValue {
         LibraryValue::OutStream(blob, enc, None, None, Default::default())
     }
 
-    /// The OutStream on `blob` that OnCustomDocumentMergerEx and OnDocumentReady hand to a subscriber. BC cuts a text there as on a
-    /// stream of the default encoding (`stream_write_len`), so the stream says what it is.
+    /// The OutStream on `blob` that OnCustomDocumentMergerEx and OnDocumentReady hand to a subscriber. It says UTF-8, and the writers
+    /// of a text or a Char, which BC is measured for, take the default encoding (`stream::text_out_buf`).
     pub fn report_event_stream(blob: crate::stream::BlobRef) -> Self {
         let view = crate::stream_live_view::View::of_report_event();
         LibraryValue::OutStream(blob, crate::stream::Encoding::Utf8, None, None, view)
